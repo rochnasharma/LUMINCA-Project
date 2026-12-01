@@ -1,0 +1,41 @@
+# LUMINCA — Design Specification
+
+## Visual Direction
+LUMINCA uses a **midnight-blue & deep-navy academic workspace** aesthetic designed for focused late-evening and library study sessions. The interface prioritizes calm hierarchy, crisp typography, generous spacing, and high contrast rather than bright SaaS gradients or cluttered dashboard widgets.
+
+## Colour Palette
+| Role | Hex | Usage |
+|---|---|---|
+| Abyss Navy (Canvas) | `#050A18` | Primary application viewport background |
+| Midnight Navy (Shell/Nav) | `#0A1328` | Sidebar navigation, top header, mobile bottom bar |
+| Deep Slate Navy (Card) | `#0F1B36` | Primary cards, empty-state containers, form panels |
+| Elevated Navy (Interactive) | `#16254A` | Hover states, nested topic rows, active tab pills |
+| Hairline Border | `rgba(148, 163, 184, 0.16)` | Subtle 1px structural framing |
+| Focus Ring / Accent | `#38BDF8` | Luminous sky-blue primary focus & active indicator |
+| Primary Action Fill | `#2563EB` → `#1D4ED8` | High-contrast action buttons |
+| Primary Text | `#F1F5F9` | Headings, task titles, key numbers |
+| Secondary Text | `#94A3B8` | Labels, metadata, empty-state descriptions |
+| Muted Text | `#64748B` | Captions, structural hints |
+| Low Confidence / High Urgency | `#FB7185` (bg `rgba(244,63,94,0.14)`) | Low topic confidence & high-importance/overdue badges |
+| Medium Confidence / Medium Importance | `#FBBF24` (bg `rgba(245,158,11,0.14)`) | Medium confidence & medium-importance badges |
+| High Confidence / Ready State | `#34D399` (bg `rgba(16,185,129,0.14)`) | High topic confidence & schedule-fit confirmation |
+
+## Typography
+- **Display & UI Sans**: `Plus Jakarta Sans`, `Inter`, system sans-serif — clean geometric clarity for subject and task titles.
+- **Numeric / Time Mono**: `JetBrains Mono`, monospace with `tabular-nums` for minute budgets, duration estimates, and dates.
+
+## Layout & Responsive Breakpoints
+1. **Desktop (`1440px`)**:
+   - Persistent `248px` left navigation rail with brand identity, 4 primary views (`Dashboard`, `Subjects`, `Tasks`, `Daily Plan`), and a compact workspace readiness indicator.
+   - Main content canvas (`max-w-5xl`, `px-10 py-8`) with breathable vertical rhythm and structured cards.
+2. **Tablet (`768px`)**:
+   - Collapses left rail into a compact top navigation header with segmented links across all 4 views.
+   - Responsive 2-column summary grids (`grid-cols-1 md:grid-cols-2`).
+3. **Mobile (`390px`)**:
+   - Minimal top brand bar (`56px`) + fixed bottom 4-tab navigation bar (`Dashboard`, `Subjects`, `Tasks`, `Daily Plan`) with `44px+` touch targets and safe padding above the tab bar.
+
+## Selective ReactDrops & shadcn/ui Usage
+- **shadcn/ui**: Minimal core primitives only (`Button`, `Card`, `Badge`, `Input`, `Label`) styled onto dark navy CSS custom properties.
+- **ReactDrops (`reactdrops.dev`)**: Selective, restrained visual depth only:
+  - Subtle ambient `TopographicFlow` backdrop layer at very low opacity behind the header/hero workspace surface so card surfaces and text remain completely crisp and legible.
+  - `ChromaticButton` reserved selectively for the primary call-to-action ("Generate Daily Plan" / primary action trigger), respecting `prefers-reduced-motion`.

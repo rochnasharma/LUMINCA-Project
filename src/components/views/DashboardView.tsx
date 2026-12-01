@@ -1,0 +1,271 @@
+import {
+  ArrowRight,
+  BookOpen,
+  ClipboardList,
+  Clock,
+  ListOrdered,
+} from 'lucide-react';
+import { ChromaticButton } from '@/components/chromatic-button';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import type { AppView, DailyPlanState } from '@/types/study';
+
+interface DashboardViewProps {
+  subjectCount: number;
+  topicCount: number;
+  taskCount: number;
+  plan: DailyPlanState;
+  onNavigate: (view: AppView) => void;
+}
+
+export function DashboardView({
+  subjectCount,
+  topicCount,
+  taskCount,
+  plan,
+  onNavigate,
+}: DashboardViewProps) {
+  const hasPlan = plan.items.length > 0;
+
+  return (
+    <div className="space-y-8">
+      {/* Hero Banner */}
+      <section className="relative overflow-hidden rounded-2xl border border-slate-400/20 bg-gradient-to-br from-[#0F1D3D]/95 via-[#0B152D]/95 to-[#070E20]/98 p-6 shadow-[0_24px_60px_rgba(2,6,23,0.55)] sm:p-8">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/50 to-transparent" />
+
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="max-w-2xl space-y-3">
+            <Badge
+              variant="outline"
+              className="border-sky-400/30 bg-sky-500/10 px-3 py-1 text-xs font-medium text-sky-300"
+            >
+              Personalised Study Prioritisation
+            </Badge>
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-50 sm:text-3xl">
+              Decide what to study next, within the time you have today.
+            </h1>
+            <p className="text-sm leading-relaxed text-slate-300 sm:text-base">
+              Add your subjects and topic confidence, capture academic tasks with
+              due dates, and generate a prioritised daily plan that stays within
+              your available minutes.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <ChromaticButton
+              type="button"
+              onClick={() => onNavigate('plan')}
+              color="#1d4ed8"
+              color2="#38bdf8"
+              color3="#0ea5e9"
+              borderRadius={18}
+              intensity={1.05}
+              entrance="none"
+              className="h-11 min-h-[44px] px-5 text-sm font-medium"
+            >
+              <span>Open Daily Plan</span>
+              <ArrowRight className="size-4" />
+            </ChromaticButton>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onNavigate('subjects')}
+              className="h-11 border-slate-400/25 bg-[#0D1834] px-4 text-slate-100 hover:bg-[#16254A] hover:text-white"
+            >
+              Add Subjects
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* Core MVP Journey Steps */}
+      <section aria-labelledby="journey-heading" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2
+              id="journey-heading"
+              className="text-base font-semibold text-slate-100 sm:text-lg"
+            >
+              Study Planning Workflow
+            </h2>
+            <p className="text-xs text-slate-400 sm:text-sm">
+              Three core inputs power your ordered daily plan.
+            </p>
+          </div>
+          <span className="font-mono text-xs text-slate-400 tabular-nums">
+            {subjectCount} subjects · {topicCount} topics · {taskCount} tasks
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <Card className="border-slate-400/15 bg-[#0C162E]/95 py-5 transition-colors hover:border-sky-400/30">
+            <CardHeader className="gap-2 px-5">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex size-9 items-center justify-center rounded-lg border border-sky-400/25 bg-sky-500/10 text-sky-300">
+                  <BookOpen className="size-4" />
+                </span>
+                <Badge
+                  variant="secondary"
+                  className="bg-[#16254A] font-mono text-[11px] text-slate-300 tabular-nums"
+                >
+                  {subjectCount} subjects · {topicCount} topics
+                </Badge>
+              </div>
+              <CardTitle className="pt-1 text-base text-slate-100">
+                1. Subjects & Confidence
+              </CardTitle>
+              <CardDescription className="text-xs leading-relaxed text-slate-400">
+                Organise subjects, add topics under each subject, and assign
+                Low, Medium, or High confidence.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="px-5">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => onNavigate('subjects')}
+                className="w-full justify-between bg-[#142244] text-slate-100 hover:bg-[#1C305E]"
+              >
+                <span>Manage Subjects</span>
+                <ArrowRight className="size-3.5 text-sky-300" />
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card className="border-slate-400/15 bg-[#0C162E]/95 py-5 transition-colors hover:border-sky-400/30">
+            <CardHeader className="gap-2 px-5">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex size-9 items-center justify-center rounded-lg border border-sky-400/25 bg-sky-500/10 text-sky-300">
+                  <ClipboardList className="size-4" />
+                </span>
+                <Badge
+                  variant="secondary"
+                  className="bg-[#16254A] font-mono text-[11px] text-slate-300 tabular-nums"
+                >
+                  {taskCount} tasks
+                </Badge>
+              </div>
+              <CardTitle className="pt-1 text-base text-slate-100">
+                2. Academic Tasks
+              </CardTitle>
+              <CardDescription className="text-xs leading-relaxed text-slate-400">
+                Log assignments, quizzes, and study tasks linked to a subject
+                with due dates, duration, and importance.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="px-5">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => onNavigate('tasks')}
+                className="w-full justify-between bg-[#142244] text-slate-100 hover:bg-[#1C305E]"
+              >
+                <span>Manage Tasks</span>
+                <ArrowRight className="size-3.5 text-sky-300" />
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card className="border-slate-400/15 bg-[#0C162E]/95 py-5 transition-colors hover:border-sky-400/30">
+            <CardHeader className="gap-2 px-5">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex size-9 items-center justify-center rounded-lg border border-sky-400/25 bg-sky-500/10 text-sky-300">
+                  <Clock className="size-4" />
+                </span>
+                <Badge
+                  variant="secondary"
+                  className="bg-[#16254A] font-mono text-[11px] text-slate-300 tabular-nums"
+                >
+                  {plan.availableMinutes > 0
+                    ? `${plan.totalAllocatedMinutes}/${plan.availableMinutes}m`
+                    : 'No time set'}
+                </Badge>
+              </div>
+              <CardTitle className="pt-1 text-base text-slate-100">
+                3. Today&apos;s Daily Plan
+              </CardTitle>
+              <CardDescription className="text-xs leading-relaxed text-slate-400">
+                Set available minutes and generate a prioritised study sequence
+                that never exceeds your budget.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="px-5">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => onNavigate('plan')}
+                className="w-full justify-between bg-[#142244] text-slate-100 hover:bg-[#1C305E]"
+              >
+                <span>Generate Plan</span>
+                <ArrowRight className="size-3.5 text-sky-300" />
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      {/* Today's Study Queue Snapshot */}
+      <section aria-labelledby="queue-heading">
+        <Card className="border-slate-400/15 bg-[#0C162E]/95">
+          <CardHeader className="flex flex-col gap-3 border-b border-slate-400/15 pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <CardTitle className="flex items-center gap-2 text-base text-slate-100">
+                <ListOrdered className="size-4 text-sky-300" />
+                <span id="queue-heading">Today&apos;s Priority Overview</span>
+              </CardTitle>
+              <CardDescription className="text-xs text-slate-400">
+                Ordered study blocks generated from your deadlines, importance,
+                topic confidence, and available minutes.
+              </CardDescription>
+            </div>
+            <Badge
+              variant="outline"
+              className="w-fit border-slate-400/25 bg-[#0A1328] font-mono text-xs text-slate-300 tabular-nums"
+            >
+              Budget: {plan.availableMinutes} min
+            </Badge>
+          </CardHeader>
+          <CardContent className="pt-2">
+            {hasPlan ? (
+              <p className="text-sm text-slate-300">
+                {plan.items.length} study blocks scheduled (
+                {plan.totalAllocatedMinutes} min total).
+              </p>
+            ) : (
+              <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-dashed border-slate-400/20 bg-[#081024]/70 p-5 sm:flex-row sm:items-center">
+                <div className="space-y-1">
+                  <p className="text-sm font-medium text-slate-200">
+                    No daily study plan generated yet
+                  </p>
+                  <p className="text-xs text-slate-400">
+                    Start with Step 1 to add your subjects and topic confidence,
+                    then add tasks and your available study minutes.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => onNavigate('subjects')}
+                  className="shrink-0 bg-sky-400 text-slate-950 hover:bg-sky-300"
+                >
+                  Start Step 1
+                </Button>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </section>
+    </div>
+  );
+}

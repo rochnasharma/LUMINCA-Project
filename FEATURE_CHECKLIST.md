@@ -1,0 +1,42 @@
+# LUMINCA — Feature Checklist
+
+> **Status Policy**: Every Must-have requirement remains `Pending` until its implementation and verification tests have been completed and observed.
+
+## 1. Milestone 1 — Foundation & App Shell
+| Item | Requirement | Status | Verification Evidence |
+|---|---|---|---|
+| M1-01 | Documentation suite (`PRODUCT_BRIEF.md`, `IMPLEMENTATION_PLAN.md`, `BUILD_LOG.md`, `FEATURE_CHECKLIST.md`, `design.md`, `flow.md`) | Done | Verified present in `/Users/rochnasharma/LUMINCA` |
+| M1-02 | Vite + React + TypeScript + Tailwind CSS + minimal shadcn/ui + ReactDrops setup | Done | `npm run typecheck` (0 errors) and `npm run build` (built in 737ms) passed |
+| M1-03 | Responsive dark navy / midnight-blue shell (`1440px`, `768px`, `390px`) | Pending | Dev server running at `http://127.0.0.1:5173/`; blocked on Chrome remote debugging for screenshots |
+
+## 2. Must-Have Group 1 — Subjects, Topics & Confidence
+| ID | Requirement | Status | Verification Evidence |
+|---|---|---|---|
+| MH1-01 | Add a new subject | Pending | Milestone 2 |
+| MH1-02 | Edit an existing subject | Pending | Milestone 2 |
+| MH1-03 | Add topics under a specific subject | Pending | Milestone 2 |
+| MH1-04 | Assign `Low`, `Medium`, or `High` confidence to each topic | Pending | Milestone 2 |
+| MH1-05 | Persist subjects, topics, and confidence in `localStorage` | Pending | Milestone 2 |
+
+## 3. Must-Have Group 2 — Academic Tasks with Due Dates
+| ID | Requirement | Status | Verification Evidence |
+|---|---|---|---|
+| MH2-01 | Add academic tasks with type (`Assignment`, `Quiz`, `Study Task`) | Pending | Milestone 3 |
+| MH2-02 | Select associated subject directly (no topic relation on tasks) | Pending | Milestone 3 |
+| MH2-03 | Enter task due date | Pending | Milestone 3 |
+| MH2-04 | Enter estimated study duration in minutes | Pending | Milestone 3 |
+| MH2-05 | Set task importance (`Low`, `Medium`, `High`) | Pending | Milestone 3 |
+| MH2-06 | Persist academic tasks in `localStorage` | Pending | Milestone 3 |
+
+## 4. Must-Have Group 3 — Available Time & Daily Plan
+| ID | Requirement | Status | Verification Evidence |
+|---|---|---|---|
+| MH3-01 | Enter available study time in minutes | Pending | Milestone 4 |
+| MH3-02 | Generate an ordered daily study plan | Pending | Milestone 4 |
+| MH3-03 | Prioritise deterministically by deadline urgency, importance, topic confidence, and estimated duration | Pending | Milestone 4 |
+| MH3-04 | Enforce strict constraint: total allocated time never exceeds available minutes | Pending | Milestone 4 |
+| MH3-05 | Persist available minutes and generated daily plan in `localStorage` | Pending | Milestone 4 |
+
+## 5. Out-of-Scope / Deferred Features (Per `LUMINCA-Rochna.pdf`)
+- **Deferred (v2 Should-have / Could-have)**: Mark tasks complete (F08), post-study topic confidence update (F09), pending/completed list (F10), calendar view (F11), study-session timer (F12), task subtasks (F13), subject progress summary (F14), reminders (F15), reschedule unfinished tasks (F16), weekly overview (F17), export/print (F18).
+- **Excluded (Won't-have)**: ERP/LMS integration, AI chatbot/tutoring, social study groups/leaderboards, attendance tracking, grade prediction, multi-device sync/backend/auth.
