@@ -1,25 +1,21 @@
-export type ConfidenceLevel = 'low' | 'medium' | 'high';
+export type ConfidenceLevel = 'Low' | 'Medium' | 'High';
 
-export type ImportanceLevel = 'low' | 'medium' | 'high';
+export type ImportanceLevel = 'Low' | 'Medium' | 'High';
 
-export type TaskType = 'assignment' | 'quiz' | 'study';
+export type TaskType = 'Assignment' | 'Quiz' | 'Study Task';
 
 export type AppView = 'dashboard' | 'subjects' | 'tasks' | 'plan';
+
+export interface Topic {
+  id: string;
+  name: string;
+  confidence: ConfidenceLevel;
+}
 
 export interface Subject {
   id: string;
   name: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface Topic {
-  id: string;
-  subjectId: string;
-  name: string;
-  confidence: ConfidenceLevel;
-  createdAt: string;
-  updatedAt: string;
+  topics: Topic[];
 }
 
 export interface AcademicTask {
@@ -30,8 +26,6 @@ export interface AcademicTask {
   dueDate: string;
   estimatedMinutes: number;
   importance: ImportanceLevel;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface PlannedStudyItem {
@@ -39,13 +33,24 @@ export interface PlannedStudyItem {
   rank: number;
   allocatedMinutes: number;
   priorityScore: number;
+  breakdown: {
+    urgency: number;
+    importance: number;
+    confidence: number;
+    durationFit: number;
+  };
   reasons: string[];
 }
 
-export interface DailyPlanState {
+export interface UnscheduledTask {
+  taskId: string;
+  reason: string;
+}
+
+export interface DailyPlan {
   availableMinutes: number;
   generatedAt: string | null;
   items: PlannedStudyItem[];
-  unscheduledTaskIds: string[];
+  unscheduledTasks: UnscheduledTask[];
   totalAllocatedMinutes: number;
 }

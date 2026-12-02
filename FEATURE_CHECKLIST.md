@@ -6,8 +6,8 @@
 | Item | Requirement | Status | Verification Evidence |
 |---|---|---|---|
 | M1-01 | Documentation suite (`PRODUCT_BRIEF.md`, `IMPLEMENTATION_PLAN.md`, `BUILD_LOG.md`, `FEATURE_CHECKLIST.md`, `design.md`, `flow.md`) | Done | Verified present in `/Users/rochnasharma/LUMINCA` |
-| M1-02 | Vite + React + TypeScript + Tailwind CSS + minimal shadcn/ui + ReactDrops setup | Done | `npm run typecheck` (0 errors) and `npm run build` (built in 737ms) passed |
-| M1-03 | Responsive dark navy / midnight-blue shell (`1440px`, `768px`, `390px`) | Pending | Dev server running at `http://127.0.0.1:5173/`; blocked on Chrome remote debugging for screenshots |
+| M1-02 | Vite + React + TypeScript + Tailwind CSS + minimal shadcn/ui + ReactDrops setup | Done | `npm run typecheck` (0 errors) and `npm run build` passed after storage/dashboard refinement |
+| M1-03 | Responsive dark navy / midnight-blue shell (`1440px`, `768px`, `390px`) | Pending | Dev server running at `http://127.0.0.1:5173/`; automated Chrome console/screenshots blocked on Chrome remote debugging (`DevToolsActivePort` missing) |
 
 ## 2. Must-Have Group 1 — Subjects, Topics & Confidence
 | ID | Requirement | Status | Verification Evidence |

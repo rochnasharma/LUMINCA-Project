@@ -15,13 +15,13 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import type { AppView, DailyPlanState } from '@/types/study';
+import type { AppView, DailyPlan } from '@/types/study';
 
 interface DashboardViewProps {
   subjectCount: number;
   topicCount: number;
   taskCount: number;
-  plan: DailyPlanState;
+  plan: DailyPlan;
   onNavigate: (view: AppView) => void;
 }
 
@@ -37,7 +37,7 @@ export function DashboardView({
   return (
     <div className="space-y-8">
       {/* Hero Banner */}
-      <section className="relative overflow-hidden rounded-2xl border border-slate-400/20 bg-gradient-to-br from-[#0F1D3D]/95 via-[#0B152D]/95 to-[#070E20]/98 p-6 shadow-[0_24px_60px_rgba(2,6,23,0.55)] sm:p-8">
+      <section className="relative overflow-hidden rounded-2xl border border-slate-400/20 bg-gradient-to-br from-[#0F1D3D]/95 via-[#0B152D]/95 to-[#070E20]/98 p-6 shadow-[0_24px_60px_rgba(2,6,23,0.55)] backdrop-blur-md sm:p-8">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/50 to-transparent" />
 
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
@@ -86,7 +86,7 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* Core MVP Journey Steps */}
+      {/* Core MVP Workflow Cards */}
       <section aria-labelledby="journey-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -106,7 +106,7 @@ export function DashboardView({
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <Card className="border-slate-400/15 bg-[#0C162E]/95 py-5 transition-colors hover:border-sky-400/30">
+          <Card className="border-slate-400/15 bg-[#0C162E]/90 py-5 backdrop-blur-md transition-colors hover:border-sky-400/30">
             <CardHeader className="gap-2 px-5">
               <div className="flex items-center justify-between">
                 <span className="inline-flex size-9 items-center justify-center rounded-lg border border-sky-400/25 bg-sky-500/10 text-sky-300">
@@ -120,7 +120,7 @@ export function DashboardView({
                 </Badge>
               </div>
               <CardTitle className="pt-1 text-base text-slate-100">
-                1. Subjects & Confidence
+                1. Subjects &amp; Confidence
               </CardTitle>
               <CardDescription className="text-xs leading-relaxed text-slate-400">
                 Organise subjects, add topics under each subject, and assign
@@ -141,7 +141,7 @@ export function DashboardView({
             </CardContent>
           </Card>
 
-          <Card className="border-slate-400/15 bg-[#0C162E]/95 py-5 transition-colors hover:border-sky-400/30">
+          <Card className="border-slate-400/15 bg-[#0C162E]/90 py-5 backdrop-blur-md transition-colors hover:border-sky-400/30">
             <CardHeader className="gap-2 px-5">
               <div className="flex items-center justify-between">
                 <span className="inline-flex size-9 items-center justify-center rounded-lg border border-sky-400/25 bg-sky-500/10 text-sky-300">
@@ -176,7 +176,7 @@ export function DashboardView({
             </CardContent>
           </Card>
 
-          <Card className="border-slate-400/15 bg-[#0C162E]/95 py-5 transition-colors hover:border-sky-400/30">
+          <Card className="border-slate-400/15 bg-[#0C162E]/90 py-5 backdrop-blur-md transition-colors hover:border-sky-400/30">
             <CardHeader className="gap-2 px-5">
               <div className="flex items-center justify-between">
                 <span className="inline-flex size-9 items-center justify-center rounded-lg border border-sky-400/25 bg-sky-500/10 text-sky-300">
@@ -215,9 +215,9 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* Today's Study Queue Snapshot */}
+      {/* Today's Priority Overview */}
       <section aria-labelledby="queue-heading">
-        <Card className="border-slate-400/15 bg-[#0C162E]/95">
+        <Card className="border-slate-400/15 bg-[#0C162E]/90 backdrop-blur-md">
           <CardHeader className="flex flex-col gap-3 border-b border-slate-400/15 pb-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
               <CardTitle className="flex items-center gap-2 text-base text-slate-100">
@@ -225,18 +225,39 @@ export function DashboardView({
                 <span id="queue-heading">Today&apos;s Priority Overview</span>
               </CardTitle>
               <CardDescription className="text-xs text-slate-400">
-                Ordered study blocks generated from your deadlines, importance,
-                topic confidence, and available minutes.
+                Live summary of your stored subjects, academic tasks, and
+                available study time.
               </CardDescription>
             </div>
             <Badge
               variant="outline"
               className="w-fit border-slate-400/25 bg-[#0A1328] font-mono text-xs text-slate-300 tabular-nums"
             >
-              Budget: {plan.availableMinutes} min
+              Available: {plan.availableMinutes} min
             </Badge>
           </CardHeader>
-          <CardContent className="pt-2">
+          <CardContent className="space-y-4 pt-2">
+            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border border-slate-400/15 bg-[#081024]/85 px-4 py-3">
+                <dt className="text-xs text-slate-400">Subjects</dt>
+                <dd className="mt-1 font-mono text-lg font-semibold text-slate-100 tabular-nums">
+                  {subjectCount}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-slate-400/15 bg-[#081024]/85 px-4 py-3">
+                <dt className="text-xs text-slate-400">Academic Tasks</dt>
+                <dd className="mt-1 font-mono text-lg font-semibold text-slate-100 tabular-nums">
+                  {taskCount}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-slate-400/15 bg-[#081024]/85 px-4 py-3">
+                <dt className="text-xs text-slate-400">Available Time</dt>
+                <dd className="mt-1 font-mono text-lg font-semibold text-slate-100 tabular-nums">
+                  {plan.availableMinutes} min
+                </dd>
+              </div>
+            </dl>
+
             {hasPlan ? (
               <p className="text-sm text-slate-300">
                 {plan.items.length} study blocks scheduled (

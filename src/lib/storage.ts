@@ -1,17 +1,16 @@
-import type { AcademicTask, DailyPlanState, Subject, Topic } from '@/types/study';
+import type { AcademicTask, DailyPlan, Subject } from '@/types/study';
 
 export const STORAGE_KEYS = {
   subjects: 'luminca.v1.subjects',
-  topics: 'luminca.v1.topics',
   tasks: 'luminca.v1.tasks',
   plan: 'luminca.v1.plan',
 } as const;
 
-export const EMPTY_PLAN_STATE: DailyPlanState = {
+export const EMPTY_PLAN_STATE: DailyPlan = {
   availableMinutes: 0,
   generatedAt: null,
   items: [],
-  unscheduledTaskIds: [],
+  unscheduledTasks: [],
   totalAllocatedMinutes: 0,
 };
 
@@ -39,26 +38,28 @@ function safeWriteJson<T>(key: string, value: T): void {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Ignore storage quota / private mode failures gracefully in UI
+    // Ignore storage quota or private-browsing failures gracefully in UI
   }
 }
 
 export function loadSubjects(): Subject[] {
   const data = safeReadJson<unknown>(STORAGE_KEYS.subjects, []);
-  return Array.isArray(data) ? (data as Subject[]) : [];
+  if (!Array.isArray(data)) {
+    return [];
+  }
+
+  return data.filter(
+    (item): item is Subject =>
+      typeof item === 'object' &&
+      item !== null &&
+      typeof (item as Subject).id === 'string' &&
+      typeof (item as Subject).name === 'string' &&
+      Array.isArray((item as Subject).topics),
+  );
 }
 
 export function saveSubjects(subjects: Subject[]): void {
   safeWriteJson(STORAGE_KEYS.subjects, subjects);
-}
-
-export function loadTopics(): Topic[] {
-  const data = safeReadJson<unknown>(STORAGE_KEYS.topics, []);
-  return Array.isArray(data) ? (data as Topic[]) : [];
-}
-
-export function saveTopics(topics: Topic[]): void {
-  safeWriteJson(STORAGE_KEYS.topics, topics);
 }
 
 export function loadTasks(): AcademicTask[] {
@@ -70,8 +71,8 @@ export function saveTasks(tasks: AcademicTask[]): void {
   safeWriteJson(STORAGE_KEYS.tasks, tasks);
 }
 
-export function loadDailyPlan(): DailyPlanState {
-  const data = safeReadJson<Partial<DailyPlanState>>(STORAGE_KEYS.plan, EMPTY_PLAN_STATE);
+export function loadDailyPlan(): DailyPlan {
+  const data = safeReadJson<Partial<DailyPlan>>(STORAGE_KEYS.plan, EMPTY_PLAN_STATE);
   return {
     availableMinutes:
       typeof data.availableMinutes === 'number' && data.availableMinutes >= 0
@@ -79,9 +80,7 @@ export function loadDailyPlan(): DailyPlanState {
         : 0,
     generatedAt: typeof data.generatedAt === 'string' ? data.generatedAt : null,
     items: Array.isArray(data.items) ? data.items : [],
-    unscheduledTaskIds: Array.isArray(data.unscheduledTaskIds)
-      ? data.unscheduledTaskIds
-      : [],
+    unscheduledTasks: Array.isArray(data.unscheduledTasks) ? data.unscheduledTasks : [],
     totalAllocatedMinutes:
       typeof data.totalAllocatedMinutes === 'number' && data.totalAllocatedMinutes >= 0
         ? data.totalAllocatedMinutes
@@ -89,6 +88,6 @@ export function loadDailyPlan(): DailyPlanState {
   };
 }
 
-export function saveDailyPlan(plan: DailyPlanState): void {
+export function saveDailyPlan(plan: DailyPlan): void {
   safeWriteJson(STORAGE_KEYS.plan, plan);
 }

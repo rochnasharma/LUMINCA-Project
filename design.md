@@ -35,7 +35,9 @@ LUMINCA uses a **midnight-blue & deep-navy academic workspace** aesthetic design
    - Minimal top brand bar (`56px`) + fixed bottom 4-tab navigation bar (`Dashboard`, `Subjects`, `Tasks`, `Daily Plan`) with `44px+` touch targets and safe padding above the tab bar.
 
 ## Selective ReactDrops & shadcn/ui Usage
+*(Informed by `/reference/tokens.md`, `/reference/animation-research.md`, and `/reference/component-shortlist.md`.)*
 - **shadcn/ui**: Minimal core primitives only (`Button`, `Card`, `Badge`, `Input`, `Label`) styled onto dark navy CSS custom properties.
 - **ReactDrops (`reactdrops.dev`)**: Selective, restrained visual depth only:
-  - Subtle ambient `TopographicFlow` backdrop layer at very low opacity behind the header/hero workspace surface so card surfaces and text remain completely crisp and legible.
-  - `ChromaticButton` reserved selectively for the primary call-to-action ("Generate Daily Plan" / primary action trigger), respecting `prefers-reduced-motion`.
+  - `TopographicFlow`: Low-opacity (`0.22`), `hover={0}`, `grain={0}` ambient contour backdrop behind `AppShell`, fading smoothly into `#050A18` so text and cards stay crisp.
+  - `ChromaticButton`: Reserved selectively for primary plan triggers (`Open Daily Plan`, `Generate Daily Plan`) with midnight-azure tones and `entrance="none"`.
+  - **Excluded from UI**: `Bubble UI` (skipped; heavy DOM capture & low legibility) and `LiquidGlassOrb` (unmounted; AI-voice semantics conflict with no-fake-AI scope). `LiquidGlassLogo` remains unmounted in compact navigation (`min-height: 16rem`).

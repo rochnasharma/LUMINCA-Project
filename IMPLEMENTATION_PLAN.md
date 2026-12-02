@@ -1,99 +1,201 @@
 # LUMINCA — Implementation Plan
 
-## Architecture Overview
-LUMINCA is a client-side single-page React + TypeScript application built with Vite and Tailwind CSS, backed exclusively by browser `localStorage`.
+> **Authoritative Scope**: Strictly limited to the three Must-have groups in `LUMINCA-Rochna.pdf`. No backend, no authentication, no external database, no fake AI, and no v2 Should-have/Could-have features.
 
-### Core Domain Model (`src/types/study.ts`)
+---
+
+## 1. Architecture Overview
+LUMINCA is a client-side single-page React + TypeScript application built with Vite and Tailwind CSS v4, persisted exclusively in browser `localStorage`.
+
+### Planned Project File Structure
+```text
+/Users/rochnasharma/LUMINCA
+├── PRODUCT_BRIEF.md
+├── IMPLEMENTATION_PLAN.md
+├── BUILD_LOG.md
+├── FEATURE_CHECKLIST.md
+├── design.md
+├── flow.md
+├── reference/                     # Design research tokens, animation study, shortlist & screenshots
+└── src/
+    ├── main.tsx
+    ├── App.tsx                    # Top-level state orchestration & view navigation
+    ├── index.css                  # Midnight-navy theme tokens & Tailwind v4 setup
+    ├── types/
+    │   └── study.ts               # Domain interfaces (Subject, Topic, AcademicTask, DailyPlan)
+    ├── lib/
+    │   ├── utils.ts               # Tailwind class merge helper
+    │   ├── storage.ts             # Versioned localStorage persistence (luminca.v1.*)
+    │   ├── subjects.ts            # Pure subject & topic CRUD + validation helpers (Milestone 2)
+    │   ├── tasks.ts               # Pure academic task CRUD + validation helpers (Milestone 3)
+    │   └── planner.ts             # Deterministic prioritisation & time-cap allocator (Milestone 4)
+    ├── components/
+    │   ├── layout/
+    │   │   └── AppShell.tsx       # Responsive sidebar (1440px), top nav (768px), bottom bar (390px)
+    │   ├── ui/                    # Minimal shadcn/ui primitives (button, card, badge, input/label)
+    │   ├── views/
+    │   │   ├── DashboardView.tsx  # Workflow readiness overview & daily plan summary
+    │   │   ├── SubjectsView.tsx   # Must-Have 1: Subjects, topics & Low/Medium/High confidence
+    │   │   ├── TasksView.tsx      # Must-Have 2: Subject-linked tasks, due dates, duration & importance
+    │   │   └── DailyPlanView.tsx  # Must-Have 3: Available minutes input & ordered daily plan
+    │   ├── topographic-flow.tsx   # Selective ReactDrops ambient midnight-blue contour backdrop
+    │   └── chromatic-button.tsx   # Selective ReactDrops primary CTA button
+    └── __tests__/                 # Deterministic unit tests (subjects, tasks, storage, planner)
+```
+
+*(Note: Unmounted ReactDrops files installed during registry setup—`liquid-glass-orb.*` and `liquid-glass-logo*`—remain excluded from MVP UI screens per `/reference/component-shortlist.md`.)*
+
+---
+
+## 2. Data Architecture (`src/types/study.ts`)
+
 ```ts
-export type ConfidenceLevel = 'low' | 'medium' | 'high';
-export type ImportanceLevel = 'low' | 'medium' | 'high';
-export type TaskType = 'assignment' | 'quiz' | 'study';
+export type ConfidenceLevel = 'Low' | 'Medium' | 'High';
+export type ImportanceLevel = 'Low' | 'Medium' | 'High';
+export type TaskType = 'Assignment' | 'Quiz' | 'Study Task';
+export type AppView = 'dashboard' | 'subjects' | 'tasks' | 'plan';
+
+export interface Topic {
+  id: string;
+  name: string;
+  confidence: ConfidenceLevel;
+}
 
 export interface Subject {
   id: string;
   name: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface Topic {
-  id: string;
-  subjectId: string;
-  name: string;
-  confidence: ConfidenceLevel;
-  createdAt: string;
-  updatedAt: string;
+  topics: Topic[];
 }
 
 export interface AcademicTask {
   id: string;
   title: string;
-  subjectId: string; // Associated directly with a Subject (no topicId)
+  subjectId: string; // Linked strictly to Subject (NO topicId relationship)
   type: TaskType;
-  dueDate: string; // ISO calendar date YYYY-MM-DD
+  dueDate: string; // YYYY-MM-DD
   estimatedMinutes: number;
   importance: ImportanceLevel;
-  createdAt: string;
-  updatedAt: string;
 }
 
 export interface PlannedStudyItem {
   taskId: string;
   rank: number;
   allocatedMinutes: number;
-  priorityScore: number;
+  priorityScore: number; // 0–100 normalised deterministic score
+  breakdown: {
+    urgency: number;      // 0–40
+    importance: number;   // 0–25
+    confidence: number;   // 0–25
+    durationFit: number;  // 0–10
+  };
   reasons: string[];
 }
 
-export interface DailyPlanState {
+export interface UnscheduledTask {
+  taskId: string;
+  reason: string;
+}
+
+export interface DailyPlan {
   availableMinutes: number;
   generatedAt: string | null;
   items: PlannedStudyItem[];
-  unscheduledTaskIds: string[];
+  unscheduledTasks: UnscheduledTask[];
   totalAllocatedMinutes: number;
 }
 ```
 
-### Persistence Layer (`src/lib/storage.ts`)
-- Keys namespaced under `luminca.v1.*` in `window.localStorage`:
-  - `luminca.v1.subjects`
-  - `luminca.v1.topics`
-  - `luminca.v1.tasks`
-  - `luminca.v1.plan`
-- Defensive JSON parsing with schema validation and safe fallback to empty state if corrupted or unavailable.
-- No network calls, no external database, no authentication.
-
-### Deterministic Prioritisation Engine (`src/lib/planner.ts` — Milestone 4)
-1. **Deadline Urgency**: Computes calendar day difference between `dueDate` and today (`overdue > due today > 1–2 days > 3–5 days > 6+ days`).
-2. **Task Importance**: Maps `high > medium > low`.
-3. **Topic Confidence Pressure**: Inspects topics belonging to the task's `subjectId`. Subjects containing `low` confidence topics receive a higher priority boost than subjects whose topics are `medium` or `high`, ensuring weak academic areas surface early.
-4. **Estimated Duration & Time Cap**: Sorts candidate tasks by deterministic composite score (breaking ties by earliest due date, importance, then shorter duration) and greedily schedules items while strictly enforcing `totalAllocatedMinutes <= availableMinutes`.
+### Data Relationships & `localStorage` Keys
+- `Subject (1) ──▶ Topic[] (embedded)`: Deleting a subject removes its embedded topics atomically with zero orphan records.
+- `Subject (1) ──< AcademicTask (N)`: Each `AcademicTask` references `subjectId` only—**no `topicId` field exists**, matching the authoritative assignment requirement.
+- **Persistence (`src/lib/storage.ts`)**:
+  - `luminca.v1.subjects` → `Subject[]`
+  - `luminca.v1.tasks` → `AcademicTask[]`
+  - `luminca.v1.plan` → `DailyPlan`
+  - Note: Milestone 1's placeholder flat `topics` key (`luminca.v1.topics`) will be simplified into `luminca.v1.subjects` at the start of Milestone 2.
 
 ---
 
-## Milestones
+## 3. Deterministic Prioritisation Architecture (`src/lib/planner.ts`)
 
-### Milestone 1 — Documentation, Toolchain & App Shell (Current)
-- Verify compatible Node.js LTS runtime and initialize Git remote (`rochnasharma/LUMINCA-Project`).
-- Create all six specification and tracking documents.
-- Scaffold Vite + React + TypeScript + Tailwind CSS + minimal shadcn/ui + selective ReactDrops components.
-- Implement responsive dark navy & midnight-blue shell (`Dashboard`, `Subjects`, `Tasks`, `Daily Plan`) with clean empty states.
-- Verify TypeScript compilation, production build, and screenshots at `1440px`, `768px`, and `390px`.
+Every task $t$ associated with subject $S_t$ is scored transparently on a **100-point normalised scale** using four weighted factors summing to `1.00`:
 
-### Milestone 2 — Subjects, Topics & Confidence (Must-have Group 1)
-- Implement `Subjects` screen & state store with `localStorage` persistence.
-- Add and edit subjects; add, edit, and delete topics under each subject; set `Low` / `Medium` / `High` confidence per topic.
-- Input validation, duplicate/empty-name guards, and interactive verification.
+| Factor | Weight | Max Points | Normalised Scoring Rule |
+|---|---:|---:|---|
+| **1. Deadline Urgency ($U$)** | `0.40` | `40` | Calendar days $d = \text{dueDate} - \text{today}$:<br>• Overdue ($d < 0$): `1.00` (`40`)<br>• Due today ($d = 0$): `0.95` (`38`)<br>• Due tomorrow ($d = 1$): `0.85` (`34`)<br>• 2–3 days ($2 \le d \le 3$): `0.70` (`28`)<br>• 4–7 days ($4 \le d \le 7$): `0.45` (`18`)<br>• 8–14 days ($8 \le d \le 14$): `0.25` (`10`)<br>• >14 days ($d > 14$): `0.10` (`4`) |
+| **2. Task Importance ($I$)** | `0.25` | `25` | • `High`: `1.00` (`25`)<br>• `Medium`: `0.60` (`15`)<br>• `Low`: `0.25` (`6.25`) |
+| **3. Subject Topic Confidence ($C$)** | `0.25` | `25` | Computed across all `topics` inside $S_t$ (`Low` need = `1.00`, `Medium` = `0.50`, `High` = `0.15`):<br>$C = 0.60 \cdot \max(\text{need}) + 0.40 \cdot \text{mean}(\text{need})$.<br>If $S_t$ has 0 topics: neutral `0.50` (`12.5`). |
+| **4. Estimated Duration Fit ($D$)** | `0.10` | `10` | Relative to `availableMinutes` ($A > 0$):<br>• $m \le 0.5 A$: `1.00` (`10`)<br>• $m \le A$: `0.60` (`6`)<br>• $m > A$: `0.00` (`0`) |
 
-### Milestone 3 — Academic Tasks with Due Dates (Must-have Group 2)
-- Implement `Tasks` screen & state store with `localStorage` persistence.
-- Add, edit, and delete tasks (`Assignment`, `Quiz`, `Study Task`) associated strictly with a subject, with due date, estimated minutes, and importance (`Low` / `Medium` / `High`).
-- Guard against missing subjects (clear guidance to add a subject first) and invalid dates/durations.
+$$\text{priorityScore}(t) = \text{round}_1(40 U + 25 I + 25 C + 10 D)$$
 
-### Milestone 4 — Available Time & Daily Plan Generator (Must-have Group 3)
-- Implement deterministic prioritisation algorithm in `src/lib/planner.ts` with unit tests.
-- Implement `Daily Plan` screen allowing entry of available study time in minutes and generating an ordered study plan that never exceeds available minutes.
-- Surface top priorities on `Dashboard` once generated.
+### How Topic Confidence Contributes Without `topicId`
+Because academic tasks link strictly to subjects (`subjectId`), `C` aggregates the confidence profile of the topics belonging to that subject. Using `0.60 * maxNeed + 0.40 * meanNeed` ensures that even a single `Low`-confidence topic raises urgency for tasks in that subject, while subjects with mostly `High`-confidence topics rank lower when deadlines and importance are equal.
 
-### Milestone 5 — Polish, Persistence & Deployment Verification
-- End-to-end journey verification across browser refreshes (`localStorage`), empty/edge states, responsive breakpoints, accessibility/contrast review, and final production build verification.
+### Deterministic Tie-Breaking Order
+When two tasks produce the same `priorityScore`:
+1. Higher `priorityScore` first.
+2. Earlier `dueDate` (`YYYY-MM-DD` ascending) first.
+3. Higher `importance` (`High > Medium > Low`) first.
+4. Shorter `estimatedMinutes` first (fits tighter daily windows).
+5. Lexical `title` ascending, then `id` ascending.
+
+### Time-Cap & Non-Fitting Task Handling
+- **Strict Invariant**: $\sum \text{allocatedMinutes} \le \text{availableMinutes}$ always holds.
+- Tasks are scanned in sorted priority order with `remaining = availableMinutes`:
+  - If `task.estimatedMinutes <= remaining`: add to `items` with sequential `rank`, `allocatedMinutes = task.estimatedMinutes`, and decrement `remaining`.
+  - If `task.estimatedMinutes > remaining`: place in `unscheduledTasks` with a clear explanation (e.g., `"Requires 60 min; 35 min remaining"` or `"Exceeds 45 min daily budget"`) and continue scanning lower-ranked tasks so shorter high-value tasks can still fill remaining time cleanly without partial-task splitting.
+
+---
+
+## 4. Milestones, Tasks & Acceptance Criteria
+
+### Milestone 1 — Project Foundation, Docs & Responsive Shell *(Completed)*
+- **Deliverables**: 6 docs, GitHub remote (`rochnasharma/LUMINCA-Project`), Vite + React + TypeScript + Tailwind v4 + shadcn/ui + ReactDrops setup, dark-navy responsive shell (`1440px`, `768px`, `390px`).
+- **Status**: `typecheck` & `build` passed and pushed (`0bc1388`); live Chrome screenshots pending remote debugging activation.
+
+### Milestone 2 — Subjects, Topics & Confidence *(Must-Have Group 1)*
+- **Tasks**:
+  - Align `src/types/study.ts` and `src/lib/storage.ts` to nested `Subject.topics` (`Low` / `Medium` / `High`).
+  - Implement `src/lib/subjects.ts` (add/edit/delete subject, add/edit/delete topic, set topic confidence, blank/duplicate validation).
+  - Build interactive `SubjectsView.tsx` and wire live state into `App.tsx` and `DashboardView.tsx`.
+- **Acceptance Criteria**:
+  - Student can add & edit subjects, add/edit/delete topics under a subject, and assign `Low` / `Medium` / `High` confidence.
+  - Refreshing the browser preserves all subjects, topics, and confidence levels in `localStorage`.
+
+### Milestone 3 — Academic Tasks with Due Dates *(Must-Have Group 2)*
+- **Tasks**:
+  - Implement `src/lib/tasks.ts` (add/edit/delete tasks with `title`, `subjectId`, `type`, `dueDate`, `estimatedMinutes`, `importance`; positive integer minute validation; valid date check).
+  - Build interactive `TasksView.tsx` (empty guard when 0 subjects exist, subject dropdown with no topic field, task list sorted/grouped clearly).
+  - Handle deleting a subject cleanly by also cleaning up or flagging associated tasks in `App.tsx`.
+- **Acceptance Criteria**:
+  - Student can add/edit/delete `Assignment`, `Quiz`, and `Study Task` entries linked directly to a subject, with due date, estimated minutes, and `Low` / `Medium` / `High` importance.
+  - Refreshing the browser preserves all tasks in `localStorage`.
+
+### Milestone 4 — Deterministic Daily Prioritisation Engine *(Must-Have Group 3)*
+- **Tasks**:
+  - Implement `src/lib/planner.ts` with exact `40/25/25/10` scoring, tie-breakers, and time-capped allocation.
+  - Build interactive `DailyPlanView.tsx` (available minutes input, `ChromaticButton` `"Generate Daily Plan"`, ordered plan cards with rank, minutes, score/reason tags, budget summary bar, and unscheduled tasks section).
+  - Surface today's generated priority blocks on `DashboardView.tsx`.
+- **Acceptance Criteria**:
+  - Entering available minutes and generating a plan produces a deterministic ordered sequence prioritising deadline urgency, importance, subject topic confidence, and duration fit.
+  - `totalAllocatedMinutes <= availableMinutes` is guaranteed for all inputs (including `0`, small budgets, and empty task lists).
+  - Available minutes and generated plan persist across browser refreshes.
+
+### Milestone 5 — Persistence, Responsive Verification & Deployment Prep
+- **Tasks**:
+  - Verify full end-to-end journey (`Dashboard → Subjects → Topics/Confidence → Tasks → Available Time → Daily Plan → Refresh`).
+  - Inspect responsive layouts at `1440px`, `768px`, and `390px` (and contrast/keyboard accessibility).
+  - Finalize `FEATURE_CHECKLIST.md`, `BUILD_LOG.md`, `README.md`, and run final production build (`npm run typecheck && npm run build`) + deployment check.
+- **Acceptance Criteria**:
+  - All Must-have checklist items verified `Done` with recorded test evidence; production `dist/` builds cleanly with zero TypeScript errors.
+
+---
+
+## 5. Test Strategy
+1. **Type & Build Gate (Every Milestone)**: `npm run typecheck` (`tsc -b --noEmit`) and `npm run build` (`vite build`).
+2. **Deterministic Unit Tests (`node --test` / Vitest)**:
+   - *Milestone 2*: Subject/topic creation, editing, deletion, duplicate/empty rejection, confidence updates, and `localStorage` round-trip parsing/fallback.
+   - *Milestone 3*: Task validation (`estimatedMinutes > 0`, required `subjectId`, valid `dueDate`), CRUD operations, and subject-deletion cleanup.
+   - *Milestone 4*: Urgency ordering (overdue > today > future), importance ordering, low-confidence subject boost without `topicId`, tie-breakers, lookahead packing when a high-score task exceeds remaining time, and strict invariant `totalAllocatedMinutes <= availableMinutes`.
+3. **UI & Persistence Verification (Milestones 2–5)**: Interactive flow across `Dashboard`, `Subjects`, `Tasks`, and `Daily Plan`, browser reload persistence verification, and viewport checks at `1440px`, `768px`, and `390px`.
