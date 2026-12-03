@@ -31,11 +31,11 @@
 ## 4. Must-Have Group 3 — Available Time & Daily Plan
 | ID | Requirement | Status | Verification Evidence |
 |---|---|---|---|
-| MH3-01 | Enter available study time in minutes | Pending | Milestone 4 |
-| MH3-02 | Generate an ordered daily study plan | Pending | Milestone 4 |
-| MH3-03 | Prioritise deterministically by deadline urgency, importance, topic confidence, and estimated duration | Pending | Milestone 4 |
-| MH3-04 | Enforce strict constraint: total allocated time never exceeds available minutes | Pending | Milestone 4 |
-| MH3-05 | Persist available minutes and generated daily plan in `localStorage` | Pending | Milestone 4 |
+| MH3-01 | Enter available study time in minutes | Done | Validated input + quick presets (`30`, `60`, `90`, `120`m) in `DailyPlanView.tsx` & `validateAvailableMinutes` in `planner.test.ts` |
+| MH3-02 | Generate an ordered daily study plan | Done | Implemented `generateDailyPlan` in `src/lib/planner.ts` & ordered sequence UI in `DailyPlanView.tsx` |
+| MH3-03 | Prioritise deterministically by deadline urgency, importance, topic confidence, and estimated duration | Done | Normalised `40/25/25/10` scoring & tie-breakers verified across `30/60/120` min & equal-score cases in `planner.test.ts` |
+| MH3-04 | Enforce strict constraint: total allocated time never exceeds available minutes | Done | Enforced `totalAllocatedMinutes <= availableMinutes` without splitting tasks; verified in `planner.test.ts` |
+| MH3-05 | Persist available minutes and generated daily plan in `localStorage` | Done | Wired `saveDailyPlan` in `App.tsx` & round-trip verified in `planner.test.ts` |
 
 ## 5. Out-of-Scope / Deferred Features (Per `LUMINCA-Rochna.pdf`)
 - **Deferred (v2 Should-have / Could-have)**: Mark tasks complete (F08), post-study topic confidence update (F09), pending/completed list (F10), calendar view (F11), study-session timer (F12), task subtasks (F13), subject progress summary (F14), reminders (F15), reschedule unfinished tasks (F16), weekly overview (F17), export/print (F18).

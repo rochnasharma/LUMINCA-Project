@@ -8,16 +8,17 @@ import {
   loadDailyPlan,
   loadSubjects,
   loadTasks,
+  saveDailyPlan,
   saveSubjects,
   saveTasks,
 } from '@/lib/storage';
-import type { AcademicTask, AppView, Subject } from '@/types/study';
+import type { AcademicTask, AppView, DailyPlan, Subject } from '@/types/study';
 
 export function App() {
   const [activeView, setActiveView] = useState<AppView>('dashboard');
   const [subjects, setSubjects] = useState<Subject[]>(() => loadSubjects());
   const [tasks, setTasks] = useState<AcademicTask[]>(() => loadTasks());
-  const [plan] = useState(() => loadDailyPlan());
+  const [plan, setPlan] = useState<DailyPlan>(() => loadDailyPlan());
 
   const topicCount = useMemo(
     () => subjects.reduce((sum, subject) => sum + subject.topics.length, 0),
@@ -34,6 +35,11 @@ export function App() {
     saveTasks(nextTasks);
   }
 
+  function handleUpdatePlan(nextPlan: DailyPlan) {
+    setPlan(nextPlan);
+    saveDailyPlan(nextPlan);
+  }
+
   return (
     <AppShell
       activeView={activeView}
@@ -47,9 +53,9 @@ export function App() {
     >
       {activeView === 'dashboard' && (
         <DashboardView
-          subjectCount={subjects.length}
+          subjects={subjects}
+          tasks={tasks}
           topicCount={topicCount}
-          taskCount={tasks.length}
           plan={plan}
           onNavigate={setActiveView}
         />
@@ -69,7 +75,15 @@ export function App() {
           onNavigate={setActiveView}
         />
       )}
-      {activeView === 'plan' && <DailyPlanView onNavigate={setActiveView} />}
+      {activeView === 'plan' && (
+        <DailyPlanView
+          subjects={subjects}
+          tasks={tasks}
+          plan={plan}
+          onUpdatePlan={handleUpdatePlan}
+          onNavigate={setActiveView}
+        />
+      )}
     </AppShell>
   );
 }

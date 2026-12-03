@@ -122,7 +122,7 @@ Every task $t$ associated with subject $S_t$ is scored transparently on a **100-
 
 | Factor | Weight | Max Points | Normalised Scoring Rule |
 |---|---:|---:|---|
-| **1. Deadline Urgency ($U$)** | `0.40` | `40` | Calendar days $d = \text{dueDate} - \text{today}$:<br>• Overdue ($d < 0$): `1.00` (`40`)<br>• Due today ($d = 0$): `0.95` (`38`)<br>• Due tomorrow ($d = 1$): `0.85` (`34`)<br>• 2–3 days ($2 \le d \le 3$): `0.70` (`28`)<br>• 4–7 days ($4 \le d \le 7$): `0.45` (`18`)<br>• 8–14 days ($8 \le d \le 14$): `0.25` (`10`)<br>• >14 days ($d > 14$): `0.10` (`4`) |
+| **1. Deadline Urgency ($U$)** | `0.40` | `40` | Calendar days $d = \text{dueDate} - \text{today}$:<br>• Overdue ($d < 0$): `1.00` (`40`)<br>• Due today ($d = 0$): `0.88` (`35.2`)<br>• Due tomorrow ($d = 1$): `0.78` (`31.2`)<br>• 2–3 days ($2 \le d \le 3$): `0.65` (`26`)<br>• 4–7 days ($4 \le d \le 7$): `0.45` (`18`)<br>• 8–14 days ($8 \le d \le 14$): `0.25` (`10`)<br>• >14 days ($d > 14$): `0.10` (`4`) |
 | **2. Task Importance ($I$)** | `0.25` | `25` | • `High`: `1.00` (`25`)<br>• `Medium`: `0.60` (`15`)<br>• `Low`: `0.25` (`6.25`) |
 | **3. Subject Topic Confidence ($C$)** | `0.25` | `25` | Computed across all `topics` inside $S_t$ (`Low` need = `1.00`, `Medium` = `0.50`, `High` = `0.15`):<br>$C = 0.60 \cdot \max(\text{need}) + 0.40 \cdot \text{mean}(\text{need})$.<br>If $S_t$ has 0 topics: neutral `0.50` (`12.5`). |
 | **4. Estimated Duration Fit ($D$)** | `0.10` | `10` | Relative to `availableMinutes` ($A > 0$):<br>• $m \le 0.5 A$: `1.00` (`10`)<br>• $m \le A$: `0.60` (`6`)<br>• $m > A$: `0.00` (`0`) |
@@ -174,14 +174,14 @@ When two tasks produce the same `priorityScore`:
   - Refreshing the browser preserves all tasks in `localStorage`.
   - Verified via `src/__tests__/tasks.test.ts` (4/4 task tests, 7/7 suite total passing), `npm run typecheck`, and `npm run build` (interactive Chrome browser check awaits remote debugging).
 
-### Milestone 4 — Deterministic Daily Prioritisation Engine *(Must-Have Group 3)*
+### Milestone 4 — Deterministic Daily Prioritisation Engine *(Must-Have Group 3 — Implemented & Unit-Verified)*
 - **Tasks**:
-  - Implement `src/lib/planner.ts` with exact `40/25/25/10` scoring, tie-breakers, and time-capped allocation.
-  - Build interactive `DailyPlanView.tsx` (available minutes input, `ChromaticButton` `"Generate Daily Plan"`, ordered plan cards with rank, minutes, score/reason tags, budget summary bar, and unscheduled tasks section).
-  - Surface today's generated priority blocks on `DashboardView.tsx`.
+  - Implemented deterministic `40/25/25/10` scoring, tie-breaking, and strict non-exceeding allocation in `src/lib/planner.ts` (with test-first acceptance specs in `src/__tests__/planner.test.ts`).
+  - Built interactive `DailyPlanView.tsx` (available minutes input + presets, prominent `ChromaticButton` plan trigger, time budget progress summary, highlighted Rank #1 study activity, transparent factor breakdown, and unscheduled tasks explanation).
+  - Surfaced top scheduled priority blocks on `DashboardView.tsx` and wired `saveDailyPlan`/`loadDailyPlan` in `src/App.tsx`.
 - **Acceptance Criteria**:
-  - Entering available minutes and generating a plan produces a deterministic ordered sequence prioritising deadline urgency, importance, subject topic confidence, and duration fit.
-  - `totalAllocatedMinutes <= availableMinutes` is guaranteed for all inputs (including `0`, small budgets, and empty task lists).
+  - Entering available minutes and generating a plan produces a deterministic ordered sequence prioritising deadline urgency, importance, subject topic confidence, and duration suitability.
+  - `totalAllocatedMinutes <= availableMinutes` is verified across `30`, `60`, `120`, `0`, and empty/oversized edge cases (`13/13` tests passing, `tsc` & `vite build` clean).
   - Available minutes and generated plan persist across browser refreshes.
 
 ### Milestone 5 — Persistence, Responsive Verification & Deployment Prep

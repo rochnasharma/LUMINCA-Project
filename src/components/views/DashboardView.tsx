@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -15,24 +16,47 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import type { AppView, DailyPlan } from '@/types/study';
+import type { AcademicTask, AppView, DailyPlan, Subject } from '@/types/study';
 
 interface DashboardViewProps {
-  subjectCount: number;
+  subjects: Subject[];
+  tasks: AcademicTask[];
   topicCount: number;
-  taskCount: number;
   plan: DailyPlan;
   onNavigate: (view: AppView) => void;
 }
 
 export function DashboardView({
-  subjectCount,
+  subjects,
+  tasks,
   topicCount,
-  taskCount,
   plan,
   onNavigate,
 }: DashboardViewProps) {
-  const hasPlan = plan.items.length > 0;
+  const subjectCount = subjects.length;
+  const taskCount = tasks.length;
+
+  const subjectMap = useMemo(
+    () => new Map(subjects.map((subject) => [subject.id, subject.name])),
+    [subjects],
+  );
+  const taskMap = useMemo(
+    () => new Map(tasks.map((task) => [task.id, task])),
+    [tasks],
+  );
+
+  const scheduledPreview = useMemo(
+    () =>
+      plan.items
+        .map((item) => ({ item, task: taskMap.get(item.taskId) }))
+        .filter(
+          (entry): entry is { item: DailyPlan['items'][number]; task: AcademicTask } =>
+            Boolean(entry.task),
+        ),
+    [plan.items, taskMap],
+  );
+
+  const hasPlan = scheduledPreview.length > 0;
 
   return (
     <div className="space-y-8">
@@ -259,10 +283,51 @@ export function DashboardView({
             </dl>
 
             {hasPlan ? (
-              <p className="text-sm text-slate-300">
-                {plan.items.length} study blocks scheduled (
-                {plan.totalAllocatedMinutes} min total).
-              </p>
+              <div className="space-y-3">
+                <ol className="space-y-2">
+                  {scheduledPreview.slice(0, 3).map(({ item, task }, index) => (
+                    <li
+                      key={item.taskId}
+                      className="flex flex-col gap-2 rounded-xl border border-slate-400/15 bg-[#081024]/85 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-[#16254A] font-mono text-xs font-semibold text-sky-200 tabular-nums">
+                          {index + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-slate-100">
+                            {task.title}
+                          </p>
+                          <p className="truncate text-xs text-slate-400">
+                            {subjectMap.get(task.subjectId) ?? 'Subject'} ·{' '}
+                            {item.reasons[0]}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="shrink-0 font-mono text-xs font-medium text-sky-300 tabular-nums">
+                        {item.allocatedMinutes} min
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+                <div className="flex items-center justify-between text-xs text-slate-400">
+                  <span>
+                    {scheduledPreview.length} study{' '}
+                    {scheduledPreview.length === 1 ? 'block' : 'blocks'}{' '}
+                    scheduled ({plan.totalAllocatedMinutes} /{' '}
+                    {plan.availableMinutes} min)
+                  </span>
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    onClick={() => onNavigate('plan')}
+                    className="h-auto p-0 text-sky-300 hover:text-sky-200"
+                  >
+                    View full plan
+                  </Button>
+                </div>
+              </div>
             ) : (
               <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-dashed border-slate-400/20 bg-[#081024]/70 p-5 sm:flex-row sm:items-center">
                 <div className="space-y-1">
@@ -277,10 +342,10 @@ export function DashboardView({
                 <Button
                   type="button"
                   size="sm"
-                  onClick={() => onNavigate('subjects')}
+                  onClick={() => onNavigate(taskCount > 0 ? 'plan' : 'subjects')}
                   className="shrink-0 bg-sky-400 text-slate-950 hover:bg-sky-300"
                 >
-                  Start Step 1
+                  {taskCount > 0 ? 'Generate Daily Plan' : 'Start Step 1'}
                 </Button>
               </div>
             )}
