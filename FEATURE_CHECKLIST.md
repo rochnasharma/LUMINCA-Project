@@ -12,11 +12,11 @@
 ## 2. Must-Have Group 1 — Subjects, Topics & Confidence
 | ID | Requirement | Status | Verification Evidence |
 |---|---|---|---|
-| MH1-01 | Add a new subject | Pending | Milestone 2 |
-| MH1-02 | Edit an existing subject | Pending | Milestone 2 |
-| MH1-03 | Add topics under a specific subject | Pending | Milestone 2 |
-| MH1-04 | Assign `Low`, `Medium`, or `High` confidence to each topic | Pending | Milestone 2 |
-| MH1-05 | Persist subjects, topics, and confidence in `localStorage` | Pending | Milestone 2 |
+| MH1-01 | Add a new subject | Done | Implemented in `src/lib/subjects.ts` & `SubjectsView.tsx`; verified in `src/__tests__/subjects.test.ts` |
+| MH1-02 | Edit an existing subject | Done | Implemented in `updateSubjectName` & `SubjectsView.tsx`; duplicate/empty guards verified in `subjects.test.ts` |
+| MH1-03 | Add topics under a specific subject | Done | Implemented in `addTopicToSubject`, `updateTopicName` & `SubjectsView.tsx`; verified grouped under subjects in `subjects.test.ts` |
+| MH1-04 | Assign `Low`, `Medium`, or `High` confidence to each topic | Done | Implemented in `updateTopicConfidence` & `SubjectsView.tsx` segmented selector + badges; verified in `subjects.test.ts` |
+| MH1-05 | Persist subjects, topics, and confidence in `localStorage` | Done | Wired `saveSubjects` in `App.tsx` & `src/lib/storage.ts`; round-trip verified in `subjects.test.ts` |
 
 ## 3. Must-Have Group 2 — Academic Tasks with Due Dates
 | ID | Requirement | Status | Verification Evidence |

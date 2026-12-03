@@ -1,4 +1,4 @@
-import type { AcademicTask, DailyPlan, Subject } from '@/types/study';
+import type { AcademicTask, DailyPlan, Subject } from '../types/study.ts';
 
 export const STORAGE_KEYS = {
   subjects: 'luminca.v1.subjects',

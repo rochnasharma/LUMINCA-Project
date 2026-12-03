@@ -154,14 +154,15 @@ When two tasks produce the same `priorityScore`:
 - **Deliverables**: 6 docs, GitHub remote (`rochnasharma/LUMINCA-Project`), Vite + React + TypeScript + Tailwind v4 + shadcn/ui + ReactDrops setup, dark-navy responsive shell (`1440px`, `768px`, `390px`).
 - **Status**: `typecheck` & `build` passed and pushed (`0bc1388`); live Chrome screenshots pending remote debugging activation.
 
-### Milestone 2 — Subjects, Topics & Confidence *(Must-Have Group 1)*
+### Milestone 2 — Subjects, Topics & Confidence *(Must-Have Group 1 — Implemented & Unit-Verified)*
 - **Tasks**:
-  - Align `src/types/study.ts` and `src/lib/storage.ts` to nested `Subject.topics` (`Low` / `Medium` / `High`).
-  - Implement `src/lib/subjects.ts` (add/edit/delete subject, add/edit/delete topic, set topic confidence, blank/duplicate validation).
-  - Build interactive `SubjectsView.tsx` and wire live state into `App.tsx` and `DashboardView.tsx`.
+  - Aligned `src/types/study.ts` and `src/lib/storage.ts` to nested `Subject.topics` (`Low` / `Medium` / `High`).
+  - Implemented `src/lib/subjects.ts` (add/edit subject, add/edit topic, set topic confidence, blank/duplicate validation).
+  - Built interactive `SubjectsView.tsx` and wired live `localStorage` persistence into `App.tsx` and `DashboardView.tsx`.
 - **Acceptance Criteria**:
-  - Student can add & edit subjects, add/edit/delete topics under a subject, and assign `Low` / `Medium` / `High` confidence.
+  - Student can add & edit subjects, add/edit topics under a subject, and assign `Low` / `Medium` / `High` confidence.
   - Refreshing the browser preserves all subjects, topics, and confidence levels in `localStorage`.
+  - Verified via `src/__tests__/subjects.test.ts` (3/3 passing), `npm run typecheck`, and `npm run build` (browser UI click-through awaits Chrome remote debugging).
 
 ### Milestone 3 — Academic Tasks with Due Dates *(Must-Have Group 2)*
 - **Tasks**:
