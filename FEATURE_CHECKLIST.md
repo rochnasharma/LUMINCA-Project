@@ -37,6 +37,14 @@
 | MH3-04 | Enforce strict constraint: total allocated time never exceeds available minutes | Done | Enforced `totalAllocatedMinutes <= availableMinutes` without splitting tasks; verified in `planner.test.ts` |
 | MH3-05 | Persist available minutes and generated daily plan in `localStorage` | Done | Wired `saveDailyPlan` in `App.tsx` & round-trip verified in `planner.test.ts` |
 
-## 5. Out-of-Scope / Deferred Features (Per `LUMINCA-Rochna.pdf`)
+## 5. Milestone 5 — End-to-End Integration & Storage Resilience
+| ID | Requirement | Status | Verification Evidence |
+|---|---|---|---|
+| INT-01 | Unified `localStorage` persistence across all 3 Must-have groups | Done | `luminca.v1.subjects`, `luminca.v1.tasks`, `luminca.v1.plan` verified end-to-end in `src/__tests__/integration.test.ts` |
+| INT-02 | Safe recovery from malformed/null `localStorage` & storage write errors | Done | Hardened `src/lib/storage.ts` & storage warning banner in `src/App.tsx`; verified in `integration.test.ts` |
+| INT-03 | Cross-feature plan regeneration & deleted-task/orphaned-subject handling | Done | `reconcilePlanWithTasks` + `TasksView.tsx` fallback + confidence-change regeneration verified in `integration.test.ts` |
+| INT-04 | Live Chrome E2E console & reload walkthrough | Pending | Blocked on Chrome remote debugging (`DevToolsActivePort` missing) |
+
+## 6. Out-of-Scope / Deferred Features (Per `LUMINCA-Rochna.pdf`)
 - **Deferred (v2 Should-have / Could-have)**: Mark tasks complete (F08), post-study topic confidence update (F09), pending/completed list (F10), calendar view (F11), study-session timer (F12), task subtasks (F13), subject progress summary (F14), reminders (F15), reschedule unfinished tasks (F16), weekly overview (F17), export/print (F18).
 - **Excluded (Won't-have)**: ERP/LMS integration, AI chatbot/tutoring, social study groups/leaderboards, attendance tracking, grade prediction, multi-device sync/backend/auth.

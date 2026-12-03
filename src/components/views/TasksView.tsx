@@ -341,9 +341,12 @@ export function TasksView({
   function startEditingTask(task: AcademicTask) {
     setConfirmDeleteId(null);
     setEditingTaskId(task.id);
+    const validSubjectId = subjectMap.has(task.subjectId)
+      ? task.subjectId
+      : (subjects[0]?.id ?? '');
     setEditDraft({
       title: task.title,
-      subjectId: task.subjectId,
+      subjectId: validSubjectId,
       type: task.type,
       dueDate: task.dueDate,
       estimatedMinutes: String(task.estimatedMinutes),
@@ -547,8 +550,9 @@ export function TasksView({
                 {sortedTasks.map((task) => {
                   const isEditing = editingTaskId === task.id && editDraft;
                   const isConfirmingDelete = confirmDeleteId === task.id;
+                  const hasValidSubject = subjectMap.has(task.subjectId);
                   const subjectName =
-                    subjectMap.get(task.subjectId) ?? 'Unknown subject';
+                    subjectMap.get(task.subjectId) ?? 'Missing subject';
                   const deadline = getDeadlineInfo(task.dueDate, todayIso);
 
                   return (
@@ -634,7 +638,14 @@ export function TasksView({
                               </div>
 
                               <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-300">
-                                <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-400/15 bg-[#081024] px-2.5 py-1 text-slate-200">
+                                <span
+                                  className={cn(
+                                    'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1',
+                                    hasValidSubject
+                                      ? 'border-slate-400/15 bg-[#081024] text-slate-200'
+                                      : 'border-amber-400/35 bg-amber-500/10 text-amber-200',
+                                  )}
+                                >
                                   <BookOpen className="size-3.5 text-sky-300" />
                                   <span>{subjectName}</span>
                                 </span>

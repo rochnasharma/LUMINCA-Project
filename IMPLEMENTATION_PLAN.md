@@ -184,13 +184,13 @@ When two tasks produce the same `priorityScore`:
   - `totalAllocatedMinutes <= availableMinutes` is verified across `30`, `60`, `120`, `0`, and empty/oversized edge cases (`13/13` tests passing, `tsc` & `vite build` clean).
   - Available minutes and generated plan persist across browser refreshes.
 
-### Milestone 5 — Persistence, Responsive Verification & Deployment Prep
+### Milestone 5 — localStorage & End-to-End Integration *(Implemented & Integration-Tested)*
 - **Tasks**:
-  - Verify full end-to-end journey (`Dashboard → Subjects → Topics/Confidence → Tasks → Available Time → Daily Plan → Refresh`).
-  - Inspect responsive layouts at `1440px`, `768px`, and `390px` (and contrast/keyboard accessibility).
-  - Finalize `FEATURE_CHECKLIST.md`, `BUILD_LOG.md`, `README.md`, and run final production build (`npm run typecheck && npm run build`) + deployment check.
+  - Hardened `src/lib/storage.ts` (`loadSubjects`, `loadTasks`, `loadDailyPlan`, `reconcilePlanWithTasks`, boolean write results) against invalid JSON, null/primitive payloads, invalid enum values, non-finite numbers, quota write failures, and deleted-task plan drift.
+  - Wired storage warning banner and deleted-task plan reconciliation in `src/App.tsx`, plus orphaned-subject fallback in `src/components/views/TasksView.tsx`.
+  - Added `src/__tests__/integration.test.ts` verifying the complete journey (`Subjects → Topics/Confidence → Tasks → Plan → Refresh → Regenerate`), malformed storage recovery, quota errors, and plan reconciliation.
 - **Acceptance Criteria**:
-  - All Must-have checklist items verified `Done` with recorded test evidence; production `dist/` builds cleanly with zero TypeScript errors.
+  - All `16/16` unit and integration tests pass (`npm test`), `npm run typecheck` passes (`0` errors), and `npm run build` produces `dist/` cleanly. (Live Chrome console/viewport walkthrough remains pending Chrome remote debugging activation.)
 
 ---
 
