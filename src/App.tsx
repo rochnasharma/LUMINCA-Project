@@ -9,13 +9,14 @@ import {
   loadSubjects,
   loadTasks,
   saveSubjects,
+  saveTasks,
 } from '@/lib/storage';
-import type { AppView, Subject } from '@/types/study';
+import type { AcademicTask, AppView, Subject } from '@/types/study';
 
 export function App() {
   const [activeView, setActiveView] = useState<AppView>('dashboard');
   const [subjects, setSubjects] = useState<Subject[]>(() => loadSubjects());
-  const [tasks] = useState(() => loadTasks());
+  const [tasks, setTasks] = useState<AcademicTask[]>(() => loadTasks());
   const [plan] = useState(() => loadDailyPlan());
 
   const topicCount = useMemo(
@@ -26,6 +27,11 @@ export function App() {
   function handleUpdateSubjects(nextSubjects: Subject[]) {
     setSubjects(nextSubjects);
     saveSubjects(nextSubjects);
+  }
+
+  function handleUpdateTasks(nextTasks: AcademicTask[]) {
+    setTasks(nextTasks);
+    saveTasks(nextTasks);
   }
 
   return (
@@ -55,7 +61,14 @@ export function App() {
           onNavigate={setActiveView}
         />
       )}
-      {activeView === 'tasks' && <TasksView onNavigate={setActiveView} />}
+      {activeView === 'tasks' && (
+        <TasksView
+          subjects={subjects}
+          tasks={tasks}
+          onUpdateTasks={handleUpdateTasks}
+          onNavigate={setActiveView}
+        />
+      )}
       {activeView === 'plan' && <DailyPlanView onNavigate={setActiveView} />}
     </AppShell>
   );

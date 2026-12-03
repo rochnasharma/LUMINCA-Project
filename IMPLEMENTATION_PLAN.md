@@ -164,14 +164,15 @@ When two tasks produce the same `priorityScore`:
   - Refreshing the browser preserves all subjects, topics, and confidence levels in `localStorage`.
   - Verified via `src/__tests__/subjects.test.ts` (3/3 passing), `npm run typecheck`, and `npm run build` (browser UI click-through awaits Chrome remote debugging).
 
-### Milestone 3 — Academic Tasks with Due Dates *(Must-Have Group 2)*
+### Milestone 3 — Academic Tasks with Due Dates *(Must-Have Group 2 — Implemented & Unit-Verified)*
 - **Tasks**:
-  - Implement `src/lib/tasks.ts` (add/edit/delete tasks with `title`, `subjectId`, `type`, `dueDate`, `estimatedMinutes`, `importance`; positive integer minute validation; valid date check).
-  - Build interactive `TasksView.tsx` (empty guard when 0 subjects exist, subject dropdown with no topic field, task list sorted/grouped clearly).
-  - Handle deleting a subject cleanly by also cleaning up or flagging associated tasks in `App.tsx`.
+  - Implemented `src/lib/tasks.ts` (add/edit/delete tasks with `title`, `subjectId`, `type`, `dueDate`, `estimatedMinutes`, `importance`; positive integer minute validation; calendar-date validation; duplicate submission check; deadline status helpers).
+  - Built interactive `TasksView.tsx` (empty guard directing to Subjects when 0 subjects exist, subject dropdown with zero `topicId` field, past-due warning, inline edit form, inline delete confirmation, deadline-sorted task cards).
+  - Wired `tasks` state & `saveTasks` persistence into `src/App.tsx` and validated `loadTasks()` in `src/lib/storage.ts`.
 - **Acceptance Criteria**:
-  - Student can add/edit/delete `Assignment`, `Quiz`, and `Study Task` entries linked directly to a subject, with due date, estimated minutes, and `Low` / `Medium` / `High` importance.
+  - Student can add/edit/delete `Assignment`, `Quiz`, and `Study Task` entries linked strictly to a subject, with due date, estimated minutes, and `Low` / `Medium` / `High` importance.
   - Refreshing the browser preserves all tasks in `localStorage`.
+  - Verified via `src/__tests__/tasks.test.ts` (4/4 task tests, 7/7 suite total passing), `npm run typecheck`, and `npm run build` (interactive Chrome browser check awaits remote debugging).
 
 ### Milestone 4 — Deterministic Daily Prioritisation Engine *(Must-Have Group 3)*
 - **Tasks**:

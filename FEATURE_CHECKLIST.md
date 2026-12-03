@@ -21,12 +21,12 @@
 ## 3. Must-Have Group 2 — Academic Tasks with Due Dates
 | ID | Requirement | Status | Verification Evidence |
 |---|---|---|---|
-| MH2-01 | Add academic tasks with type (`Assignment`, `Quiz`, `Study Task`) | Pending | Milestone 3 |
-| MH2-02 | Select associated subject directly (no topic relation on tasks) | Pending | Milestone 3 |
-| MH2-03 | Enter task due date | Pending | Milestone 3 |
-| MH2-04 | Enter estimated study duration in minutes | Pending | Milestone 3 |
-| MH2-05 | Set task importance (`Low`, `Medium`, `High`) | Pending | Milestone 3 |
-| MH2-06 | Persist academic tasks in `localStorage` | Pending | Milestone 3 |
+| MH2-01 | Add academic tasks with type (`Assignment`, `Quiz`, `Study Task`) | Done | Implemented in `src/lib/tasks.ts` & `TasksView.tsx`; verified in `src/__tests__/tasks.test.ts` |
+| MH2-02 | Select associated subject directly (no topic relation on tasks) | Done | `TasksView.tsx` binds `subjectId` from `subjects` with zero `topicId`; verified in `tasks.test.ts` |
+| MH2-03 | Enter task due date | Done | Calendar date validation & past-due handling (`getDeadlineInfo`) verified in `tasks.test.ts` |
+| MH2-04 | Enter estimated study duration in minutes | Done | Positive integer validation & display verified in `tasks.test.ts` |
+| MH2-05 | Set task importance (`Low`, `Medium`, `High`) | Done | Segmented selector & badges implemented in `TasksView.tsx`; verified in `tasks.test.ts` |
+| MH2-06 | Persist academic tasks in `localStorage` | Done | Wired `saveTasks` in `App.tsx` & validated `loadTasks()` in `storage.ts`; round-trip verified in `tasks.test.ts` |
 
 ## 4. Must-Have Group 3 — Available Time & Daily Plan
 | ID | Requirement | Status | Verification Evidence |

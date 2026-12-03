@@ -64,7 +64,23 @@ export function saveSubjects(subjects: Subject[]): void {
 
 export function loadTasks(): AcademicTask[] {
   const data = safeReadJson<unknown>(STORAGE_KEYS.tasks, []);
-  return Array.isArray(data) ? (data as AcademicTask[]) : [];
+  if (!Array.isArray(data)) {
+    return [];
+  }
+
+  return data.filter(
+    (item): item is AcademicTask =>
+      typeof item === 'object' &&
+      item !== null &&
+      typeof (item as AcademicTask).id === 'string' &&
+      typeof (item as AcademicTask).title === 'string' &&
+      typeof (item as AcademicTask).subjectId === 'string' &&
+      typeof (item as AcademicTask).type === 'string' &&
+      typeof (item as AcademicTask).dueDate === 'string' &&
+      typeof (item as AcademicTask).estimatedMinutes === 'number' &&
+      (item as AcademicTask).estimatedMinutes > 0 &&
+      typeof (item as AcademicTask).importance === 'string',
+  );
 }
 
 export function saveTasks(tasks: AcademicTask[]): void {
