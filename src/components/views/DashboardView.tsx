@@ -11,6 +11,7 @@ import {
   LiquidGlassOrb,
   type LiquidGlassOrbState,
 } from '@/components/liquid-glass-orb';
+import { SoapBubbleButton } from '@/components/soap-bubble';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -105,14 +106,18 @@ export function DashboardView({
                 <ArrowRight className="size-4" />
               </ChromaticButton>
 
-              <Button
+              <SoapBubbleButton
                 type="button"
-                variant="outline"
+                radius={18}
+                tint="rgba(13, 24, 52, 0.5)"
+                soapColor="rgba(56, 189, 248, 0.25)"
+                iridescence={1.2}
+                oilOpacity={0.7}
                 onClick={() => onNavigate('subjects')}
-                className="h-11 border-slate-400/25 bg-[#0D1834] px-4 text-slate-100 hover:bg-[#16254A] hover:text-white"
+                className="h-11 !min-h-[44px] !px-4 text-sm font-medium text-slate-100"
               >
                 Add Subjects
-              </Button>
+              </SoapBubbleButton>
             </div>
           </div>
 

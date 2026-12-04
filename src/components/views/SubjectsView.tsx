@@ -11,6 +11,7 @@ import {
   Plus,
   X,
 } from 'lucide-react';
+import { SoapBubbleButton } from '@/components/soap-bubble';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -279,13 +280,16 @@ export function SubjectsView({
                     aria-invalid={Boolean(subjectError)}
                     className="h-10 min-w-0 flex-1 rounded-lg border border-slate-400/20 bg-[#081024] px-3 text-sm text-slate-100 placeholder:text-slate-500 focus-visible:border-sky-400 focus-visible:outline-2 focus-visible:outline-sky-400/40"
                   />
-                  <Button
+                  <SoapBubbleButton
                     type="submit"
-                    className="h-10 shrink-0 bg-sky-400 px-4 font-medium text-slate-950 hover:bg-sky-300"
+                    radius={12}
+                    tint="rgba(37, 99, 235, 0.35)"
+                    soapColor="rgba(56, 189, 248, 0.45)"
+                    className="h-10 !min-h-[40px] shrink-0 !px-4 text-sm font-medium text-sky-50"
                   >
                     <Plus className="size-4" />
                     <span>Add Subject</span>
-                  </Button>
+                  </SoapBubbleButton>
                 </div>
               </div>
 
