@@ -102,6 +102,56 @@
   animation: lumincaReveal 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes lumincaCelebrateGlow {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.97);
+    box-shadow: 0 0 0 rgba(217, 179, 92, 0);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(0, -1px, 0) scale(1);
+    box-shadow: 0 12px 32px rgba(217, 179, 92, 0.22);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    box-shadow: 0 10px 26px rgba(37, 42, 54, 0.07);
+  }
+}
+
+@keyframes lumincaFloatDot {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.5);
+  }
+  35% {
+    opacity: 0.9;
+    transform: translate3d(0, -4px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -12px, 0) scale(0.75);
+  }
+}
+
+.luminca-celebrate-enter {
+  animation: lumincaCelebrateGlow 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.luminca-sparkle-dot {
+  animation: lumincaFloatDot 950ms ease-out both;
+}
+
+.luminca-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.luminca-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .luminca-glass-card {
   border-color: #eae4d9;
   background-color: rgba(255, 255, 255, 0.95);
@@ -150,7 +200,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .luminca-view-enter,
-  .luminca-reveal {
+  .luminca-reveal,
+  .luminca-celebrate-enter,
+  .luminca-sparkle-dot {
     animation: none;
   }
 

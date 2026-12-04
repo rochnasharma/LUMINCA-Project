@@ -237,6 +237,7 @@ export function SignInView({ onBack, onSkip }: SignInViewProps) {
               <Button
                 type="button"
                 variant="outline"
+                data-click-sound="false"
                 onClick={onSkip}
                 className="h-11 w-full rounded-xl border-[#B8CEF0] bg-[#D6E4F8]/80 text-sm font-semibold text-[#1E2D47] hover:bg-[#D6E4F8]"
               >

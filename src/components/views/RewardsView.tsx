@@ -1,6 +1,5 @@
 import { type FormEvent, useMemo, useState } from 'react';
 import {
-  Award,
   BookOpen,
   CalendarCheck,
   CheckCircle2,
@@ -9,8 +8,11 @@ import {
   Sparkles,
   Target,
   Trophy,
+  X,
   Zap,
 } from 'lucide-react';
+import { AchievementIcon } from '@/components/rewards/AchievementIcon';
+import { RewardsCarousel } from '@/components/rewards/RewardsCarousel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,17 +23,20 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import {
+  REWARD_CATEGORIES,
   computeLevelProgress,
   computeStudyStreaks,
   evaluateWeeklyChallenges,
   getBadgeGallery,
   getIsoWeekKey,
+  type BadgeStatus,
 } from '@/lib/rewards';
 import { getTodayIsoDate } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
 import type {
   AcademicTask,
   AppView,
+  RewardCategoryId,
   RewardsState,
   StudySessionRecord,
   Subject,
@@ -61,6 +66,8 @@ export function RewardsView({
     String(rewards.weeklyGoalMinutes),
   );
   const [goalSavedMsg, setGoalSavedMsg] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<'all' | RewardCategoryId>('all');
+  const [selectedBadgeId, setSelectedBadgeId] = useState<string | null>(null);
 
   const levelInfo = useMemo(
     () => computeLevelProgress(rewards.totalXp),
@@ -70,7 +77,16 @@ export function RewardsView({
     () => computeStudyStreaks(sessions, todayIso),
     [sessions, todayIso],
   );
-  const badges = useMemo(() => getBadgeGallery(rewards), [rewards]);
+  const badges = useMemo(
+    () =>
+      getBadgeGallery(rewards, {
+        subjects,
+        tasks,
+        sessions,
+        todayIso,
+      }),
+    [rewards, subjects, tasks, sessions, todayIso],
+  );
   const challenges = useMemo(
     () => evaluateWeeklyChallenges(subjects, tasks, sessions, todayIso),
     [subjects, tasks, sessions, todayIso],
@@ -90,6 +106,31 @@ export function RewardsView({
     Math.round((weekMinutes / Math.max(1, rewards.weeklyGoalMinutes)) * 100),
   );
   const unlockedCount = badges.filter((b) => b.unlocked).length;
+  const completedChallengesCount = challenges.filter((c) => c.completed).length;
+
+  const recentUnlocked = useMemo(
+    () =>
+      badges
+        .filter((badge) => badge.unlocked && badge.unlockedAt)
+        .sort((a, b) =>
+          (b.unlockedAt ?? '').localeCompare(a.unlockedAt ?? ''),
+        )
+        .slice(0, 4),
+    [badges],
+  );
+
+  const filteredBadges = useMemo(
+    () =>
+      selectedCategory === 'all'
+        ? badges
+        : badges.filter((b) => b.category === selectedCategory),
+    [badges, selectedCategory],
+  );
+
+  const selectedBadge: BadgeStatus | null = useMemo(
+    () => badges.find((b) => b.id === selectedBadgeId) ?? null,
+    [badges, selectedBadgeId],
+  );
 
   function handleSaveGoal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -133,6 +174,198 @@ export function RewardsView({
           <span>Log Study Session</span>
         </Button>
       </div>
+
+      {/* Rewards Dashboard Summary */}
+      <section aria-label="Rewards summary" className="space-y-3">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Card className="luminca-glass-card py-4">
+            <CardContent className="px-4">
+              <div className="text-[11px] font-medium text-[#5B6273]">
+                Total Experience
+              </div>
+              <div className="mt-1 flex items-baseline gap-1.5">
+                <span className="font-mono text-2xl font-semibold text-[#252A36] tabular-nums">
+                  {levelInfo.totalXp}
+                </span>
+                <span className="text-xs font-medium text-[#965710]">XP</span>
+              </div>
+              <div className="mt-1 text-[11px] text-[#5B6273]">
+                {levelInfo.xpRemainingForNext} XP to Level {levelInfo.level + 1}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="luminca-glass-card py-4">
+            <CardContent className="px-4">
+              <div className="text-[11px] font-medium text-[#5B6273]">
+                Current Level
+              </div>
+              <div className="mt-1 flex items-baseline gap-1.5">
+                <span className="font-mono text-2xl font-semibold text-[#252A36] tabular-nums">
+                  Lv.{levelInfo.level}
+                </span>
+                <span className="truncate text-xs font-medium text-[#2E528E]">
+                  {levelInfo.title}
+                </span>
+              </div>
+              <div className="mt-1 text-[11px] text-[#5B6273]">
+                {levelInfo.progressPercent}% through current tier
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="luminca-glass-card py-4">
+            <CardContent className="px-4">
+              <div className="text-[11px] font-medium text-[#5B6273]">
+                Achievements Unlocked
+              </div>
+              <div className="mt-1 flex items-baseline gap-1.5">
+                <span className="font-mono text-2xl font-semibold text-[#252A36] tabular-nums">
+                  {unlockedCount}
+                </span>
+                <span className="font-mono text-xs text-[#6F7685]">
+                  / {badges.length}
+                </span>
+              </div>
+              <div className="mt-1 text-[11px] text-[#5B6273]">
+                Across {REWARD_CATEGORIES.length} study categories
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="luminca-glass-card py-4">
+            <CardContent className="px-4">
+              <div className="text-[11px] font-medium text-[#5B6273]">
+                Weekly Challenge Progress
+              </div>
+              <div className="mt-1 flex items-baseline gap-1.5">
+                <span className="font-mono text-2xl font-semibold text-[#252A36] tabular-nums">
+                  {completedChallengesCount}
+                </span>
+                <span className="font-mono text-xs text-[#6F7685]">
+                  / {challenges.length}
+                </span>
+              </div>
+              <div className="mt-1 text-[11px] text-[#5B6273]">
+                {weekMinutes} / {rewards.weeklyGoalMinutes} min this week
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {recentUnlocked.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#EADFA6]/80 bg-[#FFFDF7]/85 px-4 py-2.5">
+            <span className="text-xs font-medium text-[#635116]">
+              Recently earned:
+            </span>
+            {recentUnlocked.map((badge) => (
+              <button
+                key={badge.id}
+                type="button"
+                onClick={() => setSelectedBadgeId(badge.id)}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#EADFA6] bg-[#FAF2CC]/75 px-2.5 py-1 text-xs font-medium text-[#635116] transition-colors hover:bg-[#FAF2CC]"
+              >
+                <AchievementIcon iconKey={badge.iconKey} className="size-3.5" />
+                <span>{badge.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Horizontal Bubble & Glass Rewards Slider */}
+      <RewardsCarousel
+        badges={badges}
+        selectedBadgeId={selectedBadgeId}
+        onSelectBadge={(badge) =>
+          setSelectedBadgeId((prev) => (prev === badge.id ? null : badge.id))
+        }
+      />
+
+      {/* Selected Reward Detail Drawer */}
+      {selectedBadge && (
+        <Card className="luminca-glass-card border-[#B4CEF0] bg-gradient-to-br from-[#FFFFFF] via-[#FBF9F5] to-[#EBF3FD]/60">
+          <CardContent className="flex flex-col gap-4 pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3.5">
+              <div
+                className={cn(
+                  'flex size-12 shrink-0 items-center justify-center rounded-2xl border',
+                  selectedBadge.unlocked
+                    ? 'border-[#EADFA6] bg-[#FAF2CC] text-[#7A4B0F]'
+                    : 'border-[#DFD8CA] bg-[#F8F6F0] text-[#7B8393]',
+                )}
+              >
+                <AchievementIcon
+                  iconKey={selectedBadge.iconKey}
+                  className="size-6"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-base font-semibold text-[#252A36]">
+                    {selectedBadge.name}
+                  </h3>
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      'font-mono text-[11px]',
+                      selectedBadge.unlocked
+                        ? 'border-[#A7D3B8] bg-[#D8EBE0] text-[#226042]'
+                        : 'border-[#DFD8CA] bg-[#FFFFFF] text-[#5B6273]',
+                    )}
+                  >
+                    {selectedBadge.unlocked
+                      ? `Unlocked · +${selectedBadge.xpBonus} XP`
+                      : `Locked · +${selectedBadge.xpBonus} XP`}
+                  </Badge>
+                </div>
+                <p className="text-xs text-[#5B6273]">
+                  {selectedBadge.description}
+                </p>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#252A36]">
+                  <span>
+                    <strong>Requirement:</strong>{' '}
+                    {selectedBadge.unlockCondition}
+                  </span>
+                  <span className="font-mono text-[#2E528E] tabular-nums">
+                    Progress: {selectedBadge.progressCurrent} /{' '}
+                    {selectedBadge.progressTarget} (
+                    {selectedBadge.progressPercent}%)
+                  </span>
+                  {selectedBadge.unlocked && selectedBadge.unlockedAt && (
+                    <span className="font-mono text-[#226042]">
+                      Earned {selectedBadge.unlockedAt.slice(0, 10)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
+              {!selectedBadge.unlocked && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => onNavigate('plan')}
+                  className="h-8 bg-[#252A36] px-3 text-xs text-[#FAF8F4] hover:bg-[#353C4D]"
+                >
+                  Work Toward This
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedBadgeId(null)}
+                aria-label="Close reward details"
+                className="size-8 p-0 text-[#5B6273] hover:text-[#252A36]"
+              >
+                <X className="size-4" />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Level & Streak Top Row */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -441,7 +674,7 @@ export function RewardsView({
         </Card>
       </div>
 
-      {/* Achievement Badge Gallery */}
+      {/* Achievement Categories & Full Badge Gallery */}
       <section aria-labelledby="badges-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -449,11 +682,11 @@ export function RewardsView({
               id="badges-heading"
               className="text-base font-semibold text-[#252A36] sm:text-lg"
             >
-              Achievement Gallery
+              Achievement Categories
             </h2>
             <p className="text-xs text-[#5B6273]">
-              Unlock badges through steady sessions, timely assignments, and
-              topic mastery.
+              Explore rewards across {REWARD_CATEGORIES.length} academic
+              disciplines — track live progress even before unlocking.
             </p>
           </div>
           <Badge
@@ -464,66 +697,162 @@ export function RewardsView({
           </Badge>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {badges.map((badge) => (
-            <Card
-              key={badge.id}
-              className={cn(
-                'luminca-glass-card-interactive justify-between py-4',
-                badge.unlocked
-                  ? 'border-[#EADFA6] bg-gradient-to-br from-[#FFFFFF] to-[#FCF7DF]/80'
-                  : 'border-[#EAE4D9] bg-[#F8F6F0]/80 opacity-90',
-              )}
-            >
-              <CardHeader className="gap-2 px-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={cn(
-                      'inline-flex size-9 items-center justify-center rounded-xl border',
-                      badge.unlocked
-                        ? 'border-[#EADFA6] bg-[#FAF2CC] text-[#635116]'
-                        : 'border-[#DFD8CA] bg-[#FFFFFF] text-[#8A909E]',
-                    )}
-                  >
-                    {badge.unlocked ? (
-                      <Award className="size-4" />
-                    ) : (
-                      <Lock className="size-4" />
-                    )}
-                  </span>
-                  <Badge
-                    variant="outline"
-                    className={cn(
-                      'font-mono text-[10px]',
-                      badge.unlocked
-                        ? 'border-[#A7D3B8] bg-[#D8EBE0] text-[#226042]'
-                        : 'border-[#DFD8CA] bg-[#FFFFFF] text-[#6F7685]',
-                    )}
-                  >
-                    {badge.unlocked ? 'Unlocked' : `+${badge.xpBonus} XP`}
-                  </Badge>
-                </div>
-                <CardTitle className="pt-1 text-sm text-[#252A36]">
-                  {badge.name}
-                </CardTitle>
-                <CardDescription className="text-xs leading-relaxed text-[#5B6273]">
-                  {badge.description}
-                </CardDescription>
-              </CardHeader>
+        {/* Category Filter Tabs */}
+        <div
+          role="tablist"
+          aria-label="Reward categories"
+          className="flex flex-wrap gap-1.5"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={selectedCategory === 'all'}
+            onClick={() => setSelectedCategory('all')}
+            className={cn(
+              'cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+              selectedCategory === 'all'
+                ? 'border-[#252A36] bg-[#252A36] text-[#FAF8F4]'
+                : 'border-[#DFD8CA] bg-[#FFFFFF] text-[#5B6273] hover:text-[#252A36]',
+            )}
+          >
+            All ({unlockedCount}/{badges.length})
+          </button>
+          {REWARD_CATEGORIES.map((category) => {
+            const catBadges = badges.filter((b) => b.category === category.id);
+            const catUnlocked = catBadges.filter((b) => b.unlocked).length;
+            const active = selectedCategory === category.id;
 
-              <CardContent className="border-t border-[#EAE4D9] px-4 pt-2.5 text-[11px]">
-                <div className="flex items-center gap-1.5 text-[#5B6273]">
-                  <BookOpen className="size-3 shrink-0 text-[#2E528E]" />
-                  <span>{badge.unlockCondition}</span>
-                </div>
-                {badge.unlocked && badge.unlockedAt && (
-                  <div className="mt-1 font-mono text-[10px] text-[#226042]">
-                    Unlocked on {badge.unlockedAt.slice(0, 10)}
-                  </div>
+            return (
+              <button
+                key={category.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSelectedCategory(category.id)}
+                className={cn(
+                  'cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                  active
+                    ? 'border-[#252A36] bg-[#252A36] text-[#FAF8F4]'
+                    : 'border-[#DFD8CA] bg-[#FFFFFF] text-[#5B6273] hover:text-[#252A36]',
                 )}
-              </CardContent>
-            </Card>
-          ))}
+              >
+                {category.label} ({catUnlocked}/{catBadges.length})
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {filteredBadges.map((badge) => {
+            const category = REWARD_CATEGORIES.find(
+              (c) => c.id === badge.category,
+            );
+            const isSelected = selectedBadgeId === badge.id;
+
+            return (
+              <Card
+                key={badge.id}
+                role="button"
+                tabIndex={0}
+                onClick={() =>
+                  setSelectedBadgeId((prev) =>
+                    prev === badge.id ? null : badge.id,
+                  )
+                }
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    setSelectedBadgeId((prev) =>
+                      prev === badge.id ? null : badge.id,
+                    );
+                  }
+                }}
+                className={cn(
+                  'luminca-glass-card-interactive cursor-pointer justify-between py-4 transition-all',
+                  badge.unlocked
+                    ? 'border-[#EADFA6] bg-gradient-to-br from-[#FFFFFF] to-[#FCF7DF]/80'
+                    : 'border-[#EAE4D9] bg-[#F8F6F0]/85 opacity-95',
+                  isSelected && 'ring-2 ring-[#2E528E]/55',
+                )}
+              >
+                <CardHeader className="gap-2 px-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={cn(
+                        'inline-flex size-9 items-center justify-center rounded-xl border',
+                        badge.unlocked
+                          ? 'border-[#EADFA6] bg-[#FAF2CC] text-[#7A4B0F]'
+                          : 'border-[#DFD8CA] bg-[#FFFFFF] text-[#8A909E]',
+                      )}
+                    >
+                      {badge.unlocked ? (
+                        <AchievementIcon
+                          iconKey={badge.iconKey}
+                          className="size-4"
+                        />
+                      ) : (
+                        <Lock className="size-4" />
+                      )}
+                    </span>
+                    <div className="flex flex-col items-end gap-1">
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          'font-mono text-[10px]',
+                          badge.unlocked
+                            ? 'border-[#A7D3B8] bg-[#D8EBE0] text-[#226042]'
+                            : 'border-[#DFD8CA] bg-[#FFFFFF] text-[#6F7685]',
+                        )}
+                      >
+                        {badge.unlocked ? 'Unlocked' : `+${badge.xpBonus} XP`}
+                      </Badge>
+                      {category && (
+                        <span className="text-[10px] text-[#6F7685]">
+                          {category.label}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <CardTitle className="pt-1 text-sm text-[#252A36]">
+                    {badge.name}
+                  </CardTitle>
+                  <CardDescription className="text-xs leading-relaxed text-[#5B6273]">
+                    {badge.description}
+                  </CardDescription>
+                </CardHeader>
+
+                <CardContent className="space-y-2 border-t border-[#EAE4D9] px-4 pt-2.5 text-[11px]">
+                  <div className="flex items-center gap-1.5 text-[#5B6273]">
+                    <BookOpen className="size-3 shrink-0 text-[#2E528E]" />
+                    <span>{badge.unlockCondition}</span>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between font-mono text-[10px] text-[#5B6273] tabular-nums">
+                      <span>Progress</span>
+                      <span>
+                        {badge.progressCurrent} / {badge.progressTarget} (
+                        {badge.progressPercent}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E5E0D5]">
+                      <div
+                        className={cn(
+                          'h-full rounded-full transition-all duration-300',
+                          badge.unlocked ? 'bg-[#3C8D63]' : 'bg-[#5F86C2]',
+                        )}
+                        style={{ width: `${badge.progressPercent}%` }}
+                      />
+                    </div>
+                  </div>
+                  {badge.unlocked && badge.unlockedAt && (
+                    <div className="font-mono text-[10px] text-[#226042]">
+                      Unlocked on {badge.unlockedAt.slice(0, 10)}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       </section>
     </div>

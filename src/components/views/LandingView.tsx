@@ -141,6 +141,7 @@ export function LandingView({ onGetStarted, counts }: LandingViewProps) {
             <Button
               type="button"
               size="sm"
+              data-click-sound="false"
               onClick={onGetStarted}
               className="h-9 bg-[#252A36] px-4 text-xs font-medium text-[#FAF8F4] hover:bg-[#353C4D]"
             >
@@ -176,6 +177,7 @@ export function LandingView({ onGetStarted, counts }: LandingViewProps) {
               <div className="flex flex-wrap items-center gap-3">
                 <Button
                   type="button"
+                  data-click-sound="false"
                   onClick={onGetStarted}
                   className="h-11 rounded-xl bg-[#252A36] px-6 text-sm font-medium text-[#FAF8F4] shadow-sm hover:bg-[#353C4D]"
                 >
@@ -339,6 +341,7 @@ export function LandingView({ onGetStarted, counts }: LandingViewProps) {
             </div>
             <Button
               type="button"
+              data-click-sound="false"
               onClick={onGetStarted}
               className="h-11 shrink-0 rounded-xl bg-[#252A36] px-6 text-sm font-medium text-[#FAF8F4] hover:bg-[#353C4D]"
             >

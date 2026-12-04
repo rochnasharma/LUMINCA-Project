@@ -6,9 +6,10 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AlertCircle, Award, X } from 'lucide-react';
+import { AlertCircle, X } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import type { LiquidGlassOrbState } from '@/components/liquid-glass-orb';
+import { AchievementUnlockBanner } from '@/components/rewards/AchievementUnlockBanner';
 import { AnalyticsView } from '@/components/views/AnalyticsView';
 import { DailyPlanView } from '@/components/views/DailyPlanView';
 import { DashboardView } from '@/components/views/DashboardView';
@@ -17,14 +18,17 @@ import { RewardsView } from '@/components/views/RewardsView';
 import { SignInView } from '@/components/views/SignInView';
 import { SubjectsView } from '@/components/views/SubjectsView';
 import { TasksView } from '@/components/views/TasksView';
+import { useGlobalButtonClickSound } from '@/hooks/useButtonClickSound';
 import {
   buildSessionRewardEvent,
   buildTaskCompletionEvent,
   buildTopicCompletionEvent,
   evaluateRewardsUpdate,
+  type AchievementDefinition,
   XP_VALUES,
 } from '@/lib/rewards';
 import {
+  playRewardUnlockSound,
   playWelcomeSound,
   shouldPlayWelcomeSound,
 } from '@/lib/sound';
@@ -109,12 +113,14 @@ export function App() {
   const [goals, setGoals] = useState<StudyGoal[]>(() => loadStudyGoals());
   const [soundBlocked, setSoundBlocked] = useState(false);
   const [badgeToast, setBadgeToast] = useState<{
-    name: string;
+    badge: AchievementDefinition;
     xpAwarded: number;
   } | null>(null);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [orbState, setOrbState] = useState<LiquidGlassOrbState>('idle');
   const orbTimersRef = useRef<number[]>([]);
+
+  useGlobalButtonClickSound(soundPrefs);
 
   const clearOrbTimers = useCallback(() => {
     for (const timerId of orbTimersRef.current) {
@@ -175,16 +181,33 @@ export function App() {
     orbTimersRef.current.push(resetTimer);
   }
 
+  function getCompletedPlanKey(
+    currentPlan: DailyPlan,
+    currentTasks: AcademicTask[],
+  ): string | undefined {
+    if (!currentPlan.generatedAt || currentPlan.items.length === 0) {
+      return undefined;
+    }
+    const completedTaskIds = new Set(
+      currentTasks.filter((task) => task.completed).map((task) => task.id),
+    );
+    return currentPlan.items.every((item) => completedTaskIds.has(item.taskId))
+      ? `daily-plan-finished:${currentPlan.generatedAt}`
+      : undefined;
+  }
+
   function runRewardsEvaluation(
     nextSubjects: Subject[],
     nextTasks: AcademicTask[],
     nextSessions: StudySessionRecord[],
     pendingEvents: Array<{ eventId: string; xp: number }> = [],
     baseRewards: RewardsState = rewards,
+    activePlan: DailyPlan = plan,
   ) {
     const evalResult = evaluateRewardsUpdate({
       currentState: baseRewards,
       pendingEvents,
+      completedPlanKey: getCompletedPlanKey(activePlan, nextTasks),
       subjects: nextSubjects,
       tasks: nextTasks,
       sessions: nextSessions,
@@ -196,9 +219,10 @@ export function App() {
       const latest =
         evalResult.newlyUnlocked[evalResult.newlyUnlocked.length - 1];
       setBadgeToast({
-        name: latest.badge.name,
+        badge: latest.badge,
         xpAwarded: latest.unlock.xpAwarded,
       });
+      void playRewardUnlockSound(soundPrefs);
     }
   }
 
@@ -335,7 +359,14 @@ export function App() {
     const savedPlan = saveDailyPlan(reconciled);
     recordPersistenceResult(savedTasks && savedPlan);
 
-    runRewardsEvaluation(subjects, res.tasks, sessions, pendingEvents);
+    runRewardsEvaluation(
+      subjects,
+      res.tasks,
+      sessions,
+      pendingEvents,
+      rewards,
+      reconciled,
+    );
   }
 
   function handlePostponeTask(taskId: string) {
@@ -371,6 +402,7 @@ export function App() {
     recordPersistenceResult(saveStudySessions(nextSessions));
 
     let nextTasks = tasks;
+    let activePlan = plan;
     const pendingEvents = [buildSessionRewardEvent(newSession)];
 
     if (input.markTaskDone && input.taskId) {
@@ -382,6 +414,7 @@ export function App() {
           setTasks(nextTasks);
           saveTasks(nextTasks);
           const reconciled = reconcilePlanWithTasks(plan, nextTasks);
+          activePlan = reconciled;
           setPlan(reconciled);
           saveDailyPlan(reconciled);
           pendingEvents.push(
@@ -391,7 +424,14 @@ export function App() {
       }
     }
 
-    runRewardsEvaluation(subjects, nextTasks, nextSessions, pendingEvents);
+    runRewardsEvaluation(
+      subjects,
+      nextTasks,
+      nextSessions,
+      pendingEvents,
+      rewards,
+      activePlan,
+    );
     scheduleTemporaryOrbState('success', 120, 1800);
   }
 
@@ -494,31 +534,15 @@ export function App() {
         }}
       >
         {badgeToast && (
-          <div
-            role="status"
-            className="luminca-reveal mb-5 flex items-center justify-between gap-3 rounded-2xl border border-[#EADFA6] bg-[#FCF7DF] px-4 py-3 text-xs text-[#635116] shadow-xs"
-          >
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex size-7 items-center justify-center rounded-lg border border-[#EADFA6] bg-[#FAF2CC] text-[#635116]">
-                <Award className="size-4" />
-              </span>
-              <div>
-                <span className="font-semibold text-[#252A36]">
-                  Achievement Unlocked: {badgeToast.name}
-                </span>
-                <span className="ml-2 font-mono font-medium text-[#226042]">
-                  +{badgeToast.xpAwarded} XP
-                </span>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setBadgeToast(null)}
-              className="cursor-pointer rounded-md border border-[#EADFA6] bg-[#FFFFFF] px-2.5 py-1 text-[11px] font-medium text-[#252A36] hover:bg-[#FAF2CC]"
-            >
-              Dismiss
-            </button>
-          </div>
+          <AchievementUnlockBanner
+            badge={badgeToast.badge}
+            xpAwarded={badgeToast.xpAwarded}
+            onViewRewards={() => {
+              setBadgeToast(null);
+              handleNavigate('rewards');
+            }}
+            onDismiss={() => setBadgeToast(null)}
+          />
         )}
 
         {storageWarning && (

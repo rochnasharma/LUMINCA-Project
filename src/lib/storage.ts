@@ -42,6 +42,7 @@ export const INITIAL_REWARDS_STATE: RewardsState = {
   rewardedEventIds: [],
   unlockedBadges: [],
   weeklyGoalMinutes: 180,
+  completedDailyPlansCount: 0,
 };
 
 export const INITIAL_SOUND_PREFERENCE: SoundPreference = {
@@ -66,12 +67,21 @@ const VALID_GOAL_STATUSES: readonly StudyGoalStatus[] = [
 ];
 const VALID_ACHIEVEMENT_IDS: readonly AchievementId[] = [
   'first-steps',
-  'consistency-star',
-  'deadline-champion',
+  'the-comeback',
+  'knowledge-builder',
   'knowledge-explorer',
+  'revision-starter',
   'revision-master',
+  'deadline-guardian',
+  'deadline-champion',
   'focus-achiever',
+  'deep-focus',
+  'the-explorer',
+  'consistency-champion',
+  'consistency-star',
+  'the-finisher',
   'weekly-warrior',
+  'perfect-week',
   'subject-finisher',
 ];
 
@@ -409,12 +419,20 @@ export function loadRewardsState(): RewardsState {
       ? Math.floor(data.weeklyGoalMinutes)
       : INITIAL_REWARDS_STATE.weeklyGoalMinutes;
 
+  const completedDailyPlansCount =
+    typeof data.completedDailyPlansCount === 'number' &&
+    Number.isFinite(data.completedDailyPlansCount) &&
+    data.completedDailyPlansCount >= 0
+      ? Math.floor(data.completedDailyPlansCount)
+      : 0;
+
   return {
     totalXp,
     level,
     rewardedEventIds: Array.from(new Set(rewardedEventIds)),
     unlockedBadges,
     weeklyGoalMinutes,
+    completedDailyPlansCount,
   };
 }
 

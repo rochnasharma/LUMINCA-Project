@@ -94,14 +94,33 @@ export interface StudyGoal {
   createdAt: string;
 }
 
+export type RewardCategoryId =
+  | 'consistency'
+  | 'focus'
+  | 'excellence'
+  | 'revision'
+  | 'deadline'
+  | 'recovery'
+  | 'milestone'
+  | 'weekly';
+
 export type AchievementId =
   | 'first-steps'
-  | 'consistency-star'
-  | 'deadline-champion'
+  | 'the-comeback'
+  | 'knowledge-builder'
   | 'knowledge-explorer'
+  | 'revision-starter'
   | 'revision-master'
+  | 'deadline-guardian'
+  | 'deadline-champion'
   | 'focus-achiever'
+  | 'deep-focus'
+  | 'the-explorer'
+  | 'consistency-champion'
+  | 'consistency-star'
+  | 'the-finisher'
   | 'weekly-warrior'
+  | 'perfect-week'
   | 'subject-finisher';
 
 export interface AchievementUnlock {
@@ -116,6 +135,7 @@ export interface RewardsState {
   rewardedEventIds: string[];
   unlockedBadges: AchievementUnlock[];
   weeklyGoalMinutes: number;
+  completedDailyPlansCount?: number;
 }
 
 export interface SoundPreference {

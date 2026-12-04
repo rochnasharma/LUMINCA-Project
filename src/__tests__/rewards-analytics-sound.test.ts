@@ -12,6 +12,8 @@ import {
 } from '../lib/analytics.ts';
 import { generateDailyPlan } from '../lib/planner.ts';
 import {
+  ACHIEVEMENT_DEFINITIONS,
+  REWARD_CATEGORIES,
   buildSessionRewardEvent,
   buildTaskCompletionEvent,
   buildTopicCompletionEvent,
@@ -19,11 +21,15 @@ import {
   computeStudyStreaks,
   evaluateRewardsUpdate,
   evaluateWeeklyChallenges,
+  getBadgeGallery,
   thresholdForLevel,
   XP_VALUES,
 } from '../lib/rewards.ts';
 import {
+  CLICK_SOUND_DURATION_SEC,
   hasPlayedWelcomeSoundThisEntry,
+  playClickSound,
+  playRewardUnlockSound,
   playWelcomeSound,
   resetWelcomeSoundSessionForTests,
   shouldPlayWelcomeSound,
@@ -76,6 +82,7 @@ function withMockBrowserEnv(
         gain: {
           setValueAtTime: () => undefined,
           exponentialRampToValueAtTime: () => undefined,
+          cancelScheduledValues: () => undefined,
         },
         connect: () => undefined,
       };
@@ -83,7 +90,10 @@ function withMockBrowserEnv(
     createOscillator() {
       return {
         type: 'sine',
-        frequency: { setValueAtTime: () => undefined },
+        frequency: {
+          setValueAtTime: () => undefined,
+          exponentialRampToValueAtTime: () => undefined,
+        },
         connect: () => undefined,
         start: (t: number) => {
           startedOscillators.push(t);
@@ -226,8 +236,27 @@ test('4-9. XP calculation, duplicate prevention, expandable levels, all 8 achiev
   assert.equal(evalDuplicate.xpGained, 0);
   assert.equal(evalDuplicate.nextState.totalXp, eval1.nextState.totalXp);
 
-  // All 8 badges should be unlocked
-  assert.equal(eval1.nextState.unlockedBadges.length, 8);
+  // Original 8 + tier-1 milestones + perfect-week (13 unlocked on this single-subject streak fixture)
+  assert.ok(eval1.nextState.unlockedBadges.length >= 8);
+  assert.ok(
+    [
+      'first-steps',
+      'consistency-champion',
+      'consistency-star',
+      'deadline-guardian',
+      'deadline-champion',
+      'knowledge-builder',
+      'knowledge-explorer',
+      'revision-starter',
+      'revision-master',
+      'focus-achiever',
+      'weekly-warrior',
+      'subject-finisher',
+      'perfect-week',
+    ].every((id) =>
+      eval1.nextState.unlockedBadges.some((entry) => entry.badgeId === id),
+    ),
+  );
 
   // Streak checks
   const streaks = computeStudyStreaks(sessions, today);
@@ -403,4 +432,132 @@ test('10-16. Analytics, separation of planned vs actual study time, weekly repor
       assert.equal(revRes.subjects[1].topics[0].revisionCount, 1);
     }
   });
+});
+
+test('17-20. Soft click sound, reward chime, debounce & welcome-sound non-interference', async () => {
+  await withMockBrowserEnv(async ({ startedOscillators }) => {
+    resetWelcomeSoundSessionForTests();
+
+    assert.ok(CLICK_SOUND_DURATION_SEC >= 0.04 && CLICK_SOUND_DURATION_SEC <= 0.1);
+
+    // Muted setting blocks click and unlock sounds completely
+    const mutedClick = await playClickSound({ enabled: false, welcomeDisabled: false });
+    assert.equal(mutedClick.status, 'skipped');
+    const mutedUnlock = await playRewardUnlockSound({ enabled: false, welcomeDisabled: false });
+    assert.equal(mutedUnlock.status, 'skipped');
+    assert.equal(startedOscillators.length, 0);
+
+    // Enabled setting plays crisp short tap cleanly
+    const firstClick = await playClickSound(INITIAL_SOUND_PREFERENCE);
+    assert.equal(firstClick.status, 'played');
+    const oscAfterFirst = startedOscillators.length;
+    assert.ok(oscAfterFirst >= 1);
+
+    // Rapid follow-up within 55ms is throttled cleanly without overlapping noise
+    const rapidClick = await playClickSound(INITIAL_SOUND_PREFERENCE);
+    assert.equal(rapidClick.status, 'throttled');
+    assert.equal(startedOscillators.length, oscAfterFirst);
+
+    // Celebrate sound plays cleanly
+    const unlockPlay = await playRewardUnlockSound(INITIAL_SOUND_PREFERENCE);
+    assert.equal(unlockPlay.status, 'played');
+    assert.ok(startedOscillators.length > oscAfterFirst);
+
+    // Immediately after welcome sound plays, click sound is throttled to avoid interference
+    const welcomeRes = await playWelcomeSound(INITIAL_SOUND_PREFERENCE);
+    assert.equal(welcomeRes.status, 'played');
+    await new Promise((resolve) => setTimeout(resolve, 65));
+    const suppressedClick = await playClickSound(INITIAL_SOUND_PREFERENCE);
+    assert.equal(suppressedClick.status, 'throttled');
+  });
+});
+
+test('21-24. All 8 categories, 17 achievements, partial progress & daily-plan finisher reward', () => {
+  assert.equal(REWARD_CATEGORIES.length, 8);
+  assert.equal(ACHIEVEMENT_DEFINITIONS.length, 17);
+
+  const categoryIds = new Set(ACHIEVEMENT_DEFINITIONS.map((def) => def.category));
+  for (const cat of REWARD_CATEGORIES) {
+    assert.ok(categoryIds.has(cat.id), `Expected category ${cat.id} to have achievements`);
+  }
+
+  const today = '2026-12-04';
+  const twoSubjects: Subject[] = [
+    {
+      id: 'sub-1',
+      name: 'Math',
+      topics: [{ id: 'm1', name: 'Calculus', confidence: 'Medium', completed: true }],
+    },
+    {
+      id: 'sub-2',
+      name: 'Physics',
+      topics: [{ id: 'p1', name: 'Optics', confidence: 'Low', revisionCount: 1 }],
+    },
+  ];
+
+  const sessionsWithGap: StudySessionRecord[] = [
+    {
+      id: 's-early',
+      subjectId: 'sub-1',
+      title: 'Early block',
+      minutes: 55, // deep-focus (>= 50m)
+      kind: 'study',
+      completedAt: '2026-12-01T09:00:00.000Z',
+      dateIso: '2026-12-01',
+    },
+    {
+      id: 's-return',
+      subjectId: 'sub-2',
+      title: 'Comeback block',
+      minutes: 30,
+      kind: 'study',
+      completedAt: `${today}T09:00:00.000Z`,
+      dateIso: today, // 3-day gap -> unlocks the-comeback & the-explorer
+    },
+  ];
+
+  // Partial gallery progress before unlock
+  const beforeGallery = getBadgeGallery(INITIAL_REWARDS_STATE, {
+    subjects: twoSubjects,
+    tasks: [],
+    sessions: [sessionsWithGap[0]],
+    todayIso: today,
+  });
+  const explorerBefore = beforeGallery.find((b) => b.id === 'the-explorer');
+  assert.equal(explorerBefore?.unlocked, false);
+  assert.equal(explorerBefore?.progressCurrent, 2); // Math topic completed + Math session + Physics topic revised => wait Math completed(sub-1), Physics revised(sub-2) => 2/2 progress even before unlock if we check live!
+  const finisherBefore = beforeGallery.find((b) => b.id === 'the-finisher');
+  assert.equal(finisherBefore?.unlocked, false);
+  assert.equal(finisherBefore?.progressCurrent, 0);
+
+  // Evaluate with comeback, explorer, deep-focus & finished Daily Plan key
+  const planKey = 'daily-plan-finished:2026-12-04T08:00:00.000Z';
+  const evalAll = evaluateRewardsUpdate({
+    currentState: INITIAL_REWARDS_STATE,
+    completedPlanKey: planKey,
+    subjects: twoSubjects,
+    tasks: [],
+    sessions: sessionsWithGap,
+    todayIso: today,
+  });
+
+  for (const id of ['first-steps', 'deep-focus', 'the-comeback', 'the-explorer', 'the-finisher']) {
+    assert.ok(
+      evalAll.nextState.unlockedBadges.some((b) => b.badgeId === id),
+      `Expected ${id} to unlock`,
+    );
+  }
+  assert.equal(evalAll.nextState.completedDailyPlansCount, 1);
+
+  // Re-evaluating the same completedPlanKey does not double-count or double-grant XP
+  const evalRepeat = evaluateRewardsUpdate({
+    currentState: evalAll.nextState,
+    completedPlanKey: planKey,
+    subjects: twoSubjects,
+    tasks: [],
+    sessions: sessionsWithGap,
+    todayIso: today,
+  });
+  assert.equal(evalRepeat.xpGained, 0);
+  assert.equal(evalRepeat.nextState.completedDailyPlansCount, 1);
 });

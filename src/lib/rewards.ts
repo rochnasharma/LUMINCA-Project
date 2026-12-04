@@ -2,6 +2,7 @@ import type {
   AcademicTask,
   AchievementId,
   AchievementUnlock,
+  RewardCategoryId,
   RewardsState,
   StudySessionRecord,
   Subject,
@@ -15,6 +16,7 @@ export const XP_VALUES = {
   taskOnTimeBonus: 15,
   topicCompleted: 15,
   revisionCompleted: 20,
+  dailyPlanCompleted: 40,
   weeklyGoalReached: 50,
   weeklyChallengeCompleted: 35,
 } as const;
@@ -84,12 +86,101 @@ export function computeLevelProgress(totalXp: number): LevelProgress {
   };
 }
 
+export type AchievementIconKey =
+  | 'sparkles'
+  | 'flame'
+  | 'crown'
+  | 'shield-check'
+  | 'award'
+  | 'book-open'
+  | 'compass'
+  | 'rotate-ccw'
+  | 'repeat'
+  | 'clock'
+  | 'zap'
+  | 'trophy'
+  | 'calendar-check'
+  | 'check-circle'
+  | 'sunrise'
+  | 'layers'
+  | 'star';
+
+export interface RewardCategoryDefinition {
+  id: RewardCategoryId;
+  label: string;
+  description: string;
+  accentClass: string;
+  pillClass: string;
+}
+
+export const REWARD_CATEGORIES: readonly RewardCategoryDefinition[] = [
+  {
+    id: 'milestone',
+    label: 'Daily & Milestones',
+    description: 'First sessions and finished daily plans.',
+    accentClass: 'from-sky-500/20 to-indigo-500/15',
+    pillClass: 'border-sky-200 bg-sky-50 text-sky-700',
+  },
+  {
+    id: 'consistency',
+    label: 'Consistency',
+    description: 'Sustained day-to-day study streaks.',
+    accentClass: 'from-amber-400/25 to-orange-500/15',
+    pillClass: 'border-amber-200 bg-amber-50 text-amber-800',
+  },
+  {
+    id: 'focus',
+    label: 'Focus & Depth',
+    description: 'Sustained unbroken focus blocks.',
+    accentClass: 'from-violet-500/20 to-purple-500/15',
+    pillClass: 'border-violet-200 bg-violet-50 text-violet-700',
+  },
+  {
+    id: 'excellence',
+    label: 'Subject Mastery',
+    description: 'Completing syllabus topics and full courses.',
+    accentClass: 'from-emerald-400/20 to-teal-500/15',
+    pillClass: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+  },
+  {
+    id: 'revision',
+    label: 'Revision & Recall',
+    description: 'Active review sessions against forgetting curves.',
+    accentClass: 'from-cyan-400/20 to-blue-500/15',
+    pillClass: 'border-cyan-200 bg-cyan-50 text-cyan-800',
+  },
+  {
+    id: 'deadline',
+    label: 'Deadline Shield',
+    description: 'Submitting assignments on or before due dates.',
+    accentClass: 'from-indigo-500/20 to-blue-500/15',
+    pillClass: 'border-indigo-200 bg-indigo-50 text-indigo-700',
+  },
+  {
+    id: 'recovery',
+    label: 'Comeback & Balance',
+    description: 'Returning stronger and balancing subjects.',
+    accentClass: 'from-rose-400/20 to-amber-400/15',
+    pillClass: 'border-rose-200 bg-rose-50 text-rose-700',
+  },
+  {
+    id: 'weekly',
+    label: 'Weekly Goals',
+    description: 'Reaching weekly budgets and clearing challenges.',
+    accentClass: 'from-teal-400/20 to-emerald-500/15',
+    pillClass: 'border-teal-200 bg-teal-50 text-teal-700',
+  },
+];
+
 export interface AchievementDefinition {
   id: AchievementId;
   name: string;
   description: string;
   unlockCondition: string;
   xpBonus: number;
+  category: RewardCategoryId;
+  iconKey: AchievementIconKey;
+  target: number;
 }
 
 export const ACHIEVEMENT_DEFINITIONS: readonly AchievementDefinition[] = [
@@ -99,34 +190,19 @@ export const ACHIEVEMENT_DEFINITIONS: readonly AchievementDefinition[] = [
     description: 'Record your very first real study session in LUMINCA.',
     unlockCondition: 'Complete 1 study session',
     xpBonus: 25,
+    category: 'milestone',
+    iconKey: 'sparkles',
+    target: 1,
   },
   {
-    id: 'consistency-star',
-    name: 'Consistency Star',
-    description: 'Build an active study habit across seven consecutive days.',
-    unlockCondition: 'Study on 7 consecutive days',
-    xpBonus: 75,
-  },
-  {
-    id: 'deadline-champion',
-    name: 'Deadline Champion',
-    description: 'Submit or finish assignments ahead of their due dates.',
-    unlockCondition: 'Complete 5 assignments on or before due date',
-    xpBonus: 60,
-  },
-  {
-    id: 'knowledge-explorer',
-    name: 'Knowledge Explorer',
-    description: 'Master all topics saved inside a single subject.',
-    unlockCondition: 'Complete every topic inside a subject (1+ topics)',
-    xpBonus: 45,
-  },
-  {
-    id: 'revision-master',
-    name: 'Revision Master',
-    description: 'Stay ahead of forgetting curves through regular revisions.',
-    unlockCondition: 'Complete 5 topic or scheduled revisions',
-    xpBonus: 55,
+    id: 'the-finisher',
+    name: 'The Finisher',
+    description: 'Follow through and finish every scheduled task in a Daily Plan.',
+    unlockCondition: 'Complete all items of a generated Daily Plan',
+    xpBonus: 50,
+    category: 'milestone',
+    iconKey: 'check-circle',
+    target: 1,
   },
   {
     id: 'focus-achiever',
@@ -134,13 +210,59 @@ export const ACHIEVEMENT_DEFINITIONS: readonly AchievementDefinition[] = [
     description: 'Stay engaged in a focused, meaningful study session.',
     unlockCondition: 'Complete a study session of at least 25 minutes',
     xpBonus: 30,
+    category: 'focus',
+    iconKey: 'clock',
+    target: 25,
   },
   {
-    id: 'weekly-warrior',
-    name: 'Weekly Warrior',
-    description: 'Meet your weekly study budget with logged study time.',
-    unlockCondition: 'Reach your weekly study-minutes goal',
+    id: 'deep-focus',
+    name: 'Deep Focus',
+    description: 'Sink into unbroken deep concentration for 50+ minutes.',
+    unlockCondition: 'Complete a single study session of at least 50 minutes',
     xpBonus: 50,
+    category: 'focus',
+    iconKey: 'zap',
+    target: 50,
+  },
+  {
+    id: 'consistency-champion',
+    name: 'Consistency Champion',
+    description: 'Keep your study momentum alive three days in a row.',
+    unlockCondition: 'Study on 3 consecutive days',
+    xpBonus: 40,
+    category: 'consistency',
+    iconKey: 'flame',
+    target: 3,
+  },
+  {
+    id: 'consistency-star',
+    name: 'Consistency Star',
+    description: 'Build an active study habit across seven consecutive days.',
+    unlockCondition: 'Study on 7 consecutive days',
+    xpBonus: 75,
+    category: 'consistency',
+    iconKey: 'crown',
+    target: 7,
+  },
+  {
+    id: 'knowledge-builder',
+    name: 'Knowledge Builder',
+    description: 'Check off your first syllabus topic from active study.',
+    unlockCondition: 'Complete your first topic in any subject',
+    xpBonus: 25,
+    category: 'excellence',
+    iconKey: 'book-open',
+    target: 1,
+  },
+  {
+    id: 'knowledge-explorer',
+    name: 'Knowledge Explorer',
+    description: 'Master all topics saved inside a single subject.',
+    unlockCondition: 'Complete every topic inside a subject (1+ topics)',
+    xpBonus: 45,
+    category: 'excellence',
+    iconKey: 'compass',
+    target: 1,
   },
   {
     id: 'subject-finisher',
@@ -148,12 +270,98 @@ export const ACHIEVEMENT_DEFINITIONS: readonly AchievementDefinition[] = [
     description: 'Complete a comprehensive collection of topics in one subject.',
     unlockCondition: 'Complete all topics in a subject with 3+ topics',
     xpBonus: 65,
+    category: 'excellence',
+    iconKey: 'layers',
+    target: 3,
+  },
+  {
+    id: 'revision-starter',
+    name: 'Revision Starter',
+    description: 'Begin actively reviewing past material to strengthen recall.',
+    unlockCondition: 'Complete 1 topic or scheduled revision',
+    xpBonus: 25,
+    category: 'revision',
+    iconKey: 'rotate-ccw',
+    target: 1,
+  },
+  {
+    id: 'revision-master',
+    name: 'Revision Master',
+    description: 'Stay ahead of forgetting curves through regular revisions.',
+    unlockCondition: 'Complete 5 topic or scheduled revisions',
+    xpBonus: 55,
+    category: 'revision',
+    iconKey: 'repeat',
+    target: 5,
+  },
+  {
+    id: 'deadline-guardian',
+    name: 'Deadline Guardian',
+    description: 'Submit your first assignment cleanly before the deadline.',
+    unlockCondition: 'Complete 1 assignment on or before its due date',
+    xpBonus: 30,
+    category: 'deadline',
+    iconKey: 'shield-check',
+    target: 1,
+  },
+  {
+    id: 'deadline-champion',
+    name: 'Deadline Champion',
+    description: 'Submit or finish assignments ahead of their due dates.',
+    unlockCondition: 'Complete 5 assignments on or before due date',
+    xpBonus: 60,
+    category: 'deadline',
+    iconKey: 'award',
+    target: 5,
+  },
+  {
+    id: 'the-comeback',
+    name: 'The Comeback',
+    description: 'Bounce back smoothly after taking a day or more away from study.',
+    unlockCondition: 'Return to study after missing at least 1 calendar day',
+    xpBonus: 35,
+    category: 'recovery',
+    iconKey: 'sunrise',
+    target: 1,
+  },
+  {
+    id: 'the-explorer',
+    name: 'The Explorer',
+    description: 'Keep your learning balanced across multiple subjects.',
+    unlockCondition: 'Log study or complete/revise topics across 2+ subjects',
+    xpBonus: 35,
+    category: 'recovery',
+    iconKey: 'star',
+    target: 2,
+  },
+  {
+    id: 'weekly-warrior',
+    name: 'Weekly Warrior',
+    description: 'Meet your weekly study budget with logged study time.',
+    unlockCondition: 'Reach your weekly study-minutes goal',
+    xpBonus: 50,
+    category: 'weekly',
+    iconKey: 'trophy',
+    target: 1,
+  },
+  {
+    id: 'perfect-week',
+    name: 'Perfect Week',
+    description: 'Sweep all four weekly challenges within a single ISO week.',
+    unlockCondition: 'Complete all 4 Weekly Challenges in the same week',
+    xpBonus: 90,
+    category: 'weekly',
+    iconKey: 'calendar-check',
+    target: 4,
   },
 ];
 
 export interface BadgeStatus extends AchievementDefinition {
   unlocked: boolean;
   unlockedAt: string | null;
+  progressCurrent: number;
+  progressTarget: number;
+  progressPercent: number;
 }
 
 export function getIsoWeekKey(isoDate: string): string {
@@ -364,19 +572,235 @@ export function evaluateWeeklyChallenges(
   ];
 }
 
+function diffIsoDays(earlierIso: string, laterIso: string): number {
+  const [ey, em, ed] = earlierIso.split('-').map(Number);
+  const [ly, lm, ld] = laterIso.split('-').map(Number);
+  return Math.round(
+    (Date.UTC(ly, lm - 1, ld) - Date.UTC(ey, em - 1, ed)) / 86_400_000,
+  );
+}
+
+interface AchievementMetric {
+  unlocked: boolean;
+  current: number;
+  target: number;
+}
+
+function computeAchievementMetrics(params: {
+  rewards: RewardsState;
+  subjects: Subject[];
+  tasks: AcademicTask[];
+  sessions: StudySessionRecord[];
+  todayIso: string;
+}): Record<AchievementId, AchievementMetric> {
+  const { rewards, subjects, tasks, sessions, todayIso } = params;
+  const weekKey = getIsoWeekKey(todayIso);
+  const weekSessions = sessions.filter(
+    (session) => getIsoWeekKey(session.dateIso) === weekKey,
+  );
+  const weekMinutes = weekSessions.reduce((sum, s) => sum + s.minutes, 0);
+  const weeklyGoal = Math.max(0, rewards.weeklyGoalMinutes);
+
+  const challenges = evaluateWeeklyChallenges(subjects, tasks, sessions, todayIso);
+  const completedChallengesCount = challenges.filter((c) => c.completed).length;
+  const streaks = computeStudyStreaks(sessions, todayIso);
+
+  const maxSessionMinutes = sessions.reduce(
+    (max, session) => Math.max(max, session.minutes),
+    0,
+  );
+
+  const uniqueDates = Array.from(new Set(sessions.map((s) => s.dateIso))).sort();
+  let hasComeback = false;
+  for (let i = 1; i < uniqueDates.length; i += 1) {
+    if (diffIsoDays(uniqueDates[i - 1], uniqueDates[i]) >= 2) {
+      hasComeback = true;
+      break;
+    }
+  }
+
+  const completedTopicsCount = subjects.reduce(
+    (sum, subject) => sum + subject.topics.filter((topic) => Boolean(topic.completed)).length,
+    0,
+  );
+
+  const onTimeAssignmentsCount = tasks.filter(
+    (task) =>
+      task.type === 'Assignment' &&
+      task.completed &&
+      task.completedAt &&
+      task.completedAt.slice(0, 10) <= task.dueDate,
+  ).length;
+
+  const totalRevisionEvents =
+    sessions.filter((s) => s.kind === 'revision').length +
+    subjects.reduce(
+      (sum, subject) =>
+        sum +
+        subject.topics.reduce((acc, t) => acc + (t.revisionCount ?? 0), 0),
+      0,
+    );
+
+  const hasCompletedAllTopicsInAnySubject = subjects.some(
+    (subject) =>
+      subject.topics.length >= 1 &&
+      subject.topics.every((topic) => Boolean(topic.completed)),
+  );
+  const hasFinishedCollectionSubject = subjects.some(
+    (subject) =>
+      subject.topics.length >= 3 &&
+      subject.topics.every((topic) => Boolean(topic.completed)),
+  );
+  const bestCollectionTopicsDone = subjects
+    .filter((s) => s.topics.length >= 3)
+    .reduce(
+      (best, s) =>
+        Math.max(best, s.topics.filter((t) => Boolean(t.completed)).length),
+      0,
+    );
+
+  const activeSubjectIds = new Set<string>([
+    ...sessions.map((s) => s.subjectId),
+    ...subjects
+      .filter((s) =>
+        s.topics.some((t) => Boolean(t.completed) || (t.revisionCount ?? 0) > 0),
+      )
+      .map((s) => s.id),
+  ]);
+
+  const completedDailyPlansCount = rewards.completedDailyPlansCount ?? 0;
+
+  return {
+    'first-steps': {
+      unlocked: sessions.length >= 1,
+      current: Math.min(1, sessions.length),
+      target: 1,
+    },
+    'the-finisher': {
+      unlocked: completedDailyPlansCount >= 1,
+      current: Math.min(1, completedDailyPlansCount),
+      target: 1,
+    },
+    'focus-achiever': {
+      unlocked: maxSessionMinutes >= 25,
+      current: Math.min(25, maxSessionMinutes),
+      target: 25,
+    },
+    'deep-focus': {
+      unlocked: maxSessionMinutes >= 50,
+      current: Math.min(50, maxSessionMinutes),
+      target: 50,
+    },
+    'consistency-champion': {
+      unlocked: streaks.longestStreak >= 3,
+      current: Math.min(3, streaks.longestStreak),
+      target: 3,
+    },
+    'consistency-star': {
+      unlocked: streaks.longestStreak >= 7,
+      current: Math.min(7, streaks.longestStreak),
+      target: 7,
+    },
+    'knowledge-builder': {
+      unlocked: completedTopicsCount >= 1,
+      current: Math.min(1, completedTopicsCount),
+      target: 1,
+    },
+    'knowledge-explorer': {
+      unlocked: hasCompletedAllTopicsInAnySubject,
+      current: hasCompletedAllTopicsInAnySubject ? 1 : 0,
+      target: 1,
+    },
+    'subject-finisher': {
+      unlocked: hasFinishedCollectionSubject,
+      current: hasFinishedCollectionSubject ? 3 : Math.min(3, bestCollectionTopicsDone),
+      target: 3,
+    },
+    'revision-starter': {
+      unlocked: totalRevisionEvents >= 1,
+      current: Math.min(1, totalRevisionEvents),
+      target: 1,
+    },
+    'revision-master': {
+      unlocked: totalRevisionEvents >= 5,
+      current: Math.min(5, totalRevisionEvents),
+      target: 5,
+    },
+    'deadline-guardian': {
+      unlocked: onTimeAssignmentsCount >= 1,
+      current: Math.min(1, onTimeAssignmentsCount),
+      target: 1,
+    },
+    'deadline-champion': {
+      unlocked: onTimeAssignmentsCount >= 5,
+      current: Math.min(5, onTimeAssignmentsCount),
+      target: 5,
+    },
+    'the-comeback': {
+      unlocked: hasComeback,
+      current: hasComeback ? 1 : 0,
+      target: 1,
+    },
+    'the-explorer': {
+      unlocked: activeSubjectIds.size >= 2,
+      current: Math.min(2, activeSubjectIds.size),
+      target: 2,
+    },
+    'weekly-warrior': {
+      unlocked: weeklyGoal > 0 && weekMinutes >= weeklyGoal,
+      current: weeklyGoal > 0 ? Math.min(weeklyGoal, weekMinutes) : 0,
+      target: weeklyGoal > 0 ? weeklyGoal : 1,
+    },
+    'perfect-week': {
+      unlocked: completedChallengesCount >= 4,
+      current: Math.min(4, completedChallengesCount),
+      target: 4,
+    },
+  };
+}
+
 export function getBadgeGallery(
   rewards: RewardsState,
+  context?: {
+    subjects: Subject[];
+    tasks: AcademicTask[];
+    sessions: StudySessionRecord[];
+    todayIso?: string;
+  },
 ): BadgeStatus[] {
   const unlockedMap = new Map(
     rewards.unlockedBadges.map((entry) => [entry.badgeId, entry.unlockedAt]),
   );
 
+  const metrics = context
+    ? computeAchievementMetrics({
+        rewards,
+        subjects: context.subjects,
+        tasks: context.tasks,
+        sessions: context.sessions,
+        todayIso: context.todayIso ?? getTodayIsoDate(),
+      })
+    : null;
+
   return ACHIEVEMENT_DEFINITIONS.map((def) => {
     const unlockedAt = unlockedMap.get(def.id) ?? null;
+    const unlocked = unlockedAt !== null;
+    const metric = metrics?.[def.id];
+    const progressTarget = metric?.target ?? def.target;
+    const progressCurrent = unlocked
+      ? progressTarget
+      : Math.min(progressTarget, metric?.current ?? 0);
+    const progressPercent = unlocked
+      ? 100
+      : Math.min(100, Math.round((progressCurrent / Math.max(1, progressTarget)) * 100));
+
     return {
       ...def,
-      unlocked: unlockedAt !== null,
+      unlocked,
       unlockedAt,
+      progressCurrent,
+      progressTarget,
+      progressPercent,
     };
   });
 }
@@ -434,6 +858,7 @@ export interface RewardEvaluationResult {
 export function evaluateRewardsUpdate(params: {
   currentState: RewardsState;
   pendingEvents?: Array<{ eventId: string; xp: number }>;
+  completedPlanKey?: string;
   subjects: Subject[];
   tasks: AcademicTask[];
   sessions: StudySessionRecord[];
@@ -445,6 +870,8 @@ export function evaluateRewardsUpdate(params: {
   const rewardedIds = new Set(params.currentState.rewardedEventIds);
   let totalXp = params.currentState.totalXp;
   let xpGained = 0;
+  let completedDailyPlansCount =
+    params.currentState.completedDailyPlansCount ?? 0;
 
   const grantOnce = (eventId: string, xp: number) => {
     if (!eventId || xp <= 0 || rewardedIds.has(eventId)) {
@@ -457,6 +884,11 @@ export function evaluateRewardsUpdate(params: {
 
   for (const event of params.pendingEvents ?? []) {
     grantOnce(event.eventId, event.xp);
+  }
+
+  if (params.completedPlanKey && !rewardedIds.has(params.completedPlanKey)) {
+    completedDailyPlansCount += 1;
+    grantOnce(params.completedPlanKey, XP_VALUES.dailyPlanCompleted);
   }
 
   // Evaluate weekly goal & weekly challenge bonuses once per ISO week
@@ -484,56 +916,28 @@ export function evaluateRewardsUpdate(params: {
     }
   }
 
-  // Evaluate all 8 achievements deterministically from real user records
-  const streaks = computeStudyStreaks(params.sessions, todayIso);
-  const onTimeAssignmentsCount = params.tasks.filter(
-    (task) =>
-      task.type === 'Assignment' &&
-      task.completed &&
-      task.completedAt &&
-      task.completedAt.slice(0, 10) <= task.dueDate,
-  ).length;
-  const totalRevisionEvents =
-    params.sessions.filter((s) => s.kind === 'revision').length +
-    params.subjects.reduce(
-      (sum, subject) =>
-        sum +
-        subject.topics.reduce((acc, t) => acc + (t.revisionCount ?? 0), 0),
-      0,
-    );
-  const hasCompletedAllTopicsInAnySubject = params.subjects.some(
-    (subject) =>
-      subject.topics.length >= 1 &&
-      subject.topics.every((topic) => Boolean(topic.completed)),
-  );
-  const hasFinishedCollectionSubject = params.subjects.some(
-    (subject) =>
-      subject.topics.length >= 3 &&
-      subject.topics.every((topic) => Boolean(topic.completed)),
-  );
-  const hasMeaningfulFocusSession = params.sessions.some(
-    (session) => session.minutes >= 25,
-  );
-
-  const badgeConditions: Record<AchievementId, boolean> = {
-    'first-steps': params.sessions.length >= 1,
-    'consistency-star': streaks.longestStreak >= 7,
-    'deadline-champion': onTimeAssignmentsCount >= 5,
-    'knowledge-explorer': hasCompletedAllTopicsInAnySubject,
-    'revision-master': totalRevisionEvents >= 5,
-    'focus-achiever': hasMeaningfulFocusSession,
-    'weekly-warrior':
-      params.currentState.weeklyGoalMinutes > 0 &&
-      weekMinutes >= params.currentState.weeklyGoalMinutes,
-    'subject-finisher': hasFinishedCollectionSubject,
+  const workingState: RewardsState = {
+    ...params.currentState,
+    totalXp,
+    rewardedEventIds: Array.from(rewardedIds),
+    completedDailyPlansCount,
   };
+
+  // Evaluate all 17 achievements deterministically from real user records
+  const metrics = computeAchievementMetrics({
+    rewards: workingState,
+    subjects: params.subjects,
+    tasks: params.tasks,
+    sessions: params.sessions,
+    todayIso,
+  });
 
   const existingBadges = [...params.currentState.unlockedBadges];
   const unlockedSet = new Set(existingBadges.map((b) => b.badgeId));
   const newlyUnlocked: RewardEvaluationResult['newlyUnlocked'] = [];
 
   for (const badge of ACHIEVEMENT_DEFINITIONS) {
-    if (badgeConditions[badge.id] && !unlockedSet.has(badge.id)) {
+    if (metrics[badge.id]?.unlocked && !unlockedSet.has(badge.id)) {
       const unlock: AchievementUnlock = {
         badgeId: badge.id,
         unlockedAt: nowIso,
@@ -555,6 +959,7 @@ export function evaluateRewardsUpdate(params: {
       rewardedEventIds: Array.from(rewardedIds),
       unlockedBadges: existingBadges,
       weeklyGoalMinutes: params.currentState.weeklyGoalMinutes,
+      completedDailyPlansCount,
     },
     xpGained,
     newlyUnlocked,

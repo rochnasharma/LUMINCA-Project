@@ -53,6 +53,9 @@
 | ADV-02 | Rewards system: idempotent XP, expandable levels, 8 achievement badges, streaks & weekly challenges | Done | Pure logic in `src/lib/rewards.ts`, UI in `RewardsView.tsx`, dismissible badge banner in `App.tsx`; verified in `rewards-analytics-sound.test.ts` |
 | ADV-03 | Academic Analytics dashboard (time/subject/assignment/productivity/mastery/revision/goals) & Automatic Weekly Report | Done | Pure engine in `src/lib/analytics.ts`, interactive charts & multi-week selector in `AnalyticsView.tsx`, verified in `rewards-analytics-sound.test.ts` |
 | ADV-04 | Bubble UI sidebar & localStorage migration preserving legacy subjects/tasks | Done | `Rewards` & `Analytics` added via `SoapBubbleButton` in `AppShell.tsx`; backward-compatible `storage.ts` loaders verified cleanly |
+| ADV-05 | Global soft UI button click sound (~68ms glass tap, throttled, no input/disabled/welcome interference) | Done | `playClickSound` (`src/lib/sound.ts`) & `useGlobalButtonClickSound` (`src/hooks/useButtonClickSound.ts`) wired in `App.tsx`; verified muted/throttled/welcome-suppression in `rewards-analytics-sound.test.ts` |
+| ADV-06 | Enhanced Rewards Dashboard, 8 categories, 17 achievements with locked progress & swipeable/draggable Bubble UI Rewards Carousel | Done | Expanded `src/lib/rewards.ts`, `RewardsCarousel.tsx`, `AchievementIcon.tsx`, `RewardsView.tsx`, and `luminca.v1.rewards` persistence; verified all categories, conditions & idempotency in `rewards-analytics-sound.test.ts` |
+| ADV-07 | Celebratory achievement unlock banner with subtle animation, unlock chime & `"View in Rewards"` action | Done | `AchievementUnlockBanner.tsx` & `playRewardUnlockSound` wired in `App.tsx`; zero repeat after refresh via persisted `unlockedBadges` |
 
 ## 6. Final Must-Have Feature Summary (`Done` / `Partial` / `Cut`)
 | Scope Group | Final Status | Evidence |
