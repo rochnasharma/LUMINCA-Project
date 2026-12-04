@@ -7,6 +7,7 @@ import {
   HardDrive,
   LayoutDashboard,
   ListOrdered,
+  Settings,
   Trophy,
   Volume2,
   VolumeX,
@@ -16,10 +17,12 @@ import {
   SoapBubbleMaterial,
   SoapBubbleSurface,
 } from '@/components/soap-bubble';
+import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
 import { TopographicFlow } from '@/components/topographic-flow';
 import { resolveBubbleMaterial } from '@/lib/bubble-material';
+import { resolveThemeDefinition } from '@/lib/theme';
 import { cn } from '@/lib/utils';
-import type { AppView, SoundPreference } from '@/types/study';
+import type { AppView, SoundPreference, ThemeId } from '@/types/study';
 
 interface NavItem {
   id: AppView;
@@ -78,6 +81,9 @@ interface AppShellProps {
   activeView: AppView;
   onNavigate: (view: AppView) => void;
   onOpenLanding?: () => void;
+  themeId: ThemeId;
+  onSelectTheme: (theme: ThemeId) => void;
+  onOpenSettings: () => void;
   soundPrefs: SoundPreference;
   soundBlocked?: boolean;
   onToggleSoundEnabled: () => void;
@@ -98,6 +104,9 @@ export function AppShell({
   activeView,
   onNavigate,
   onOpenLanding,
+  themeId,
+  onSelectTheme,
+  onOpenSettings,
   soundPrefs,
   soundBlocked = false,
   onToggleSoundEnabled,
@@ -107,74 +116,81 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pageRef = useRef<HTMLDivElement>(null);
+  const themeDef = useMemo(() => resolveThemeDefinition(themeId), [themeId]);
 
-  const sharedLightMaterial = useMemo(
+  const sharedBubbleMaterial = useMemo(
     () =>
-      resolveBubbleMaterial('light', {
-        tint: 'rgba(255, 255, 255, 0.58)',
+      resolveBubbleMaterial(themeDef.bubbleMode, {
+        tint: themeDef.bubble.shellTint,
       }),
-    [],
+    [themeDef.bubbleMode, themeDef.bubble.shellTint],
   );
 
   return (
     <div
       ref={pageRef}
-      data-theme="light"
-      className="relative min-h-screen overflow-x-clip bg-[#FAF8F4] text-[#252A36]"
+      data-theme={themeDef.isDark ? 'dark' : 'light'}
+      data-luminca-theme={themeDef.id}
+      className="relative min-h-screen overflow-x-clip bg-background text-foreground"
     >
-      {/* Subtle warm-paper ambient topographic backdrop kept strictly behind content */}
+      {/* Subtle ambient topographic backdrop synced to active theme */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[420px] overflow-hidden opacity-45"
       >
         <TopographicFlow
+          key={themeDef.id}
           animateEntrance={false}
-          preset="paper"
-          backgroundColor="#faf8f4"
-          lineColor="#cbd5e1"
-          accentColor="#7aa2dc"
+          preset={themeDef.topographic.preset}
+          backgroundColor={themeDef.topographic.backgroundColor}
+          lineColor={themeDef.topographic.lineColor}
+          accentColor={themeDef.topographic.accentColor}
           lineStyle="mixed"
           density={4}
           scale={420}
           speed={0.35}
           lineWidth={1}
-          opacity={0.28}
+          opacity={themeDef.topographic.opacity}
           grain={0}
           hover={0}
           height={420}
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-[#FAF8F4]/65 to-[#FAF8F4]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/65 to-background" />
       </div>
 
-      <SoapBubbleMaterial {...sharedLightMaterial} backdrop={pageRef}>
+      <SoapBubbleMaterial
+        key={themeDef.bubbleMode}
+        {...sharedBubbleMaterial}
+        backdrop={pageRef}
+      >
         <div className="relative z-10 flex min-h-screen flex-col lg:flex-row">
           {/* Desktop Sidebar (1440px / >=1024px) */}
-          <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-68 lg:shrink-0 lg:flex-col lg:justify-between lg:border-r lg:border-[#E7E1D6] lg:bg-[#F4F1EA]/92 lg:px-5 lg:py-7 lg:backdrop-blur-xl">
-            <div className="space-y-7">
+          <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-68 lg:shrink-0 lg:flex-col lg:justify-between lg:overflow-y-auto lg:border-r lg:border-border lg:bg-[var(--surface-secondary)]/92 lg:px-5 lg:py-6 lg:backdrop-blur-xl">
+            <div className="space-y-6">
               <SoapBubbleSurface
                 as="button"
                 type="button"
                 interactive={0.45}
                 radius={16}
-                tint="rgba(255, 255, 255, 0.72)"
-                soapColor="rgba(107, 149, 214, 0.28)"
+                tint={themeDef.bubble.logoTint}
+                soapColor={themeDef.bubble.logoSoap}
                 onClick={() => onNavigate('dashboard')}
-                className="group flex w-full items-center gap-3 px-3 py-2.5 text-left text-[#252A36] transition-colors focus-visible:outline-2 focus-visible:outline-[#6B95D6] [&>.soap-bubble-button-content]:w-full [&>.soap-bubble-button-content]:!justify-start"
+                className="group flex w-full items-center gap-3 px-3 py-2.5 text-left text-foreground transition-colors focus-visible:outline-2 focus-visible:outline-[var(--ring)] [&>.soap-bubble-button-content]:w-full [&>.soap-bubble-button-content]:!justify-start"
               >
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[#B8CEF0] bg-[#D6E4F8] shadow-xs">
-                  <Compass className="size-5 text-[#253D66]" />
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] shadow-xs">
+                  <Compass className="size-5 text-[var(--tone-info-text)]" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-base font-semibold tracking-wider text-[#252A36]">
+                  <div className="text-base font-semibold tracking-wider text-foreground">
                     LUMINCA
                   </div>
-                  <div className="text-xs text-[#5B6273]">
+                  <div className="text-xs text-muted-foreground">
                     Study Priority Planner
                   </div>
                 </div>
               </SoapBubbleSurface>
 
-              <nav aria-label="Primary navigation" className="space-y-2">
+              <nav aria-label="Primary navigation" className="space-y-1.5">
                 {NAV_ITEMS.map((item) => {
                   const Icon = item.icon;
                   const isActive = activeView === item.id;
@@ -187,20 +203,28 @@ export function AppShell({
                       aria-current={isActive ? 'page' : undefined}
                       tint={
                         isActive
-                          ? 'rgba(234, 231, 223, 0.85)'
-                          : 'rgba(255, 255, 255, 0.42)'
+                          ? themeDef.bubble.activeNavTint
+                          : themeDef.bubble.inactiveNavTint
                       }
                       soapColor={
-                        isActive ? 'rgba(107, 149, 214, 0.38)' : 'auto'
+                        isActive ? themeDef.bubble.activeNavSoap : 'auto'
                       }
-                      iridescence={isActive ? 1.1 : 0.45}
+                      iridescence={
+                        themeDef.isDark
+                          ? isActive
+                            ? 2
+                            : 0.7
+                          : isActive
+                            ? 1.1
+                            : 0.45
+                      }
                       oilOpacity={isActive ? 1 : 0.45}
-                      reflectivity={isActive ? 1.3 : 0.95}
+                      reflectivity={isActive ? 1.35 : 0.9}
                       className={cn(
-                        'w-full !min-h-[54px] !justify-start !px-3.5 !py-2.5 text-left transition-all duration-200 [&>.soap-bubble-button-content]:w-full [&>.soap-bubble-button-content]:!justify-start',
+                        'w-full !min-h-[52px] !justify-start !px-3.5 !py-2 text-left transition-all duration-200 [&>.soap-bubble-button-content]:w-full [&>.soap-bubble-button-content]:!justify-start',
                         isActive
-                          ? 'text-[#252A36] shadow-xs'
-                          : 'text-[#5B6273] hover:text-[#252A36]',
+                          ? 'text-foreground shadow-xs'
+                          : 'text-muted-foreground hover:text-foreground',
                       )}
                     >
                       <span
@@ -208,21 +232,23 @@ export function AppShell({
                         className={cn(
                           'h-5 w-0.5 shrink-0 rounded-full transition-all duration-200',
                           isActive
-                            ? 'scale-y-100 bg-[#3B66AD] opacity-100'
+                            ? 'scale-y-100 bg-primary opacity-100'
                             : 'scale-y-50 bg-transparent opacity-0',
                         )}
                       />
                       <Icon
                         className={cn(
                           'size-4 shrink-0 transition-colors duration-200',
-                          isActive ? 'text-[#2E528E]' : 'text-[#737A8A]',
+                          isActive
+                            ? 'text-[var(--tone-info-text)]'
+                            : 'text-muted-foreground',
                         )}
                       />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-medium">
                           {item.label}
                         </div>
-                        <div className="truncate text-xs font-normal text-[#6F7685]">
+                        <div className="truncate text-xs font-normal text-muted-foreground">
                           {item.description}
                         </div>
                       </div>
@@ -232,34 +258,56 @@ export function AppShell({
               </nav>
             </div>
 
-            <div className="space-y-2.5">
+            <div className="mt-5 space-y-2.5">
+              {/* Quick Theme Switcher + Settings trigger */}
+              <div className="rounded-xl border border-border bg-card/80 p-3 text-xs">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="font-medium text-foreground">Theme</span>
+                  <button
+                    type="button"
+                    onClick={onOpenSettings}
+                    aria-label="Open appearance and sound settings"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-muted/60 px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-[var(--ring)] hover:text-foreground"
+                  >
+                    <Settings className="size-3" />
+                    <span>Settings</span>
+                  </button>
+                </div>
+                <ThemeSwitcher
+                  theme={themeId}
+                  onSelectTheme={onSelectTheme}
+                  variant="compact"
+                  className="w-full justify-between"
+                />
+              </div>
+
               <SoapBubbleSurface
                 as="div"
                 radius={16}
-                tint="rgba(255, 255, 255, 0.72)"
-                soapColor="rgba(107, 149, 214, 0.22)"
+                tint={themeDef.bubble.surfaceTint}
+                soapColor={themeDef.bubble.surfaceSoap}
                 oilOpacity={0.75}
-                className="p-3.5 text-[#252A36]"
+                className="p-3 text-foreground"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-[#2E528E]">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--tone-info-text)]">
                     <HardDrive className="size-3.5" />
                     <span>Local Storage</span>
                   </div>
-                  <span className="rounded-full border border-[#EADFA6] bg-[#FCF7DF] px-2 py-0.5 font-mono text-[10px] font-medium text-[#635116] tabular-nums">
+                  <span className="rounded-full border border-[var(--tone-gold-border)] bg-[var(--tone-gold-bg)] px-2 py-0.5 font-mono text-[10px] font-medium text-[var(--tone-gold-text)] tabular-nums">
                     Lv.{counts.level} · {counts.totalXp} XP
                   </span>
                 </div>
-                <dl className="mt-2.5 grid grid-cols-2 gap-2 border-t border-[#E5DFD3] pt-2.5 text-xs">
+                <dl className="mt-2 grid grid-cols-2 gap-2 border-t border-border pt-2 text-xs">
                   <div>
-                    <dt className="text-[#6F7685]">Subjects</dt>
-                    <dd className="font-mono font-medium text-[#252A36] tabular-nums">
+                    <dt className="text-muted-foreground">Subjects</dt>
+                    <dd className="font-mono font-medium text-foreground tabular-nums">
                       {counts.subjects}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[#6F7685]">Tasks</dt>
-                    <dd className="font-mono font-medium text-[#252A36] tabular-nums">
+                    <dt className="text-muted-foreground">Tasks</dt>
+                    <dd className="font-mono font-medium text-foreground tabular-nums">
                       {counts.tasks}
                     </dd>
                   </div>
@@ -267,9 +315,11 @@ export function AppShell({
               </SoapBubbleSurface>
 
               {/* Welcome Sound Controls */}
-              <div className="rounded-xl border border-[#E5DFD3] bg-[#FFFFFF]/80 p-3 text-xs">
+              <div className="rounded-xl border border-border bg-card/80 p-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-[#252A36]">Welcome Sound</span>
+                  <span className="font-medium text-foreground">
+                    Welcome Sound
+                  </span>
                   <button
                     type="button"
                     onClick={onToggleSoundEnabled}
@@ -278,8 +328,8 @@ export function AppShell({
                     className={cn(
                       'inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors',
                       soundPrefs.enabled
-                        ? 'border-[#B4CEF0] bg-[#EBF3FD] text-[#1F3E68]'
-                        : 'border-[#DFD8CA] bg-[#F8F6F0] text-[#5B6273]',
+                        ? 'border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-[var(--tone-info-text)]'
+                        : 'border-border bg-muted text-muted-foreground',
                     )}
                   >
                     {soundPrefs.enabled ? (
@@ -300,18 +350,18 @@ export function AppShell({
                   <button
                     type="button"
                     onClick={onEnableSoundPrompt}
-                    className="mt-2 w-full cursor-pointer rounded-lg border border-[#B8CEF0] bg-[#D6E4F8]/80 px-2.5 py-1.5 text-[11px] font-medium text-[#1E2D47] hover:bg-[#D6E4F8]"
+                    className="mt-2 w-full cursor-pointer rounded-lg border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--tone-info-text)]"
                   >
                     Enable Sound &amp; Play Chime
                   </button>
                 )}
 
-                <label className="mt-2 flex cursor-pointer items-center gap-2 text-[11px] text-[#5B6273]">
+                <label className="mt-2 flex cursor-pointer items-center gap-2 text-[11px] text-muted-foreground">
                   <input
                     type="checkbox"
                     checked={soundPrefs.welcomeDisabled}
                     onChange={onToggleWelcomeDisabled}
-                    className="size-3.5 rounded accent-[#252A36]"
+                    className="size-3.5 rounded accent-[var(--cta-bg)]"
                   />
                   <span>Disable welcome sound permanently</span>
                 </label>
@@ -321,7 +371,7 @@ export function AppShell({
                 <button
                   type="button"
                   onClick={onOpenLanding}
-                  className="w-full cursor-pointer rounded-xl border border-[#E5DFD3] bg-[#FFFFFF]/70 px-3 py-2 text-xs font-medium text-[#5B6273] transition-colors duration-200 hover:border-[#D4CBB9] hover:bg-[#FFFFFF] hover:text-[#252A36]"
+                  className="w-full cursor-pointer rounded-xl border border-border bg-card/70 px-3 py-2 text-xs font-medium text-muted-foreground transition-colors duration-200 hover:border-[var(--ring)] hover:bg-card hover:text-foreground"
                 >
                   Overview &amp; Sign-In Page
                 </button>
@@ -330,22 +380,22 @@ export function AppShell({
           </aside>
 
           {/* Tablet & Mobile Top Header (<1024px) */}
-          <header className="sticky top-0 z-30 border-b border-[#E7E1D6] bg-[#F4F1EA]/92 backdrop-blur-xl lg:hidden">
+          <header className="sticky top-0 z-30 border-b border-border bg-[var(--surface-secondary)]/92 backdrop-blur-xl lg:hidden">
             <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-2.5 sm:px-6">
               <SoapBubbleSurface
                 as="button"
                 type="button"
                 interactive={0.4}
                 radius={12}
-                tint="rgba(255, 255, 255, 0.72)"
+                tint={themeDef.bubble.logoTint}
                 onClick={() => onNavigate('dashboard')}
-                className="flex shrink-0 items-center gap-2 px-2.5 py-1.5 text-left text-[#252A36]"
+                className="flex shrink-0 items-center gap-2 px-2.5 py-1.5 text-left text-foreground"
               >
-                <div className="flex size-7 items-center justify-center rounded-lg border border-[#B8CEF0] bg-[#D6E4F8]">
-                  <Compass className="size-4 text-[#253D66]" />
+                <div className="flex size-7 items-center justify-center rounded-lg border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)]">
+                  <Compass className="size-4 text-[var(--tone-info-text)]" />
                 </div>
                 <div>
-                  <span className="text-sm font-semibold tracking-wider text-[#252A36]">
+                  <span className="text-sm font-semibold tracking-wider text-foreground">
                     LUMINCA
                   </span>
                 </div>
@@ -368,19 +418,27 @@ export function AppShell({
                       aria-current={isActive ? 'page' : undefined}
                       tint={
                         isActive
-                          ? 'rgba(234, 231, 223, 0.85)'
-                          : 'rgba(255, 255, 255, 0.45)'
+                          ? themeDef.bubble.activeNavTint
+                          : themeDef.bubble.inactiveNavTint
                       }
                       soapColor={
-                        isActive ? 'rgba(107, 149, 214, 0.36)' : 'auto'
+                        isActive ? themeDef.bubble.activeNavSoap : 'auto'
                       }
-                      iridescence={isActive ? 1.1 : 0.45}
+                      iridescence={
+                        themeDef.isDark
+                          ? isActive
+                            ? 2
+                            : 0.7
+                          : isActive
+                            ? 1.1
+                            : 0.45
+                      }
                       oilOpacity={isActive ? 1 : 0.45}
                       className={cn(
                         '!min-h-[36px] !px-2.5 !py-1 text-xs font-medium transition-all duration-200',
                         isActive
-                          ? 'text-[#252A36] shadow-xs'
-                          : 'text-[#5B6273] hover:text-[#252A36]',
+                          ? 'text-foreground shadow-xs'
+                          : 'text-muted-foreground hover:text-foreground',
                       )}
                     >
                       <Icon className="size-3.5" />
@@ -395,19 +453,27 @@ export function AppShell({
                   <button
                     type="button"
                     onClick={onEnableSoundPrompt}
-                    className="cursor-pointer rounded-full border border-[#B8CEF0] bg-[#D6E4F8] px-2.5 py-1 text-[11px] font-medium text-[#1E2D47]"
+                    className="cursor-pointer rounded-full border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--tone-info-text)]"
                   >
                     Enable Sound
                   </button>
                 )}
                 <button
                   type="button"
+                  onClick={onOpenSettings}
+                  aria-label="Open theme and sound settings"
+                  className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground hover:text-foreground"
+                >
+                  <Settings className="size-3.5" />
+                </button>
+                <button
+                  type="button"
                   onClick={onToggleSoundEnabled}
                   aria-label={soundPrefs.enabled ? 'Mute sound' : 'Unmute sound'}
-                  className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-[#DFD8CA] bg-[#FFFFFF] text-[#5B6273] hover:text-[#252A36]"
+                  className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground hover:text-foreground"
                 >
                   {soundPrefs.enabled ? (
-                    <Volume2 className="size-3.5 text-[#2E528E]" />
+                    <Volume2 className="size-3.5 text-[var(--tone-info-text)]" />
                   ) : (
                     <VolumeX className="size-3.5" />
                   )}
@@ -426,7 +492,7 @@ export function AppShell({
           {/* Mobile Bottom Tab Bar (<768px / 390px) */}
           <nav
             aria-label="Mobile navigation"
-            className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 gap-0.5 border-t border-[#E7E1D6] bg-[#F4F1EA]/95 px-1.5 py-1.5 backdrop-blur-xl md:hidden"
+            className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 gap-0.5 border-t border-border bg-[var(--surface-secondary)]/95 px-1.5 py-1.5 backdrop-blur-xl md:hidden"
           >
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -440,15 +506,23 @@ export function AppShell({
                   aria-current={isActive ? 'page' : undefined}
                   tint={
                     isActive
-                      ? 'rgba(234, 231, 223, 0.85)'
-                      : 'rgba(255, 255, 255, 0.42)'
+                      ? themeDef.bubble.activeNavTint
+                      : themeDef.bubble.inactiveNavTint
                   }
-                  soapColor={isActive ? 'rgba(107, 149, 214, 0.36)' : 'auto'}
-                  iridescence={isActive ? 1.1 : 0.4}
+                  soapColor={isActive ? themeDef.bubble.activeNavSoap : 'auto'}
+                  iridescence={
+                    themeDef.isDark
+                      ? isActive
+                        ? 2
+                        : 0.65
+                      : isActive
+                        ? 1.1
+                        : 0.4
+                  }
                   oilOpacity={isActive ? 1 : 0.4}
                   className={cn(
                     'min-w-0 !min-h-[46px] w-full !px-0.5 !py-1 text-[10px] font-medium transition-all duration-200 [&>.soap-bubble-button-content]:flex-col [&>.soap-bubble-button-content]:gap-0.5',
-                    isActive ? 'text-[#252A36]' : 'text-[#6F7685]',
+                    isActive ? 'text-foreground' : 'text-muted-foreground',
                   )}
                 >
                   <Icon className="size-3.5" />

@@ -67,34 +67,34 @@ const IMPORTANCE_FILTERS: readonly TaskImportanceFilter[] = [
 ];
 
 const IMPORTANCE_BADGE_STYLES: Record<ImportanceLevel, string> = {
-  Low: 'border-[#C3DFCE] bg-[#D8EBE0] text-[#226042]',
-  Medium: 'border-[#F6D09B] bg-[#FDE6C4] text-[#965710]',
-  High: 'border-[#F4BCB7] bg-[#FCDAD7] text-[#B4362B]',
+  Low: 'border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-[var(--tone-success-text)]',
+  Medium: 'border-[var(--tone-warning-border)] bg-[var(--tone-warning-bg)] text-[var(--tone-warning-text)]',
+  High: 'border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] text-[var(--tone-danger-text)]',
 };
 
 const IMPORTANCE_ACTIVE_STYLES: Record<ImportanceLevel, string> = {
-  Low: 'border-[#A7D3B8] bg-[#D8EBE0] text-[#1D5439]',
-  Medium: 'border-[#ECC07F] bg-[#FDE6C4] text-[#834A0C]',
-  High: 'border-[#EBA49E] bg-[#FCDAD7] text-[#9B2B22]',
+  Low: 'border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-[var(--tone-success-text)]',
+  Medium: 'border-[var(--tone-warning-border)] bg-[var(--tone-warning-bg)] text-[var(--tone-warning-text)]',
+  High: 'border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] text-[var(--tone-danger-text)]',
 };
 
 const IMPORTANCE_ACCENT_BAR: Record<ImportanceLevel, string> = {
-  High: 'bg-[#D8756C]',
-  Medium: 'bg-[#E29D48]',
-  Low: 'bg-[#569E76]',
+  High: 'bg-[var(--destructive)]',
+  Medium: 'bg-[var(--chart-4)]',
+  Low: 'bg-[var(--chart-2)]',
 };
 
 const DEADLINE_TONE_STYLES = {
-  overdue: 'border-[#F4BCB7] bg-[#FCDAD7] text-[#B4362B]',
-  today: 'border-[#F6D09B] bg-[#FDE6C4] text-[#965710]',
-  soon: 'border-[#B4CEF0] bg-[#EBF3FD] text-[#1F3E68]',
-  upcoming: 'border-[#DFD8CA] bg-[#F8F6F0] text-[#5B6273]',
+  overdue: 'border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] text-[var(--tone-danger-text)]',
+  today: 'border-[var(--tone-warning-border)] bg-[var(--tone-warning-bg)] text-[var(--tone-warning-text)]',
+  soon: 'border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-[var(--tone-info-text)]',
+  upcoming: 'border-border bg-muted text-muted-foreground',
 } as const;
 
 const TASK_TYPE_STYLES: Record<TaskType, string> = {
-  Assignment: 'border-[#B4CEF0] bg-[#EBF3FD] text-[#1F3E68]',
-  Quiz: 'border-[#D3C9F2] bg-[#F1EEFC] text-[#43356E]',
-  'Study Task': 'border-[#C3DFCE] bg-[#EAF5EE] text-[#226042]',
+  Assignment: 'border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-[var(--tone-info-text)]',
+  Quiz: 'border-[var(--tone-violet-border)] bg-[var(--tone-violet-bg)] text-[var(--tone-violet-text)]',
+  'Study Task': 'border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-[var(--tone-success-text)]',
 };
 
 function formatStudyLoad(totalMinutes: number): string {
@@ -143,7 +143,7 @@ function TaskFormFields({
         <div className="space-y-1.5">
           <label
             htmlFor={`${idPrefix}-title`}
-            className="block text-xs font-medium text-[#252A36]"
+            className="block text-xs font-medium text-foreground"
           >
             Task name
           </label>
@@ -156,14 +156,14 @@ function TaskFormFields({
             }
             placeholder="e.g. Complete Linear Algebra Problem Set 4"
             aria-invalid={Boolean(error)}
-            className="luminca-input h-10 w-full rounded-lg px-3 text-sm placeholder:text-[#8A909E]"
+            className="luminca-input h-10 w-full rounded-lg px-3 text-sm placeholder:text-muted-foreground"
           />
         </div>
 
         <div className="space-y-1.5">
           <label
             htmlFor={`${idPrefix}-subject`}
-            className="block text-xs font-medium text-[#252A36]"
+            className="block text-xs font-medium text-foreground"
           >
             Associated subject
           </label>
@@ -186,13 +186,13 @@ function TaskFormFields({
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         <div className="space-y-1.5 md:col-span-2 lg:col-span-1">
-          <span className="block text-xs font-medium text-[#252A36]">
+          <span className="block text-xs font-medium text-foreground">
             Task type
           </span>
           <div
             role="group"
             aria-label="Task type"
-            className="inline-flex w-full rounded-lg border border-[#EAE4D9] bg-[#F8F6F0] p-1"
+            className="inline-flex w-full rounded-lg border border-border bg-muted p-1"
           >
             {TASK_TYPES.map((taskType) => {
               const isSelected = draft.type === taskType;
@@ -205,8 +205,8 @@ function TaskFormFields({
                   className={cn(
                     'min-h-[34px] flex-1 cursor-pointer rounded-md border px-2 py-1.5 text-xs font-medium transition-all duration-200',
                     isSelected
-                      ? 'border-[#B4CEF0] bg-[#D6E4F8] text-[#1E2D47] shadow-xs'
-                      : 'border-transparent text-[#5B6273] hover:text-[#252A36]',
+                      ? 'border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-[var(--tone-info-text)] shadow-xs'
+                      : 'border-transparent text-muted-foreground hover:text-foreground',
                   )}
                 >
                   {taskType}
@@ -219,7 +219,7 @@ function TaskFormFields({
         <div className="space-y-1.5">
           <label
             htmlFor={`${idPrefix}-due-date`}
-            className="block text-xs font-medium text-[#252A36]"
+            className="block text-xs font-medium text-foreground"
           >
             Due date
           </label>
@@ -238,7 +238,7 @@ function TaskFormFields({
         <div className="space-y-1.5">
           <label
             htmlFor={`${idPrefix}-minutes`}
-            className="block text-xs font-medium text-[#252A36]"
+            className="block text-xs font-medium text-foreground"
           >
             Estimated duration (minutes)
           </label>
@@ -254,19 +254,19 @@ function TaskFormFields({
             }
             placeholder="45"
             aria-invalid={Boolean(error)}
-            className="luminca-input h-10 w-full rounded-lg px-3 font-mono text-sm tabular-nums placeholder:text-[#8A909E]"
+            className="luminca-input h-10 w-full rounded-lg px-3 font-mono text-sm tabular-nums placeholder:text-muted-foreground"
           />
         </div>
       </div>
 
       <div className="space-y-1.5">
-        <span className="block text-xs font-medium text-[#252A36]">
+        <span className="block text-xs font-medium text-foreground">
           Importance
         </span>
         <div
           role="group"
           aria-label="Task importance"
-          className="inline-flex rounded-lg border border-[#EAE4D9] bg-[#F8F6F0] p-1"
+          className="inline-flex rounded-lg border border-border bg-muted p-1"
         >
           {IMPORTANCE_LEVELS.map((level) => {
             const isSelected = draft.importance === level;
@@ -280,7 +280,7 @@ function TaskFormFields({
                   'min-h-[34px] cursor-pointer rounded-md border px-3.5 py-1.5 text-xs font-medium transition-all duration-200',
                   isSelected
                     ? IMPORTANCE_ACTIVE_STYLES[level]
-                    : 'border-transparent text-[#5B6273] hover:text-[#252A36]',
+                    : 'border-transparent text-muted-foreground hover:text-foreground',
                 )}
               >
                 {level}
@@ -291,7 +291,7 @@ function TaskFormFields({
       </div>
 
       {pastDueNotice && (
-        <p className="luminca-reveal flex items-center gap-1.5 rounded-lg border border-[#F6D09B] bg-[#FDE6C4]/70 px-3 py-2 text-xs text-[#965710]">
+        <p className="luminca-reveal flex items-center gap-1.5 rounded-lg border border-[var(--tone-warning-border)] bg-[var(--tone-warning-bg)]/70 px-3 py-2 text-xs text-[var(--tone-warning-text)]">
           <AlertTriangle className="size-3.5 shrink-0" />
           <span>
             Selected due date is in the past — this task will be flagged as
@@ -303,7 +303,7 @@ function TaskFormFields({
       {error && (
         <p
           role="alert"
-          className="luminca-reveal flex items-center gap-1.5 rounded-lg border border-[#F4BCB7] bg-[#FCDAD7]/70 px-3 py-2 text-xs text-[#B4362B]"
+          className="luminca-reveal flex items-center gap-1.5 rounded-lg border border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)]/70 px-3 py-2 text-xs text-[var(--tone-danger-text)]"
         >
           <AlertCircle className="size-3.5 shrink-0" />
           <span>{error}</span>
@@ -452,14 +452,14 @@ export function TasksView({
         <div className="space-y-1.5">
           <Badge
             variant="outline"
-            className="border-[#D3C9F2] bg-[#F1EEFC] text-xs text-[#43356E]"
+            className="border-[var(--tone-violet-border)] bg-[var(--tone-violet-bg)] text-xs text-[var(--tone-violet-text)]"
           >
             Must-Have Group 2 · Academic Tasks
           </Badge>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#252A36]">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Academic Tasks &amp; Due Dates
           </h1>
-          <p className="text-sm text-[#5B6273]">
+          <p className="text-sm text-muted-foreground">
             Add assignments, quizzes, and study tasks associated with a subject,
             along with due date, estimated duration, and importance.
           </p>
@@ -471,7 +471,7 @@ export function TasksView({
             variant="outline"
             size="sm"
             onClick={() => onNavigate('subjects')}
-            className="h-9 border-[#DFD8CA] bg-[#FFFFFF] px-3.5 text-[#252A36] hover:bg-[#F4F1EA]"
+            className="h-9 border-border bg-card px-3.5 text-foreground hover:bg-muted"
           >
             <ArrowLeft className="size-3.5" />
             <span>Subjects</span>
@@ -480,49 +480,49 @@ export function TasksView({
             type="button"
             size="sm"
             onClick={() => onNavigate('plan')}
-            className="h-9 border border-[#B8CEF0] bg-[#D6E4F8] px-3.5 text-[#1E2D47] hover:bg-[#C4D9F6]"
+            className="h-9 border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] px-3.5 text-[var(--tone-info-text)] hover:bg-[var(--tone-info-bg)]"
           >
             <span>Next: Daily Plan</span>
-            <ArrowRight className="size-3.5 text-[#2E528E]" />
+            <ArrowRight className="size-3.5 text-[var(--tone-info-text)]" />
           </Button>
         </div>
       </div>
 
       {/* StudySync-Adapted Summary KPI Strip */}
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-[#C3DFCE] bg-[#EAF5EE]/75 px-5 py-4">
-          <dt className="font-mono text-[11px] font-medium tracking-wide text-[#226042] uppercase">
+        <div className="rounded-2xl border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)]/75 px-5 py-4">
+          <dt className="font-mono text-[11px] font-medium tracking-wide text-[var(--tone-success-text)] uppercase">
             Active Tasks
           </dt>
-          <dd className="mt-1 font-mono text-2xl font-semibold text-[#252A36] tabular-nums">
+          <dd className="mt-1 font-mono text-2xl font-semibold text-foreground tabular-nums">
             {taskSummary.activeCount}
           </dd>
-          <p className="mt-0.5 text-xs text-[#5B6273]">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Across {subjects.length}{' '}
             {subjects.length === 1 ? 'subject' : 'subjects'}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[#D3C9F2] bg-[#F1EEFC]/75 px-5 py-4">
-          <dt className="font-mono text-[11px] font-medium tracking-wide text-[#43356E] uppercase">
+        <div className="rounded-2xl border border-[var(--tone-violet-border)] bg-[var(--tone-violet-bg)]/75 px-5 py-4">
+          <dt className="font-mono text-[11px] font-medium tracking-wide text-[var(--tone-violet-text)] uppercase">
             Due Within 7 Days
           </dt>
-          <dd className="mt-1 font-mono text-2xl font-semibold text-[#252A36] tabular-nums">
+          <dd className="mt-1 font-mono text-2xl font-semibold text-foreground tabular-nums">
             {taskSummary.dueThisWeekCount}
           </dd>
-          <p className="mt-0.5 text-xs text-[#5B6273]">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             {taskSummary.highImportanceCount} high priority
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[#EADFA6] bg-[#FCF7DF]/80 px-5 py-4">
-          <dt className="font-mono text-[11px] font-medium tracking-wide text-[#635116] uppercase">
+        <div className="rounded-2xl border border-[var(--tone-gold-border)] bg-[var(--tone-gold-bg)]/80 px-5 py-4">
+          <dt className="font-mono text-[11px] font-medium tracking-wide text-[var(--tone-gold-text)] uppercase">
             Total Study Load
           </dt>
-          <dd className="mt-1 font-mono text-2xl font-semibold text-[#252A36] tabular-nums">
+          <dd className="mt-1 font-mono text-2xl font-semibold text-foreground tabular-nums">
             {formatStudyLoad(taskSummary.totalEstimatedMinutes)}
           </dd>
-          <p className="mt-0.5 text-xs text-[#5B6273]">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Estimated minutes across saved tasks
           </p>
         </div>
@@ -532,15 +532,15 @@ export function TasksView({
       {subjects.length === 0 ? (
         <Card className="luminca-glass-card">
           <CardContent className="py-4">
-            <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-[#DFD8CA] bg-[#F8F6F0] px-6 py-10 text-center">
-              <div className="flex size-11 items-center justify-center rounded-xl border border-[#D3C9F2] bg-[#F1EEFC] text-[#43356E]">
+            <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-border bg-muted px-6 py-10 text-center">
+              <div className="flex size-11 items-center justify-center rounded-xl border border-[var(--tone-violet-border)] bg-[var(--tone-violet-bg)] text-[var(--tone-violet-text)]">
                 <BookOpen className="size-5" />
               </div>
               <div className="max-w-md space-y-1.5">
-                <p className="text-sm font-medium text-[#252A36]">
+                <p className="text-sm font-medium text-foreground">
                   Add a subject before creating tasks
                 </p>
-                <p className="text-xs leading-relaxed text-[#5B6273]">
+                <p className="text-xs leading-relaxed text-muted-foreground">
                   Every assignment, quiz, and study task must be linked to one of
                   your subjects. Create your first subject in the Subjects
                   section first.
@@ -549,7 +549,7 @@ export function TasksView({
               <Button
                 type="button"
                 onClick={() => onNavigate('subjects')}
-                className="h-10 bg-[#252A36] px-5 font-medium text-[#FAF8F4] hover:bg-[#353C4D]"
+                className="h-10 bg-[var(--cta-bg)] px-5 font-medium text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
               >
                 <span>Go to Subjects</span>
                 <ArrowRight className="size-4" />
@@ -561,12 +561,12 @@ export function TasksView({
         <>
           {/* Task Creation Form */}
           <Card className="luminca-glass-card">
-            <CardHeader className="border-b border-[#EAE4D9] pb-4">
-              <CardTitle className="flex items-center gap-2 text-base text-[#252A36]">
-                <ClipboardList className="size-4 text-[#2E528E]" />
+            <CardHeader className="border-b border-border pb-4">
+              <CardTitle className="flex items-center gap-2 text-base text-foreground">
+                <ClipboardList className="size-4 text-[var(--tone-info-text)]" />
                 <span>Add Academic Task</span>
               </CardTitle>
-              <CardDescription className="text-xs text-[#5B6273]">
+              <CardDescription className="text-xs text-muted-foreground">
                 Capture upcoming coursework with its subject, deadline, study
                 minutes, and importance.
               </CardDescription>
@@ -593,7 +593,7 @@ export function TasksView({
                 <div className="flex justify-end">
                   <Button
                     type="submit"
-                    className="h-10 bg-[#252A36] px-5 font-medium text-[#FAF8F4] hover:bg-[#353C4D]"
+                    className="h-10 bg-[var(--cta-bg)] px-5 font-medium text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
                   >
                     <Plus className="size-4" />
                     <span>Add Task</span>
@@ -609,27 +609,27 @@ export function TasksView({
               <div>
                 <h2
                   id="saved-tasks-heading"
-                  className="text-base font-semibold text-[#252A36] sm:text-lg"
+                  className="text-base font-semibold text-foreground sm:text-lg"
                 >
                   Saved Academic Tasks
                 </h2>
-                <p className="text-xs text-[#5B6273]">
+                <p className="text-xs text-muted-foreground">
                   Ordered by deadline urgency so upcoming work stays visible.
                 </p>
               </div>
-              <span className="font-mono text-xs text-[#5B6273] tabular-nums">
+              <span className="font-mono text-xs text-muted-foreground tabular-nums">
                 Showing {visibleTasks.length} of {tasks.length}{' '}
                 {tasks.length === 1 ? 'task' : 'tasks'}
               </span>
             </div>
 
             {tasks.length > 0 && (
-              <div className="flex flex-col gap-3 rounded-2xl border border-[#EAE4D9] bg-[#FFFFFF]/90 p-3.5 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card/90 p-3.5 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex flex-wrap items-center gap-2">
                   <div
                     role="group"
                     aria-label="Filter tasks by importance"
-                    className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] p-1"
+                    className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border bg-muted p-1"
                   >
                     {IMPORTANCE_FILTERS.map((filterOption) => {
                       const isSelected = importanceFilter === filterOption;
@@ -642,8 +642,8 @@ export function TasksView({
                           className={cn(
                             'min-h-[32px] cursor-pointer rounded-lg px-3 py-1 text-xs font-medium transition-all duration-200',
                             isSelected
-                              ? 'bg-[#252A36] text-[#FAF8F4] shadow-xs'
-                              : 'text-[#5B6273] hover:text-[#252A36]',
+                              ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)] shadow-xs'
+                              : 'text-muted-foreground hover:text-foreground',
                           )}
                         >
                           {filterOption}
@@ -655,7 +655,7 @@ export function TasksView({
                   <div
                     role="group"
                     aria-label="Filter tasks by status"
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] p-1"
+                    className="inline-flex items-center gap-1 rounded-xl border border-border bg-muted p-1"
                   >
                     {(['All', 'Pending', 'Completed'] as const).map(
                       (statusOpt) => (
@@ -667,8 +667,8 @@ export function TasksView({
                           className={cn(
                             'min-h-[32px] cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition-all duration-200',
                             statusFilter === statusOpt
-                              ? 'border border-[#C3DFCE] bg-[#D8EBE0] text-[#1D5439]'
-                              : 'text-[#5B6273] hover:text-[#252A36]',
+                              ? 'border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-[var(--tone-success-text)]'
+                              : 'text-muted-foreground hover:text-foreground',
                           )}
                         >
                           {statusOpt}
@@ -679,14 +679,14 @@ export function TasksView({
                 </div>
 
                 <div className="relative w-full lg:max-w-[260px]">
-                  <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-[#8A909E]" />
+                  <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
                   <input
                     type="search"
                     value={searchQuery}
                     onChange={(event) => setSearchQuery(event.target.value)}
                     placeholder="Search tasks or subjects..."
                     aria-label="Search tasks or subjects"
-                    className="luminca-input h-9 w-full rounded-xl pr-3 pl-8 text-xs placeholder:text-[#8A909E]"
+                    className="luminca-input h-9 w-full rounded-xl pr-3 pl-8 text-xs placeholder:text-muted-foreground"
                   />
                 </div>
               </div>
@@ -695,15 +695,15 @@ export function TasksView({
             {sortedTasks.length === 0 ? (
               <Card className="luminca-glass-card">
                 <CardContent className="py-4">
-                  <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[#DFD8CA] bg-[#F8F6F0] px-6 py-10 text-center">
-                    <div className="flex size-11 items-center justify-center rounded-xl border border-[#D3C9F2] bg-[#F1EEFC] text-[#43356E]">
+                  <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-muted px-6 py-10 text-center">
+                    <div className="flex size-11 items-center justify-center rounded-xl border border-[var(--tone-violet-border)] bg-[var(--tone-violet-bg)] text-[var(--tone-violet-text)]">
                       <ClipboardList className="size-5" />
                     </div>
                     <div className="max-w-md space-y-1">
-                      <p className="text-sm font-medium text-[#252A36]">
+                      <p className="text-sm font-medium text-foreground">
                         No academic tasks saved yet
                       </p>
-                      <p className="text-xs leading-relaxed text-[#5B6273]">
+                      <p className="text-xs leading-relaxed text-muted-foreground">
                         Add your assignments, quizzes, and study tasks above so
                         LUMINCA can include them in your daily plan.
                       </p>
@@ -714,11 +714,11 @@ export function TasksView({
             ) : visibleTasks.length === 0 ? (
               <Card className="luminca-glass-card">
                 <CardContent className="py-4">
-                  <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[#DFD8CA] bg-[#F8F6F0] px-6 py-8 text-center">
-                    <p className="text-sm font-medium text-[#252A36]">
+                  <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-muted px-6 py-8 text-center">
+                    <p className="text-sm font-medium text-foreground">
                       No tasks match your current filter
                     </p>
-                    <p className="text-xs text-[#5B6273]">
+                    <p className="text-xs text-muted-foreground">
                       Clear the search text or switch back to All to inspect all{' '}
                       {tasks.length} saved tasks.
                     </p>
@@ -730,7 +730,7 @@ export function TasksView({
                         setImportanceFilter('All');
                         setSearchQuery('');
                       }}
-                      className="h-8 border-[#DFD8CA] bg-[#FFFFFF] text-xs text-[#252A36] hover:bg-[#EAE7DF]"
+                      className="h-8 border-border bg-card text-xs text-foreground hover:bg-accent"
                     >
                       Clear filters
                     </Button>
@@ -761,8 +761,8 @@ export function TasksView({
                             noValidate
                             className="luminca-reveal space-y-4"
                           >
-                            <div className="flex items-center justify-between border-b border-[#EAE4D9] pb-2.5">
-                              <span className="text-xs font-medium tracking-wide text-[#2E528E] uppercase">
+                            <div className="flex items-center justify-between border-b border-border pb-2.5">
+                              <span className="text-xs font-medium tracking-wide text-[var(--tone-info-text)] uppercase">
                                 Editing Task
                               </span>
                             </div>
@@ -787,7 +787,7 @@ export function TasksView({
                                 variant="outline"
                                 size="sm"
                                 onClick={cancelEditingTask}
-                                className="border-[#DFD8CA] bg-[#FFFFFF] text-[#5B6273] hover:bg-[#F4F1EA]"
+                                className="border-border bg-card text-muted-foreground hover:bg-muted"
                               >
                                 <X className="size-3.5" />
                                 <span>Cancel</span>
@@ -795,7 +795,7 @@ export function TasksView({
                               <Button
                                 type="submit"
                                 size="sm"
-                                className="bg-[#252A36] font-medium text-[#FAF8F4] hover:bg-[#353C4D]"
+                                className="bg-[var(--cta-bg)] font-medium text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
                               >
                                 <Check className="size-3.5" />
                                 <span>Save Changes</span>
@@ -829,8 +829,8 @@ export function TasksView({
                                       className={cn(
                                         'inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors',
                                         task.completed
-                                          ? 'border-[#A7D3B8] bg-[#D8EBE0] text-[#1D5439]'
-                                          : 'border-[#DFD8CA] bg-[#F8F6F0] text-[#252A36] hover:bg-[#EAE7DF]',
+                                          ? 'border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-[var(--tone-success-text)]'
+                                          : 'border-border bg-muted text-foreground hover:bg-accent',
                                       )}
                                     >
                                       <CheckCircle2 className="size-3.5" />
@@ -843,8 +843,8 @@ export function TasksView({
                                     className={cn(
                                       'text-base font-medium',
                                       task.completed
-                                        ? 'text-[#5B6273] line-through'
-                                        : 'text-[#252A36]',
+                                        ? 'text-muted-foreground line-through'
+                                        : 'text-foreground',
                                     )}
                                   >
                                     {task.title}
@@ -869,16 +869,16 @@ export function TasksView({
                                   </Badge>
                                 </div>
 
-                                <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#5B6273]">
+                                <div className="flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
                                   <span
                                     className={cn(
                                       'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1',
                                       hasValidSubject
-                                        ? 'border-[#EAE4D9] bg-[#F8F6F0] text-[#252A36]'
-                                        : 'border-[#F6D09B] bg-[#FDE6C4]/70 text-[#965710]',
+                                        ? 'border-border bg-muted text-foreground'
+                                        : 'border-[var(--tone-warning-border)] bg-[var(--tone-warning-bg)]/70 text-[var(--tone-warning-text)]',
                                     )}
                                   >
-                                    <BookOpen className="size-3.5 text-[#2E528E]" />
+                                    <BookOpen className="size-3.5 text-[var(--tone-info-text)]" />
                                     <span>{subjectName}</span>
                                   </span>
 
@@ -896,8 +896,8 @@ export function TasksView({
                                     </span>
                                   </Badge>
 
-                                  <span className="inline-flex items-center gap-1.5 rounded-md border border-[#EAE4D9] bg-[#F8F6F0] px-2.5 py-1 font-mono text-[#252A36] tabular-nums">
-                                    <Clock className="size-3.5 text-[#2E528E]" />
+                                  <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted px-2.5 py-1 font-mono text-foreground tabular-nums">
+                                    <Clock className="size-3.5 text-[var(--tone-info-text)]" />
                                     <span>{task.estimatedMinutes} min</span>
                                   </span>
                                 </div>
@@ -911,7 +911,7 @@ export function TasksView({
                                     type="button"
                                     size="xs"
                                     onClick={() => handleConfirmDelete(task.id)}
-                                    className="h-8 bg-[#C94135] px-3 text-white hover:bg-[#B4362B]"
+                                    className="h-8 bg-destructive px-3 text-destructive-foreground hover:opacity-90"
                                   >
                                     Confirm Delete
                                   </Button>
@@ -920,7 +920,7 @@ export function TasksView({
                                     variant="outline"
                                     size="xs"
                                     onClick={() => setConfirmDeleteId(null)}
-                                    className="h-8 border-[#DFD8CA] bg-[#FFFFFF] px-3 text-[#5B6273] hover:bg-[#F4F1EA]"
+                                    className="h-8 border-border bg-card px-3 text-muted-foreground hover:bg-muted"
                                   >
                                     Cancel
                                   </Button>
@@ -933,7 +933,7 @@ export function TasksView({
                                       variant="outline"
                                       size="xs"
                                       onClick={() => onPostponeTask(task.id)}
-                                      className="h-8 border-[#DFD8CA] bg-[#F8F6F0] px-2.5 text-[#5B6273] hover:bg-[#EAE7DF] hover:text-[#252A36]"
+                                      className="h-8 border-border bg-muted px-2.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                                     >
                                       <CalendarPlus className="size-3" />
                                       <span>+1d</span>
@@ -944,7 +944,7 @@ export function TasksView({
                                     variant="outline"
                                     size="xs"
                                     onClick={() => startEditingTask(task)}
-                                    className="h-8 border-[#DFD8CA] bg-[#F8F6F0] px-3 text-[#252A36] hover:bg-[#EAE7DF]"
+                                    className="h-8 border-border bg-muted px-3 text-foreground hover:bg-accent"
                                   >
                                     <Pencil className="size-3" />
                                     <span>Edit</span>
@@ -957,7 +957,7 @@ export function TasksView({
                                       setEditingTaskId(null);
                                       setConfirmDeleteId(task.id);
                                     }}
-                                    className="h-8 border-[#F4BCB7] bg-[#FCDAD7]/45 px-3 text-[#B4362B] hover:bg-[#FCDAD7]"
+                                    className="h-8 border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)]/45 px-3 text-[var(--tone-danger-text)] hover:bg-[var(--tone-danger-bg)]"
                                   >
                                     <Trash2 className="size-3" />
                                     <span>Delete</span>

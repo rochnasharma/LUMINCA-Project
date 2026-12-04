@@ -14,9 +14,11 @@ import type {
   StudySessionRecord,
   Subject,
   TaskType,
+  ThemeId,
   Topic,
   UnscheduledTask,
 } from '../types/study.ts';
+import { DEFAULT_THEME_ID, isValidThemeId } from './theme.ts';
 
 export const STORAGE_KEYS = {
   subjects: 'luminca.v1.subjects',
@@ -26,6 +28,7 @@ export const STORAGE_KEYS = {
   rewards: 'luminca.v1.rewards',
   sound: 'luminca.v1.sound',
   goals: 'luminca.v1.goals',
+  theme: 'luminca.v1.theme',
 } as const;
 
 export const EMPTY_PLAN_STATE: DailyPlan = {
@@ -488,4 +491,30 @@ export function loadStudyGoals(): StudyGoal[] {
 
 export function saveStudyGoals(goals: StudyGoal[]): boolean {
   return safeWriteJson(STORAGE_KEYS.goals, goals);
+}
+
+export function loadThemePreference(): ThemeId {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return DEFAULT_THEME_ID;
+  }
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEYS.theme);
+    if (!raw) return DEFAULT_THEME_ID;
+    const cleaned = raw.trim().replace(/^"|"$/g, '');
+    return isValidThemeId(cleaned) ? cleaned : DEFAULT_THEME_ID;
+  } catch {
+    return DEFAULT_THEME_ID;
+  }
+}
+
+export function saveThemePreference(theme: ThemeId): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return false;
+  }
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.theme, theme);
+    return true;
+  } catch {
+    return false;
+  }
 }

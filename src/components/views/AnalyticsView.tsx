@@ -47,6 +47,7 @@ import type {
   StudyGoalStatus,
   StudySessionRecord,
   Subject,
+  ThemeId,
 } from '@/types/study';
 
 interface AnalyticsViewProps {
@@ -56,6 +57,7 @@ interface AnalyticsViewProps {
   sessions: StudySessionRecord[];
   goals: StudyGoal[];
   rewards: RewardsState;
+  themeId?: ThemeId;
   onAddGoal: (input: { title: string; targetDate: string; subjectId?: string | null }) => void;
   onUpdateGoalStatus: (goalId: string, status: StudyGoalStatus) => void;
   onNavigate: (view: AppView) => void;
@@ -77,10 +79,10 @@ const GOAL_STATUS_LABELS: Record<StudyGoalStatus, string> = {
 };
 
 const GOAL_STATUS_STYLE: Record<StudyGoalStatus, string> = {
-  planned: 'border-[#B4CEF0] bg-[#EBF3FD] text-[#1F3E68]',
-  partial: 'border-[#F6D09B] bg-[#FDE6C4] text-[#965710]',
-  completed: 'border-[#C3DFCE] bg-[#D8EBE0] text-[#226042]',
-  missed: 'border-[#F4BCB7] bg-[#FCDAD7] text-[#B4362B]',
+  planned: 'border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-[var(--tone-info-text)]',
+  partial: 'border-[var(--tone-warning-border)] bg-[var(--tone-warning-bg)] text-[var(--tone-warning-text)]',
+  completed: 'border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-[var(--tone-success-text)]',
+  missed: 'border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] text-[var(--tone-danger-text)]',
 };
 
 export function AnalyticsView({
@@ -201,14 +203,14 @@ export function AnalyticsView({
         <div className="space-y-1.5">
           <Badge
             variant="outline"
-            className="border-[#B4CEF0] bg-[#EBF3FD] text-xs text-[#1F3E68]"
+            className="border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-xs text-[var(--tone-info-text)]"
           >
             Academic Analytics &amp; Weekly Reports
           </Badge>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#252A36]">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Study Insights &amp; Weekly Report
           </h1>
-          <p className="text-sm text-[#5B6273]">
+          <p className="text-sm text-muted-foreground">
             Transparent metrics computed exclusively from your saved subjects,
             topics, tasks, goals, and logged study sessions.
           </p>
@@ -219,7 +221,7 @@ export function AnalyticsView({
           variant="outline"
           size="sm"
           onClick={() => onNavigate('plan')}
-          className="h-9 w-fit border-[#DFD8CA] bg-[#FFFFFF] px-3.5 text-[#252A36] hover:bg-[#F4F1EA]"
+          className="h-9 w-fit border-border bg-card px-3.5 text-foreground hover:bg-muted"
         >
           <span>Open Daily Plan</span>
           <ArrowRight className="size-3.5" />
@@ -228,13 +230,13 @@ export function AnalyticsView({
 
       {/* A. Study Time Analytics + Interactive Chart */}
       <Card className="luminca-glass-card">
-        <CardHeader className="flex flex-col gap-3 border-b border-[#EAE4D9] pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <CardHeader className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle className="flex items-center gap-2 text-base text-[#252A36]">
-              <Clock className="size-4 text-[#2E528E]" />
+            <CardTitle className="flex items-center gap-2 text-base text-foreground">
+              <Clock className="size-4 text-[var(--tone-info-text)]" />
               <span>Study Time Analytics</span>
             </CardTitle>
-            <CardDescription className="text-xs text-[#5B6273]">
+            <CardDescription className="text-xs text-muted-foreground">
               Logged study &amp; revision duration across daily, weekly, and
               monthly windows.
             </CardDescription>
@@ -243,7 +245,7 @@ export function AnalyticsView({
           <div
             role="group"
             aria-label="Study time chart granularity"
-            className="inline-flex w-fit rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] p-1"
+            className="inline-flex w-fit rounded-xl border border-border bg-muted p-1"
           >
             {(['daily', 'weekly', 'monthly'] as const).map((option) => (
               <button
@@ -257,8 +259,8 @@ export function AnalyticsView({
                 className={cn(
                   'cursor-pointer rounded-lg px-3 py-1 text-xs font-medium capitalize transition-colors',
                   timeRange === option
-                    ? 'bg-[#252A36] text-[#FAF8F4]'
-                    : 'text-[#5B6273] hover:text-[#252A36]',
+                    ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)]'
+                    : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 {option}
@@ -269,49 +271,49 @@ export function AnalyticsView({
 
         <CardContent className="space-y-5">
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-            <div className="rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] px-3.5 py-3">
-              <dt className="text-[11px] text-[#5B6273]">Total Logged</dt>
-              <dd className="mt-0.5 font-mono text-lg font-semibold text-[#252A36] tabular-nums">
+            <div className="rounded-xl border border-border bg-muted px-3.5 py-3">
+              <dt className="text-[11px] text-muted-foreground">Total Logged</dt>
+              <dd className="mt-0.5 font-mono text-lg font-semibold text-foreground tabular-nums">
                 {formatDuration(studyTime.totalMinutes)}
               </dd>
             </div>
-            <div className="rounded-xl border border-[#B4CEF0] bg-[#EBF3FD]/70 px-3.5 py-3">
-              <dt className="text-[11px] text-[#1F3E68]">Today</dt>
-              <dd className="mt-0.5 font-mono text-lg font-semibold text-[#252A36] tabular-nums">
+            <div className="rounded-xl border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)]/70 px-3.5 py-3">
+              <dt className="text-[11px] text-[var(--tone-info-text)]">Today</dt>
+              <dd className="mt-0.5 font-mono text-lg font-semibold text-foreground tabular-nums">
                 {formatDuration(studyTime.dailyMinutes)}
               </dd>
             </div>
-            <div className="rounded-xl border border-[#C3DFCE] bg-[#EAF5EE]/70 px-3.5 py-3">
-              <dt className="text-[11px] text-[#226042]">This Week</dt>
-              <dd className="mt-0.5 font-mono text-lg font-semibold text-[#252A36] tabular-nums">
+            <div className="rounded-xl border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)]/70 px-3.5 py-3">
+              <dt className="text-[11px] text-[var(--tone-success-text)]">This Week</dt>
+              <dd className="mt-0.5 font-mono text-lg font-semibold text-foreground tabular-nums">
                 {formatDuration(studyTime.weeklyMinutes)}
               </dd>
             </div>
-            <div className="rounded-xl border border-[#D3C9F2] bg-[#F1EEFC]/70 px-3.5 py-3">
-              <dt className="text-[11px] text-[#43356E]">This Month</dt>
-              <dd className="mt-0.5 font-mono text-lg font-semibold text-[#252A36] tabular-nums">
+            <div className="rounded-xl border border-[var(--tone-violet-border)] bg-[var(--tone-violet-bg)]/70 px-3.5 py-3">
+              <dt className="text-[11px] text-[var(--tone-violet-text)]">This Month</dt>
+              <dd className="mt-0.5 font-mono text-lg font-semibold text-foreground tabular-nums">
                 {formatDuration(studyTime.monthlyMinutes)}
               </dd>
             </div>
-            <div className="col-span-2 rounded-xl border border-[#EADFA6] bg-[#FCF7DF]/75 px-3.5 py-3 sm:col-span-1">
-              <dt className="text-[11px] text-[#635116]">Avg / Active Day</dt>
-              <dd className="mt-0.5 font-mono text-lg font-semibold text-[#252A36] tabular-nums">
+            <div className="col-span-2 rounded-xl border border-[var(--tone-gold-border)] bg-[var(--tone-gold-bg)]/75 px-3.5 py-3 sm:col-span-1">
+              <dt className="text-[11px] text-[var(--tone-gold-text)]">Avg / Active Day</dt>
+              <dd className="mt-0.5 font-mono text-lg font-semibold text-foreground tabular-nums">
                 {formatDuration(studyTime.averageDailyMinutes)}
               </dd>
             </div>
           </dl>
 
           {studyTime.totalSessions === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#DFD8CA] bg-[#F8F6F0] px-5 py-7 text-center text-xs text-[#5B6273]">
+            <div className="rounded-xl border border-dashed border-border bg-muted px-5 py-7 text-center text-xs text-muted-foreground">
               No completed study sessions logged yet. Mark a scheduled block as
               completed or log a session on Daily Plan to populate study-time
               charts.
             </div>
           ) : (
-            <div className="space-y-2 rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] p-4">
-              <div className="flex items-center justify-between text-xs text-[#5B6273]">
+            <div className="space-y-2 rounded-xl border border-border bg-muted p-4">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span className="capitalize">{timeRange} study breakdown</span>
-                <span className="font-mono text-[#252A36]">
+                <span className="font-mono text-foreground">
                   {hoveredPointKey
                     ? (() => {
                         const pt = activeSeries.find(
@@ -341,7 +343,7 @@ export function AnalyticsView({
                       onClick={() => setHoveredPointKey(pt.key)}
                       className="group flex h-full cursor-pointer flex-col items-center justify-end gap-1.5"
                     >
-                      <span className="font-mono text-[10px] text-[#5B6273] tabular-nums">
+                      <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
                         {pt.minutes > 0 ? `${pt.minutes}m` : ''}
                       </span>
                       <div className="flex w-full flex-1 items-end justify-center px-1">
@@ -349,15 +351,15 @@ export function AnalyticsView({
                           className={cn(
                             'w-full max-w-[36px] rounded-t-lg transition-all duration-200',
                             pt.minutes === 0
-                              ? 'bg-[#EAE4D9]'
+                              ? 'bg-[var(--progress-track)]'
                               : isHighlighted
-                                ? 'bg-[#252A36]'
-                                : 'bg-[#6B95D6] group-hover:bg-[#3B66AD]',
+                                ? 'bg-[var(--cta-bg)]'
+                                : 'bg-[var(--chart-1)] group-hover:bg-[var(--chart-1)]',
                           )}
                           style={{ height: `${pct}%` }}
                         />
                       </div>
-                      <span className="text-[11px] font-medium text-[#5B6273]">
+                      <span className="text-[11px] font-medium text-muted-foreground">
                         {pt.label}
                       </span>
                     </button>
@@ -372,19 +374,19 @@ export function AnalyticsView({
       {/* B. Subject-Wise Analytics & C/D Assignment & Productivity */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Card className="luminca-glass-card lg:col-span-6">
-          <CardHeader className="border-b border-[#EAE4D9] pb-4">
-            <CardTitle className="flex items-center gap-2 text-base text-[#252A36]">
-              <BookOpen className="size-4 text-[#226042]" />
+          <CardHeader className="border-b border-border pb-4">
+            <CardTitle className="flex items-center gap-2 text-base text-foreground">
+              <BookOpen className="size-4 text-[var(--tone-success-text)]" />
               <span>Subject-Wise Comparison</span>
             </CardTitle>
-            <CardDescription className="text-xs text-[#5B6273]">
+            <CardDescription className="text-xs text-muted-foreground">
               Logged time, completed topics, and confidence profile per subject.
             </CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-3">
             {subjectRows.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#DFD8CA] bg-[#F8F6F0] p-5 text-center text-xs text-[#5B6273]">
+              <div className="rounded-xl border border-dashed border-border bg-muted p-5 text-center text-xs text-muted-foreground">
                 Add subjects in Subjects &amp; Topics to view subject comparisons.
               </div>
             ) : (
@@ -399,37 +401,37 @@ export function AnalyticsView({
                 return (
                   <div
                     key={row.subjectId}
-                    className="space-y-2 rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] p-3.5"
+                    className="space-y-2 rounded-xl border border-border bg-muted p-3.5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-[#252A36]">
+                      <span className="text-sm font-semibold text-foreground">
                         {row.subjectName}
                       </span>
-                      <span className="font-mono text-xs text-[#2E528E] tabular-nums">
+                      <span className="font-mono text-xs text-[var(--tone-info-text)] tabular-nums">
                         {formatDuration(row.minutesSpent)} ·{' '}
                         {row.completedTopics}/{row.totalTopics} topics (
                         {row.completionPercent}%)
                       </span>
                     </div>
 
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#FFFFFF]">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--progress-track)]">
                       <div
-                        className="h-full rounded-full bg-[#5F86C2] transition-all duration-300"
+                        className="h-full rounded-full bg-[var(--chart-1)] transition-all duration-300"
                         style={{ width: `${timeWidth}%` }}
                       />
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                      <span className="rounded bg-[#D8EBE0] px-2 py-0.5 text-[#226042]">
+                      <span className="rounded bg-[var(--tone-success-bg)] px-2 py-0.5 text-[var(--tone-success-text)]">
                         {row.highCount} High
                       </span>
-                      <span className="rounded bg-[#FDE6C4] px-2 py-0.5 text-[#965710]">
+                      <span className="rounded bg-[var(--tone-warning-bg)] px-2 py-0.5 text-[var(--tone-warning-text)]">
                         {row.mediumCount} Medium
                       </span>
-                      <span className="rounded bg-[#FCDAD7] px-2 py-0.5 text-[#B4362B]">
+                      <span className="rounded bg-[var(--tone-danger-bg)] px-2 py-0.5 text-[var(--tone-danger-text)]">
                         {row.lowCount} Low
                       </span>
-                      <span className="ml-auto font-mono text-[#5B6273]">
+                      <span className="ml-auto font-mono text-muted-foreground">
                         {row.pendingTasksCount} pending tasks
                       </span>
                     </div>
@@ -441,12 +443,12 @@ export function AnalyticsView({
         </Card>
 
         <Card className="luminca-glass-card lg:col-span-6">
-          <CardHeader className="border-b border-[#EAE4D9] pb-4">
-            <CardTitle className="flex items-center gap-2 text-base text-[#252A36]">
-              <ClipboardCheck className="size-4 text-[#43356E]" />
+          <CardHeader className="border-b border-border pb-4">
+            <CardTitle className="flex items-center gap-2 text-base text-foreground">
+              <ClipboardCheck className="size-4 text-[var(--tone-violet-text)]" />
               <span>Assignments &amp; Productivity</span>
             </CardTitle>
-            <CardDescription className="text-xs text-[#5B6273]">
+            <CardDescription className="text-xs text-muted-foreground">
               Clear separation between planned schedule time and completed
               actual study time.
             </CardDescription>
@@ -454,61 +456,61 @@ export function AnalyticsView({
 
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-2.5">
-              <div className="rounded-xl border border-[#B4CEF0] bg-[#EBF3FD]/70 p-3">
-                <div className="text-[11px] text-[#1F3E68]">
+              <div className="rounded-xl border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)]/70 p-3">
+                <div className="text-[11px] text-[var(--tone-info-text)]">
                   Planned in Daily Plan
                 </div>
-                <div className="mt-0.5 font-mono text-lg font-semibold text-[#252A36]">
+                <div className="mt-0.5 font-mono text-lg font-semibold text-foreground">
                   {formatDuration(assignmentProductivity.plannedMinutes)}
                 </div>
               </div>
-              <div className="rounded-xl border border-[#C3DFCE] bg-[#EAF5EE]/80 p-3">
-                <div className="text-[11px] text-[#226042]">
+              <div className="rounded-xl border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)]/80 p-3">
+                <div className="text-[11px] text-[var(--tone-success-text)]">
                   Actual Completed Time
                 </div>
-                <div className="mt-0.5 font-mono text-lg font-semibold text-[#252A36]">
+                <div className="mt-0.5 font-mono text-lg font-semibold text-foreground">
                   {formatDuration(assignmentProductivity.actualCompletedMinutes)}
                 </div>
               </div>
             </div>
 
             <dl className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-3">
-              <div className="rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] px-3 py-2.5">
-                <dt className="text-[#5B6273]">Total Assignments</dt>
-                <dd className="mt-0.5 font-mono text-base font-semibold text-[#252A36]">
+              <div className="rounded-xl border border-border bg-muted px-3 py-2.5">
+                <dt className="text-muted-foreground">Total Assignments</dt>
+                <dd className="mt-0.5 font-mono text-base font-semibold text-foreground">
                   {assignmentProductivity.totalAssignments}
                 </dd>
               </div>
-              <div className="rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] px-3 py-2.5">
-                <dt className="text-[#5B6273]">Completed / Pending</dt>
-                <dd className="mt-0.5 font-mono text-base font-semibold text-[#252A36]">
+              <div className="rounded-xl border border-border bg-muted px-3 py-2.5">
+                <dt className="text-muted-foreground">Completed / Pending</dt>
+                <dd className="mt-0.5 font-mono text-base font-semibold text-foreground">
                   {assignmentProductivity.completedAssignments} /{' '}
                   {assignmentProductivity.pendingAssignments}
                 </dd>
               </div>
-              <div className="rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] px-3 py-2.5">
-                <dt className="text-[#5B6273]">Overdue Assignments</dt>
-                <dd className="mt-0.5 font-mono text-base font-semibold text-[#B4362B]">
+              <div className="rounded-xl border border-border bg-muted px-3 py-2.5">
+                <dt className="text-muted-foreground">Overdue Assignments</dt>
+                <dd className="mt-0.5 font-mono text-base font-semibold text-[var(--tone-danger-text)]">
                   {assignmentProductivity.overdueAssignments}
                 </dd>
               </div>
-              <div className="rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] px-3 py-2.5">
-                <dt className="text-[#5B6273]">Completion / On-Time</dt>
-                <dd className="mt-0.5 font-mono text-base font-semibold text-[#252A36]">
+              <div className="rounded-xl border border-border bg-muted px-3 py-2.5">
+                <dt className="text-muted-foreground">Completion / On-Time</dt>
+                <dd className="mt-0.5 font-mono text-base font-semibold text-foreground">
                   {assignmentProductivity.completionRate}% /{' '}
                   {assignmentProductivity.onTimeCompletionRate}%
                 </dd>
               </div>
-              <div className="rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] px-3 py-2.5">
-                <dt className="text-[#5B6273]">All Tasks Done / Postponed</dt>
-                <dd className="mt-0.5 font-mono text-base font-semibold text-[#252A36]">
+              <div className="rounded-xl border border-border bg-muted px-3 py-2.5">
+                <dt className="text-muted-foreground">All Tasks Done / Postponed</dt>
+                <dd className="mt-0.5 font-mono text-base font-semibold text-foreground">
                   {assignmentProductivity.tasksCompleted} /{' '}
                   {assignmentProductivity.tasksPostponed}
                 </dd>
               </div>
-              <div className="rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] px-3 py-2.5">
-                <dt className="text-[#5B6273]">7d Consistency / Wk Trend</dt>
-                <dd className="mt-0.5 font-mono text-base font-semibold text-[#252A36]">
+              <div className="rounded-xl border border-border bg-muted px-3 py-2.5">
+                <dt className="text-muted-foreground">7d Consistency / Wk Trend</dt>
+                <dd className="mt-0.5 font-mono text-base font-semibold text-foreground">
                   {assignmentProductivity.dailyConsistencyDaysLast7}d (
                   {assignmentProductivity.currentWeekMinutes >=
                   assignmentProductivity.previousWeekMinutes
@@ -528,60 +530,60 @@ export function AnalyticsView({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Topic Mastery & Revisions */}
         <Card className="luminca-glass-card lg:col-span-6">
-          <CardHeader className="border-b border-[#EAE4D9] pb-4">
-            <CardTitle className="flex items-center gap-2 text-base text-[#252A36]">
-              <Layers className="size-4 text-[#226042]" />
+          <CardHeader className="border-b border-border pb-4">
+            <CardTitle className="flex items-center gap-2 text-base text-foreground">
+              <Layers className="size-4 text-[var(--tone-success-text)]" />
               <span>Topic Mastery &amp; Revisions</span>
             </CardTitle>
-            <CardDescription className="text-xs text-[#5B6273]">
+            <CardDescription className="text-xs text-muted-foreground">
               Click any topic to jump directly to Subjects &amp; Topics.
             </CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-4">
             <div className="grid grid-cols-3 gap-2 text-center text-xs">
-              <div className="rounded-xl border border-[#C3DFCE] bg-[#D8EBE0]/65 px-2.5 py-2">
-                <div className="text-[#226042]">High Confidence</div>
-                <div className="mt-0.5 font-mono text-base font-semibold text-[#252A36]">
+              <div className="rounded-xl border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)]/65 px-2.5 py-2">
+                <div className="text-[var(--tone-success-text)]">High Confidence</div>
+                <div className="mt-0.5 font-mono text-base font-semibold text-foreground">
                   {mastery.highConfidence.length}
                 </div>
               </div>
-              <div className="rounded-xl border border-[#F6D09B] bg-[#FDE6C4]/65 px-2.5 py-2">
-                <div className="text-[#965710]">Medium</div>
-                <div className="mt-0.5 font-mono text-base font-semibold text-[#252A36]">
+              <div className="rounded-xl border border-[var(--tone-warning-border)] bg-[var(--tone-warning-bg)]/65 px-2.5 py-2">
+                <div className="text-[var(--tone-warning-text)]">Medium</div>
+                <div className="mt-0.5 font-mono text-base font-semibold text-foreground">
                   {mastery.mediumConfidence.length}
                 </div>
               </div>
-              <div className="rounded-xl border border-[#F4BCB7] bg-[#FCDAD7]/65 px-2.5 py-2">
-                <div className="text-[#B4362B]">Low</div>
-                <div className="mt-0.5 font-mono text-base font-semibold text-[#252A36]">
+              <div className="rounded-xl border border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)]/65 px-2.5 py-2">
+                <div className="text-[var(--tone-danger-text)]">Low</div>
+                <div className="mt-0.5 font-mono text-base font-semibold text-foreground">
                   {mastery.lowConfidence.length}
                 </div>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
-              <div className="rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] px-3 py-2">
-                <div className="text-[#5B6273]">Revised Topics</div>
-                <div className="mt-0.5 font-mono font-semibold text-[#252A36]">
+              <div className="rounded-xl border border-border bg-muted px-3 py-2">
+                <div className="text-muted-foreground">Revised Topics</div>
+                <div className="mt-0.5 font-mono font-semibold text-foreground">
                   {revisions.topicsRevisedCount}
                 </div>
               </div>
-              <div className="rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] px-3 py-2">
-                <div className="text-[#5B6273]">Upcoming</div>
-                <div className="mt-0.5 font-mono font-semibold text-[#252A36]">
+              <div className="rounded-xl border border-border bg-muted px-3 py-2">
+                <div className="text-muted-foreground">Upcoming</div>
+                <div className="mt-0.5 font-mono font-semibold text-foreground">
                   {revisions.upcomingRevisions.length}
                 </div>
               </div>
-              <div className="rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] px-3 py-2">
-                <div className="text-[#5B6273]">Overdue</div>
-                <div className="mt-0.5 font-mono font-semibold text-[#B4362B]">
+              <div className="rounded-xl border border-border bg-muted px-3 py-2">
+                <div className="text-muted-foreground">Overdue</div>
+                <div className="mt-0.5 font-mono font-semibold text-[var(--tone-danger-text)]">
                   {revisions.overdueRevisions.length}
                 </div>
               </div>
-              <div className="rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] px-3 py-2">
-                <div className="text-[#5B6273]">Rev. Rate</div>
-                <div className="mt-0.5 font-mono font-semibold text-[#252A36]">
+              <div className="rounded-xl border border-border bg-muted px-3 py-2">
+                <div className="text-muted-foreground">Rev. Rate</div>
+                <div className="mt-0.5 font-mono font-semibold text-foreground">
                   {revisions.revisionCompletionRate}%
                 </div>
               </div>
@@ -589,8 +591,8 @@ export function AnalyticsView({
 
             {mastery.needingRevision.length > 0 && (
               <div className="space-y-1.5">
-                <div className="flex items-center gap-1.5 text-xs font-medium text-[#252A36]">
-                  <RefreshCw className="size-3.5 text-[#965710]" />
+                <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                  <RefreshCw className="size-3.5 text-[var(--tone-warning-text)]" />
                   <span>Topics needing revision</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -599,7 +601,7 @@ export function AnalyticsView({
                       key={`${ref.subjectId}:${ref.topic.id}`}
                       type="button"
                       onClick={() => onNavigate('subjects')}
-                      className="cursor-pointer rounded-lg border border-[#F4BCB7] bg-[#FCDAD7]/50 px-2.5 py-1 text-xs text-[#9B2B22] transition-colors hover:bg-[#FCDAD7]"
+                      className="cursor-pointer rounded-lg border border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)]/50 px-2.5 py-1 text-xs text-[var(--tone-danger-text)] transition-colors hover:bg-[var(--tone-danger-bg)]"
                     >
                       {ref.subjectName}: {ref.topic.name}
                     </button>
@@ -610,8 +612,8 @@ export function AnalyticsView({
 
             {mastery.recentlyCompleted.length > 0 && (
               <div className="space-y-1.5">
-                <div className="flex items-center gap-1.5 text-xs font-medium text-[#252A36]">
-                  <CheckCircle2 className="size-3.5 text-[#226042]" />
+                <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                  <CheckCircle2 className="size-3.5 text-[var(--tone-success-text)]" />
                   <span>Recently completed topics</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -620,7 +622,7 @@ export function AnalyticsView({
                       key={`${ref.subjectId}:${ref.topic.id}`}
                       type="button"
                       onClick={() => onNavigate('subjects')}
-                      className="cursor-pointer rounded-lg border border-[#C3DFCE] bg-[#EAF5EE] px-2.5 py-1 text-xs text-[#226042] transition-colors hover:bg-[#D8EBE0]"
+                      className="cursor-pointer rounded-lg border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] px-2.5 py-1 text-xs text-[var(--tone-success-text)] transition-colors hover:bg-[var(--tone-success-bg)]"
                     >
                       {ref.subjectName}: {ref.topic.name}
                     </button>
@@ -633,12 +635,12 @@ export function AnalyticsView({
 
         {/* G. Goal Analytics */}
         <Card className="luminca-glass-card lg:col-span-6">
-          <CardHeader className="border-b border-[#EAE4D9] pb-4">
-            <CardTitle className="flex items-center gap-2 text-base text-[#252A36]">
-              <Target className="size-4 text-[#2E528E]" />
+          <CardHeader className="border-b border-border pb-4">
+            <CardTitle className="flex items-center gap-2 text-base text-foreground">
+              <Target className="size-4 text-[var(--tone-info-text)]" />
               <span>Study Goal Analytics</span>
             </CardTitle>
-            <CardDescription className="text-xs text-[#5B6273]">
+            <CardDescription className="text-xs text-muted-foreground">
               Compare planned vs completed, partial, and missed study goals
               supportively.
             </CardDescription>
@@ -646,27 +648,27 @@ export function AnalyticsView({
 
           <CardContent className="space-y-4">
             <dl className="grid grid-cols-4 gap-2 text-center text-xs">
-              <div className="rounded-xl border border-[#B4CEF0] bg-[#EBF3FD]/70 px-2 py-2">
-                <dt className="text-[#1F3E68]">Planned</dt>
-                <dd className="mt-0.5 font-mono text-base font-semibold text-[#252A36]">
+              <div className="rounded-xl border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)]/70 px-2 py-2">
+                <dt className="text-[var(--tone-info-text)]">Planned</dt>
+                <dd className="mt-0.5 font-mono text-base font-semibold text-foreground">
                   {goalSummary.planned}
                 </dd>
               </div>
-              <div className="rounded-xl border border-[#C3DFCE] bg-[#D8EBE0]/70 px-2 py-2">
-                <dt className="text-[#226042]">Completed</dt>
-                <dd className="mt-0.5 font-mono text-base font-semibold text-[#252A36]">
+              <div className="rounded-xl border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)]/70 px-2 py-2">
+                <dt className="text-[var(--tone-success-text)]">Completed</dt>
+                <dd className="mt-0.5 font-mono text-base font-semibold text-foreground">
                   {goalSummary.completed}
                 </dd>
               </div>
-              <div className="rounded-xl border border-[#F6D09B] bg-[#FDE6C4]/70 px-2 py-2">
-                <dt className="text-[#965710]">Partial</dt>
-                <dd className="mt-0.5 font-mono text-base font-semibold text-[#252A36]">
+              <div className="rounded-xl border border-[var(--tone-warning-border)] bg-[var(--tone-warning-bg)]/70 px-2 py-2">
+                <dt className="text-[var(--tone-warning-text)]">Partial</dt>
+                <dd className="mt-0.5 font-mono text-base font-semibold text-foreground">
                   {goalSummary.partial}
                 </dd>
               </div>
-              <div className="rounded-xl border border-[#F4BCB7] bg-[#FCDAD7]/70 px-2 py-2">
-                <dt className="text-[#B4362B]">Missed</dt>
-                <dd className="mt-0.5 font-mono text-base font-semibold text-[#252A36]">
+              <div className="rounded-xl border border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)]/70 px-2 py-2">
+                <dt className="text-[var(--tone-danger-text)]">Missed</dt>
+                <dd className="mt-0.5 font-mono text-base font-semibold text-foreground">
                   {goalSummary.missed}
                 </dd>
               </div>
@@ -683,7 +685,7 @@ export function AnalyticsView({
                   }}
                   placeholder="Add a study goal (e.g. Finish Trees notes)"
                   aria-label="Study goal title"
-                  className="luminca-input h-9 min-w-0 flex-1 rounded-lg px-3 text-xs placeholder:text-[#8A909E]"
+                  className="luminca-input h-9 min-w-0 flex-1 rounded-lg px-3 text-xs placeholder:text-muted-foreground"
                 />
                 <input
                   type="date"
@@ -695,14 +697,14 @@ export function AnalyticsView({
                 <Button
                   type="submit"
                   size="sm"
-                  className="h-9 bg-[#252A36] px-3.5 text-xs text-[#FAF8F4] hover:bg-[#353C4D]"
+                  className="h-9 bg-[var(--cta-bg)] px-3.5 text-xs text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
                 >
                   <Plus className="size-3.5" />
                   <span>Add Goal</span>
                 </Button>
               </div>
               {goalError && (
-                <p className="flex items-center gap-1 text-xs text-[#B4362B]">
+                <p className="flex items-center gap-1 text-xs text-[var(--tone-danger-text)]">
                   <AlertCircle className="size-3.5" />
                   <span>{goalError}</span>
                 </p>
@@ -710,7 +712,7 @@ export function AnalyticsView({
             </form>
 
             {goals.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#DFD8CA] bg-[#F8F6F0] p-4 text-center text-xs text-[#5B6273]">
+              <div className="rounded-xl border border-dashed border-border bg-muted p-4 text-center text-xs text-muted-foreground">
                 Add your first study goal above to compare planned vs actual
                 outcomes honestly.
               </div>
@@ -719,13 +721,13 @@ export function AnalyticsView({
                 {goals.map((goal) => (
                   <li
                     key={goal.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] px-3 py-2 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted px-3 py-2 text-xs"
                   >
                     <div className="min-w-0">
-                      <span className="font-medium text-[#252A36]">
+                      <span className="font-medium text-foreground">
                         {goal.title}
                       </span>
-                      <span className="ml-2 font-mono text-[11px] text-[#5B6273]">
+                      <span className="ml-2 font-mono text-[11px] text-muted-foreground">
                         {goal.targetDate}
                       </span>
                     </div>
@@ -760,14 +762,14 @@ export function AnalyticsView({
       </div>
 
       {/* Section 4: Automatic Weekly Academic Report */}
-      <Card className="luminca-glass-card border-[#EADFA6]/80">
-        <CardHeader className="flex flex-col gap-3 border-b border-[#EAE4D9] pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <Card className="luminca-glass-card border-[var(--tone-gold-border)]/80">
+        <CardHeader className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle className="flex items-center gap-2 text-base text-[#252A36]">
-              <FileText className="size-4 text-[#635116]" />
+            <CardTitle className="flex items-center gap-2 text-base text-foreground">
+              <FileText className="size-4 text-[var(--tone-gold-text)]" />
               <span>Automatic Weekly Academic Report</span>
             </CardTitle>
-            <CardDescription className="text-xs text-[#5B6273]">
+            <CardDescription className="text-xs text-muted-foreground">
               Week {weeklyReport.weekKey} ({weeklyReport.weekStartIso} to{' '}
               {weeklyReport.weekEndIso})
             </CardDescription>
@@ -782,8 +784,8 @@ export function AnalyticsView({
                 className={cn(
                   'cursor-pointer rounded-lg border px-2.5 py-1 font-mono text-xs transition-colors',
                   weeklyReport.weekKey === weekKey
-                    ? 'border-[#252A36] bg-[#252A36] text-[#FAF8F4]'
-                    : 'border-[#DFD8CA] bg-[#F8F6F0] text-[#5B6273] hover:text-[#252A36]',
+                    ? 'border-[var(--cta-bg)] bg-[var(--cta-bg)] text-[var(--cta-fg)]'
+                    : 'border-border bg-muted text-muted-foreground hover:text-foreground',
                 )}
               >
                 {idx === 0 ? `Current (${weekKey})` : weekKey}
@@ -794,12 +796,12 @@ export function AnalyticsView({
 
         <CardContent>
           {!weeklyReport.hasSufficientData ? (
-            <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#DFD8CA] bg-[#F8F6F0] px-6 py-10 text-center">
-              <BarChart3 className="size-6 text-[#8A909E]" />
-              <p className="text-sm font-medium text-[#252A36]">
+            <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-muted px-6 py-10 text-center">
+              <BarChart3 className="size-6 text-muted-foreground" />
+              <p className="text-sm font-medium text-foreground">
                 Not enough data recorded for {weeklyReport.weekKey} yet
               </p>
-              <p className="max-w-md text-xs text-[#5B6273]">
+              <p className="max-w-md text-xs text-muted-foreground">
                 Complete a study session, finish a topic, or mark an assignment
                 completed during this week to generate an automatic summary from
                 real records.
@@ -809,42 +811,42 @@ export function AnalyticsView({
             <div className="space-y-5">
               {/* 10 Summary Metrics Grid */}
               <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                <div className="rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] p-3">
-                  <dt className="text-[11px] text-[#5B6273]">Study Time</dt>
-                  <dd className="mt-0.5 font-mono text-base font-semibold text-[#252A36]">
+                <div className="rounded-xl border border-border bg-muted p-3">
+                  <dt className="text-[11px] text-muted-foreground">Study Time</dt>
+                  <dd className="mt-0.5 font-mono text-base font-semibold text-foreground">
                     {formatDuration(weeklyReport.totalStudyMinutes)}
                   </dd>
                 </div>
-                <div className="rounded-xl border border-[#C3DFCE] bg-[#EAF5EE]/75 p-3">
-                  <dt className="text-[11px] text-[#226042]">Most Studied</dt>
-                  <dd className="mt-0.5 truncate text-sm font-semibold text-[#252A36]">
+                <div className="rounded-xl border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)]/75 p-3">
+                  <dt className="text-[11px] text-[var(--tone-success-text)]">Most Studied</dt>
+                  <dd className="mt-0.5 truncate text-sm font-semibold text-foreground">
                     {weeklyReport.mostStudiedSubject
                       ? `${weeklyReport.mostStudiedSubject.name} (${weeklyReport.mostStudiedSubject.minutes}m)`
                       : 'None yet'}
                   </dd>
                 </div>
-                <div className="rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] p-3">
-                  <dt className="text-[11px] text-[#5B6273]">Least Studied</dt>
-                  <dd className="mt-0.5 truncate text-sm font-semibold text-[#252A36]">
+                <div className="rounded-xl border border-border bg-muted p-3">
+                  <dt className="text-[11px] text-muted-foreground">Least Studied</dt>
+                  <dd className="mt-0.5 truncate text-sm font-semibold text-foreground">
                     {weeklyReport.leastStudiedSubject
                       ? `${weeklyReport.leastStudiedSubject.name} (${weeklyReport.leastStudiedSubject.minutes}m)`
                       : 'Need 2+ subjects'}
                   </dd>
                 </div>
-                <div className="rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] p-3">
-                  <dt className="text-[11px] text-[#5B6273]">
+                <div className="rounded-xl border border-border bg-muted p-3">
+                  <dt className="text-[11px] text-muted-foreground">
                     Assignments Done / Pending
                   </dt>
-                  <dd className="mt-0.5 font-mono text-base font-semibold text-[#252A36]">
+                  <dd className="mt-0.5 font-mono text-base font-semibold text-foreground">
                     {weeklyReport.assignmentsCompleted} /{' '}
                     {weeklyReport.assignmentsPending}
                   </dd>
                 </div>
-                <div className="rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] p-3">
-                  <dt className="text-[11px] text-[#5B6273]">
+                <div className="rounded-xl border border-border bg-muted p-3">
+                  <dt className="text-[11px] text-muted-foreground">
                     Topics Done / Need Rev.
                   </dt>
-                  <dd className="mt-0.5 font-mono text-base font-semibold text-[#252A36]">
+                  <dd className="mt-0.5 font-mono text-base font-semibold text-foreground">
                     {weeklyReport.topicsCompleted} /{' '}
                     {weeklyReport.topicsNeedingRevision}
                   </dd>
@@ -853,12 +855,12 @@ export function AnalyticsView({
 
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                 {/* Weekly Chart + Consistency */}
-                <div className="space-y-3 rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] p-4 lg:col-span-6">
+                <div className="space-y-3 rounded-xl border border-border bg-muted p-4 lg:col-span-6">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-medium text-[#252A36]">
+                    <span className="font-medium text-foreground">
                       Consistency: {weeklyReport.studyConsistencyDays} / 7 days
                     </span>
-                    <span className="font-mono text-[#2E528E]">
+                    <span className="font-mono text-[var(--tone-info-text)]">
                       Goal: {weeklyReport.weeklyGoalPercent}% (
                       {weeklyReport.totalStudyMinutes}/
                       {weeklyReport.weeklyGoalTargetMinutes}m)
@@ -880,17 +882,17 @@ export function AnalyticsView({
                           key={day.key}
                           className="flex h-full flex-col items-center justify-end gap-1"
                         >
-                          <span className="font-mono text-[10px] text-[#5B6273]">
+                          <span className="font-mono text-[10px] text-muted-foreground">
                             {day.minutes > 0 ? `${day.minutes}m` : ''}
                           </span>
                           <div
                             className={cn(
                               'w-full max-w-[28px] rounded-t-md',
-                              day.minutes > 0 ? 'bg-[#3B66AD]' : 'bg-[#EAE4D9]',
+                              day.minutes > 0 ? 'bg-[var(--chart-1)]' : 'bg-[var(--progress-track)]',
                             )}
                             style={{ height: `${pct}%` }}
                           />
-                          <span className="text-[10px] text-[#5B6273]">
+                          <span className="text-[10px] text-muted-foreground">
                             {day.label}
                           </span>
                         </div>
@@ -899,16 +901,16 @@ export function AnalyticsView({
                   </div>
 
                   {weeklyReport.achievementsUnlockedThisWeek.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 border-t border-[#EAE4D9] pt-2.5 text-xs">
-                      <Award className="size-3.5 text-[#635116]" />
-                      <span className="font-medium text-[#252A36]">
+                    <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2.5 text-xs">
+                      <Award className="size-3.5 text-[var(--tone-gold-text)]" />
+                      <span className="font-medium text-foreground">
                         Unlocked:
                       </span>
                       {weeklyReport.achievementsUnlockedThisWeek.map((entry) => (
                         <Badge
                           key={entry.badgeId}
                           variant="outline"
-                          className="border-[#EADFA6] bg-[#FCF7DF] text-[11px] text-[#635116]"
+                          className="border-[var(--tone-gold-border)] bg-[var(--tone-gold-bg)] text-[11px] text-[var(--tone-gold-text)]"
                         >
                           {badgeNameMap.get(entry.badgeId) ?? entry.badgeId}
                         </Badge>
@@ -918,18 +920,18 @@ export function AnalyticsView({
                 </div>
 
                 {/* Suggested Improvements & Upcoming Priorities */}
-                <div className="space-y-3 rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] p-4 lg:col-span-6">
+                <div className="space-y-3 rounded-xl border border-border bg-muted p-4 lg:col-span-6">
                   <div>
-                    <h3 className="text-xs font-semibold tracking-wide text-[#252A36] uppercase">
+                    <h3 className="text-xs font-semibold tracking-wide text-foreground uppercase">
                       Suggested Improvements
                     </h3>
                     {weeklyReport.suggestedImprovements.length === 0 ? (
-                      <p className="mt-1.5 text-xs text-[#226042]">
+                      <p className="mt-1.5 text-xs text-[var(--tone-success-text)]">
                         Great balance this week—your study target and tasks are
                         on track.
                       </p>
                     ) : (
-                      <ul className="mt-1.5 space-y-1 text-xs text-[#5B6273]">
+                      <ul className="mt-1.5 space-y-1 text-xs text-muted-foreground">
                         {weeklyReport.suggestedImprovements.map((tip) => (
                           <li key={tip}>• {tip}</li>
                         ))}
@@ -937,12 +939,12 @@ export function AnalyticsView({
                     )}
                   </div>
 
-                  <div className="border-t border-[#EAE4D9] pt-3">
-                    <h3 className="text-xs font-semibold tracking-wide text-[#252A36] uppercase">
+                  <div className="border-t border-border pt-3">
+                    <h3 className="text-xs font-semibold tracking-wide text-foreground uppercase">
                       Next Week&apos;s Priorities
                     </h3>
                     {weeklyReport.upcomingPriorities.length === 0 ? (
-                      <p className="mt-1.5 text-xs text-[#5B6273]">
+                      <p className="mt-1.5 text-xs text-muted-foreground">
                         No pending tasks scheduled yet.
                       </p>
                     ) : (
@@ -952,13 +954,13 @@ export function AnalyticsView({
                             key={`${item.title}-${item.dueDate}`}
                             className="flex items-center justify-between gap-2 text-xs"
                           >
-                            <span className="truncate font-medium text-[#252A36]">
+                            <span className="truncate font-medium text-foreground">
                               {item.title}{' '}
-                              <span className="font-normal text-[#5B6273]">
+                              <span className="font-normal text-muted-foreground">
                                 · {item.subjectName}
                               </span>
                             </span>
-                            <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-[#2E528E]">
+                            <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[11px] text-[var(--tone-info-text)]">
                               <Calendar className="size-3" />
                               {item.dueDate}
                             </span>

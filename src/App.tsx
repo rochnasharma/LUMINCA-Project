@@ -10,6 +10,7 @@ import { AlertCircle, X } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import type { LiquidGlassOrbState } from '@/components/liquid-glass-orb';
 import { AchievementUnlockBanner } from '@/components/rewards/AchievementUnlockBanner';
+import { SettingsModal } from '@/components/theme/SettingsModal';
 import { AnalyticsView } from '@/components/views/AnalyticsView';
 import { DailyPlanView } from '@/components/views/DailyPlanView';
 import { DashboardView } from '@/components/views/DashboardView';
@@ -40,6 +41,7 @@ import {
   loadStudySessions,
   loadSubjects,
   loadTasks,
+  loadThemePreference,
   reconcilePlanWithTasks,
   saveDailyPlan,
   saveRewardsState,
@@ -48,7 +50,9 @@ import {
   saveStudySessions,
   saveSubjects,
   saveTasks,
+  saveThemePreference,
 } from '@/lib/storage';
+import { applyThemeToDocument } from '@/lib/theme';
 import { recordTopicRevision, toggleTopicCompleted } from '@/lib/subjects';
 import {
   getTodayIsoDate,
@@ -66,6 +70,7 @@ import type {
   StudySessionKind,
   StudySessionRecord,
   Subject,
+  ThemeId,
 } from '@/types/study';
 
 type EntryStage = 'landing' | 'signin' | 'app';
@@ -110,6 +115,8 @@ export function App() {
   const [soundPrefs, setSoundPrefs] = useState<SoundPreference>(() =>
     loadSoundPreference(),
   );
+  const [theme, setTheme] = useState<ThemeId>(() => loadThemePreference());
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [goals, setGoals] = useState<StudyGoal[]>(() => loadStudyGoals());
   const [soundBlocked, setSoundBlocked] = useState(false);
   const [badgeToast, setBadgeToast] = useState<{
@@ -119,6 +126,10 @@ export function App() {
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [orbState, setOrbState] = useState<LiquidGlassOrbState>('idle');
   const orbTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    applyThemeToDocument(theme);
+  }, [theme]);
 
   useGlobalButtonClickSound(soundPrefs);
 
@@ -258,6 +269,12 @@ export function App() {
     };
     setSoundPrefs(nextPref);
     recordPersistenceResult(saveSoundPreference(nextPref));
+  }
+
+  function handleSelectTheme(nextTheme: ThemeId) {
+    applyThemeToDocument(nextTheme);
+    setTheme(nextTheme);
+    recordPersistenceResult(saveThemePreference(nextTheme));
   }
 
   function handleUpdateSubjects(nextSubjects: Subject[]) {
@@ -490,26 +507,57 @@ export function App() {
 
   if (entryStage === 'landing') {
     return (
-      <LandingView
-        counts={{ subjects: subjects.length, tasks: tasks.length }}
-        onGetStarted={() => {
-          triggerWelcomeChimeOnce();
-          setEntryStage('signin');
-        }}
-      />
+      <>
+        <LandingView
+          counts={{ subjects: subjects.length, tasks: tasks.length }}
+          themeId={theme}
+          onSelectTheme={handleSelectTheme}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onGetStarted={() => {
+            triggerWelcomeChimeOnce();
+            setEntryStage('signin');
+          }}
+        />
+        <SettingsModal
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          theme={theme}
+          onSelectTheme={handleSelectTheme}
+          soundPrefs={soundPrefs}
+          soundBlocked={soundBlocked}
+          onToggleSoundEnabled={handleToggleSoundEnabled}
+          onToggleWelcomeDisabled={handleToggleWelcomeDisabled}
+          onEnableSoundPrompt={() => triggerWelcomeChimeOnce(soundPrefs, true)}
+        />
+      </>
     );
   }
 
   if (entryStage === 'signin') {
     return (
-      <SignInView
-        onBack={() => setEntryStage('landing')}
-        onSkip={() => {
-          triggerWelcomeChimeOnce();
-          setNavState({ view: 'dashboard', shiftX: 0 });
-          setEntryStage('app');
-        }}
-      />
+      <>
+        <SignInView
+          themeId={theme}
+          onSelectTheme={handleSelectTheme}
+          onBack={() => setEntryStage('landing')}
+          onSkip={() => {
+            triggerWelcomeChimeOnce();
+            setNavState({ view: 'dashboard', shiftX: 0 });
+            setEntryStage('app');
+          }}
+        />
+        <SettingsModal
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          theme={theme}
+          onSelectTheme={handleSelectTheme}
+          soundPrefs={soundPrefs}
+          soundBlocked={soundBlocked}
+          onToggleSoundEnabled={handleToggleSoundEnabled}
+          onToggleWelcomeDisabled={handleToggleWelcomeDisabled}
+          onEnableSoundPrompt={() => triggerWelcomeChimeOnce(soundPrefs, true)}
+        />
+      </>
     );
   }
 
@@ -519,6 +567,9 @@ export function App() {
         activeView={activeView}
         onNavigate={handleNavigate}
         onOpenLanding={() => setEntryStage('landing')}
+        themeId={theme}
+        onSelectTheme={handleSelectTheme}
+        onOpenSettings={() => setSettingsOpen(true)}
         soundPrefs={soundPrefs}
         soundBlocked={soundBlocked}
         onToggleSoundEnabled={handleToggleSoundEnabled}
@@ -548,17 +599,17 @@ export function App() {
         {storageWarning && (
           <div
             role="alert"
-            className="luminca-reveal mb-6 flex items-start justify-between gap-3 rounded-xl border border-[#F6D09B] bg-[#FDE6C4]/80 px-4 py-3 text-xs text-[#965710]"
+            className="luminca-reveal mb-6 flex items-start justify-between gap-3 rounded-xl border border-[var(--tone-warning-border)] bg-[var(--tone-warning-bg)] px-4 py-3 text-xs text-[var(--tone-warning-text)]"
           >
             <div className="flex items-start gap-2">
-              <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#965710]" />
+              <AlertCircle className="mt-0.5 size-4 shrink-0 text-[var(--tone-warning-text)]" />
               <span>{storageWarning}</span>
             </div>
             <button
               type="button"
               onClick={() => setStorageWarning(null)}
               aria-label="Dismiss storage warning"
-              className="rounded p-1 text-[#965710] transition-colors duration-200 hover:bg-[#F6D09B]/40"
+              className="rounded p-1 text-[var(--tone-warning-text)] transition-colors duration-200 hover:bg-black/5"
             >
               <X className="size-3.5" />
             </button>
@@ -580,6 +631,7 @@ export function App() {
               plan={plan}
               sessions={sessions}
               rewards={rewards}
+              themeId={theme}
               orbState={orbState}
               onNavigate={handleNavigate}
             />
@@ -609,6 +661,7 @@ export function App() {
               tasks={tasks}
               plan={plan}
               sessions={sessions}
+              themeId={theme}
               onUpdatePlan={handleUpdatePlan}
               onLogSession={handleLogStudySession}
               onPlanGenerationStart={handlePlanGenerationStart}
@@ -634,6 +687,7 @@ export function App() {
               sessions={sessions}
               goals={goals}
               rewards={rewards}
+              themeId={theme}
               onAddGoal={handleAddGoal}
               onUpdateGoalStatus={handleUpdateGoalStatus}
               onNavigate={handleNavigate}
@@ -641,6 +695,17 @@ export function App() {
           )}
         </div>
       </AppShell>
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        theme={theme}
+        onSelectTheme={handleSelectTheme}
+        soundPrefs={soundPrefs}
+        soundBlocked={soundBlocked}
+        onToggleSoundEnabled={handleToggleSoundEnabled}
+        onToggleWelcomeDisabled={handleToggleWelcomeDisabled}
+        onEnableSoundPrompt={() => triggerWelcomeChimeOnce(soundPrefs, true)}
+      />
     </>
   );
 }

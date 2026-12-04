@@ -1,9 +1,30 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-luminca-theme="dark" data-theme="dark" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>LUMINCA — Personalised Study Planner</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('luminca.v1.theme');
+          if (saved) saved = saved.replace(/^"|"$/g, '');
+          var theme =
+            saved === 'yellow' ||
+            saved === 'pink' ||
+            saved === 'blue' ||
+            saved === 'dark'
+              ? saved
+              : 'dark';
+          var isDark = theme === 'dark';
+          var root = document.documentElement;
+          root.dataset.lumincaTheme = theme;
+          root.dataset.theme = isDark ? 'dark' : 'light';
+          root.style.colorScheme = isDark ? 'dark' : 'light';
+          root.classList.toggle('dark', isDark);
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -11,7 +32,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#FAF8F4] text-[#252A36] antialiased selection:bg-[#C9DDF6] selection:text-[#1E3A5F]">
+  <body class="antialiased selection:bg-[var(--selection-bg)] selection:text-[var(--selection-text)]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

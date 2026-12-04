@@ -138,6 +138,8 @@ export interface RewardsState {
   completedDailyPlansCount?: number;
 }
 
+export type ThemeId = 'yellow' | 'pink' | 'blue' | 'dark';
+
 export interface SoundPreference {
   enabled: boolean;
   welcomeDisabled: boolean;

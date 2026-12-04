@@ -1,0 +1,194 @@
+import { useEffect } from 'react';
+import { Palette, Volume2, VolumeX, X } from 'lucide-react';
+import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
+import { Button } from '@/components/ui/button';
+import { resolveThemeDefinition } from '@/lib/theme';
+import { cn } from '@/lib/utils';
+import type { SoundPreference, ThemeId } from '@/types/study';
+
+interface SettingsModalProps {
+  open: boolean;
+  onClose: () => void;
+  theme: ThemeId;
+  onSelectTheme: (theme: ThemeId) => void;
+  soundPrefs: SoundPreference;
+  soundBlocked?: boolean;
+  onToggleSoundEnabled: () => void;
+  onToggleWelcomeDisabled: () => void;
+  onEnableSoundPrompt?: () => void;
+}
+
+export function SettingsModal({
+  open,
+  onClose,
+  theme,
+  onSelectTheme,
+  soundPrefs,
+  soundBlocked = false,
+  onToggleSoundEnabled,
+  onToggleWelcomeDisabled,
+  onEnableSoundPrompt,
+}: SettingsModalProps) {
+  useEffect(() => {
+    if (!open) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const activeTheme = resolveThemeDefinition(theme);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="luminca-settings-title"
+        className="luminca-glass-card luminca-reveal max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border p-5 sm:p-6"
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <Palette className="size-3.5" />
+              <span>LUMINCA Preferences</span>
+            </div>
+            <h2
+              id="luminca-settings-title"
+              className="text-lg font-semibold text-foreground sm:text-xl"
+            >
+              Appearance &amp; Sound Settings
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Currently using <strong>{activeTheme.label}</strong> (
+              {activeTheme.subtitle}). Changes apply immediately and save locally.
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onClose}
+            aria-label="Close settings"
+            className="size-8 rounded-full p-0 text-muted-foreground hover:text-foreground"
+          >
+            <X className="size-4" />
+          </Button>
+        </div>
+
+        <div className="space-y-6 pt-5">
+          {/* Website Theme Section */}
+          <section aria-labelledby="theme-section-heading" className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h3
+                  id="theme-section-heading"
+                  className="text-sm font-semibold text-foreground"
+                >
+                  Study Atmosphere Theme
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Choose a pastel light mood or LUMINCA&apos;s original Midnight Glass Dark Mode.
+                </p>
+              </div>
+            </div>
+
+            <ThemeSwitcher
+              theme={theme}
+              onSelectTheme={onSelectTheme}
+              variant="cards"
+            />
+          </section>
+
+          {/* Audio Controls Section */}
+          <section
+            aria-labelledby="audio-section-heading"
+            className="space-y-3 rounded-2xl border border-border bg-muted/45 p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3
+                  id="audio-section-heading"
+                  className="text-sm font-semibold text-foreground"
+                >
+                  Sound &amp; Tactile Audio
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Controls welcome startup chime, soft button tap feedback, and unlock tones.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={onToggleSoundEnabled}
+                aria-pressed={soundPrefs.enabled}
+                className={cn(
+                  'inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors',
+                  soundPrefs.enabled
+                    ? 'border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-[var(--tone-info-text)]'
+                    : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {soundPrefs.enabled ? (
+                  <>
+                    <Volume2 className="size-3.5" />
+                    <span>Sound On</span>
+                  </>
+                ) : (
+                  <>
+                    <VolumeX className="size-3.5" />
+                    <span>Muted</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {soundBlocked && soundPrefs.enabled && onEnableSoundPrompt && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onEnableSoundPrompt}
+                className="h-8 border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-xs text-[var(--tone-info-text)]"
+              >
+                Enable Browser Audio &amp; Play Welcome Chime
+              </Button>
+            )}
+
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={soundPrefs.welcomeDisabled}
+                onChange={onToggleWelcomeDisabled}
+                className="size-3.5 rounded accent-[var(--cta-bg)]"
+              />
+              <span>Disable 2s welcome chime on app startup</span>
+            </label>
+          </section>
+        </div>
+
+        <div className="mt-6 flex justify-end border-t border-border pt-4">
+          <Button
+            type="button"
+            onClick={onClose}
+            className="h-9 bg-[var(--cta-bg)] px-5 text-xs font-semibold text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
+          >
+            Done
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

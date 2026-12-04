@@ -29,28 +29,293 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-:root {
-  color-scheme: light;
-  --background: #faf8f4;
-  --foreground: #252a36;
-  --card: #ffffff;
-  --card-foreground: #252a36;
-  --popover: #ffffff;
-  --popover-foreground: #252a36;
-  --primary: #252a36;
-  --primary-foreground: #faf8f4;
-  --secondary: #d6e4f8;
-  --secondary-foreground: #1e3a5f;
-  --muted: #f4f1ea;
-  --muted-foreground: #5b6273;
-  --accent: #eae7df;
-  --accent-foreground: #252a36;
-  --destructive: #c94135;
-  --destructive-foreground: #fff5f5;
-  --border: #eae4d9;
-  --input: #dfd8ca;
-  --ring: #6b95d6;
+/* ============================================================================
+ * 4. DARK MODE — Original LUMINCA Midnight Glass (default baseline)
+ * ============================================================================ */
+:root,
+:root[data-luminca-theme='dark'] {
+  color-scheme: dark;
+  --background: #050a18;
+  --surface-secondary: #081024;
+  --card: #0c162e;
+  --card-foreground: #f1f5f9;
+  --popover: #0a1328;
+  --popover-foreground: #f1f5f9;
+  --primary: #38bdf8;
+  --primary-foreground: #040914;
+  --secondary: #142244;
+  --secondary-foreground: #e2e8f0;
+  --muted: #101c39;
+  --muted-foreground: #94a3b8;
+  --accent: #182a54;
+  --accent-foreground: #f8fafc;
+  --destructive: #f43f5e;
+  --destructive-foreground: #fff1f2;
+  --border: rgba(148, 163, 184, 0.16);
+  --input: rgba(148, 163, 184, 0.22);
+  --ring: #38bdf8;
   --radius: 0.9rem;
+
+  --selection-bg: rgba(56, 189, 248, 0.3);
+  --selection-text: #f0f9ff;
+
+  --cta-bg: #38bdf8;
+  --cta-fg: #040914;
+  --cta-hover-bg: #7dd3fc;
+
+  --hero-gradient: linear-gradient(135deg, rgba(12, 22, 46, 0.95) 0%, rgba(16, 28, 57, 0.92) 55%, rgba(20, 34, 68, 0.9) 100%);
+  --banner-gradient: linear-gradient(90deg, rgba(12, 22, 46, 0.96) 0%, rgba(20, 34, 68, 0.94) 55%, rgba(16, 28, 57, 0.96) 100%);
+
+  --glass-card-bg: rgba(12, 22, 46, 0.9);
+  --glass-card-inset: rgba(186, 230, 253, 0.06);
+  --glass-card-inset-hover: rgba(186, 230, 253, 0.12);
+  --glass-card-border-hover: rgba(56, 189, 248, 0.34);
+  --glass-card-shadow: 0 16px 40px rgba(2, 6, 23, 0.42);
+  --glass-card-shadow-hover: 0 20px 48px rgba(2, 6, 23, 0.54);
+  --surface-tint-bg: rgba(10, 19, 40, 0.72);
+  --input-bg: #081024;
+  --input-hover-bg: #0c162e;
+
+  --progress-track: #182a54;
+  --tone-info-bg: rgba(56, 189, 248, 0.14);
+  --tone-info-border: rgba(56, 189, 248, 0.32);
+  --tone-info-text: #7dd3fc;
+  --tone-success-bg: rgba(16, 185, 129, 0.15);
+  --tone-success-border: rgba(52, 211, 153, 0.32);
+  --tone-success-text: #6ee7b7;
+  --tone-warning-bg: rgba(245, 158, 11, 0.15);
+  --tone-warning-border: rgba(251, 191, 36, 0.32);
+  --tone-warning-text: #fcd34d;
+  --tone-danger-bg: rgba(244, 63, 94, 0.15);
+  --tone-danger-border: rgba(251, 113, 133, 0.34);
+  --tone-danger-text: #fda4af;
+  --tone-gold-bg: rgba(250, 204, 21, 0.14);
+  --tone-gold-border: rgba(250, 204, 21, 0.3);
+  --tone-gold-text: #fde68a;
+  --tone-violet-bg: rgba(139, 92, 246, 0.16);
+  --tone-violet-border: rgba(167, 139, 250, 0.32);
+  --tone-violet-text: #ddd6fe;
+
+  --chart-1: #38bdf8;
+  --chart-2: #34d399;
+  --chart-3: #a78bfa;
+  --chart-4: #fbbf24;
+}
+
+/* ============================================================================
+ * 1. YELLOW MODE — Soft Buttercream
+ * ============================================================================ */
+:root[data-luminca-theme='yellow'] {
+  color-scheme: light;
+  --background: #fffdf2;
+  --surface-secondary: #fff8df;
+  --card: #fff9e9;
+  --card-foreground: #51452f;
+  --popover: #fffdf5;
+  --popover-foreground: #51452f;
+  --primary: #e5b94f;
+  --primary-foreground: #3f331d;
+  --secondary: #f3d98b;
+  --secondary-foreground: #51452f;
+  --muted: #fff4d3;
+  --muted-foreground: #96876b;
+  --accent: #f6e7b8;
+  --accent-foreground: #51452f;
+  --destructive: #c44a3d;
+  --destructive-foreground: #fff9f8;
+  --border: #f0e4c4;
+  --input: #e6d7ae;
+  --ring: #d6a438;
+  --radius: 0.9rem;
+
+  --selection-bg: rgba(243, 217, 139, 0.65);
+  --selection-text: #51452f;
+
+  --cta-bg: #51452f;
+  --cta-fg: #fffdf2;
+  --cta-hover-bg: #64553b;
+
+  --hero-gradient: linear-gradient(135deg, #fffcf0 0%, #fff9e9 52%, #fff3cf 100%);
+  --banner-gradient: linear-gradient(90deg, #fffdf4 0%, #fff6d9 52%, #fff9ea 100%);
+
+  --glass-card-bg: rgba(255, 249, 233, 0.94);
+  --glass-card-inset: rgba(255, 255, 255, 0.85);
+  --glass-card-inset-hover: rgba(255, 255, 255, 0.95);
+  --glass-card-border-hover: #e5b94f;
+  --glass-card-shadow: 0 10px 28px rgba(124, 99, 46, 0.065);
+  --glass-card-shadow-hover: 0 16px 36px rgba(124, 99, 46, 0.11);
+  --surface-tint-bg: rgba(255, 248, 223, 0.85);
+  --input-bg: #fffdf6;
+  --input-hover-bg: #ffffff;
+
+  --progress-track: #f2e8cc;
+  --tone-info-bg: #fff3cb;
+  --tone-info-border: #ead28d;
+  --tone-info-text: #6d551e;
+  --tone-success-bg: #edf7eb;
+  --tone-success-border: #bdddb7;
+  --tone-success-text: #2c623a;
+  --tone-warning-bg: #fdeed5;
+  --tone-warning-border: #ecc88e;
+  --tone-warning-text: #8c5416;
+  --tone-danger-bg: #fce6e1;
+  --tone-danger-border: #efc1b8;
+  --tone-danger-text: #9f362c;
+  --tone-gold-bg: #fdf1c4;
+  --tone-gold-border: #ebd17f;
+  --tone-gold-text: #6b5012;
+  --tone-violet-bg: #f6effc;
+  --tone-violet-border: #ddd0ef;
+  --tone-violet-text: #59447a;
+
+  --chart-1: #d49f2a;
+  --chart-2: #7fa57c;
+  --chart-3: #648cb5;
+  --chart-4: #d48255;
+}
+
+/* ============================================================================
+ * 2. PINK MODE — Soft Blush
+ * ============================================================================ */
+:root[data-luminca-theme='pink'] {
+  color-scheme: light;
+  --background: #fff7fa;
+  --surface-secondary: #fceef3;
+  --card: #fff9fb;
+  --card-foreground: #59404c;
+  --popover: #fffbfd;
+  --popover-foreground: #59404c;
+  --primary: #e9a5bd;
+  --primary-foreground: #462c38;
+  --secondary: #f4c7d7;
+  --secondary-foreground: #59404c;
+  --muted: #fae6ee;
+  --muted-foreground: #a48794;
+  --accent: #f6d7e3;
+  --accent-foreground: #59404c;
+  --destructive: #c44a62;
+  --destructive-foreground: #fff8fa;
+  --border: #f2dce5;
+  --input: #e8cad6;
+  --ring: #d685a3;
+  --radius: 0.9rem;
+
+  --selection-bg: rgba(244, 199, 215, 0.7);
+  --selection-text: #59404c;
+
+  --cta-bg: #59404c;
+  --cta-fg: #fff7fa;
+  --cta-hover-bg: #6e505f;
+
+  --hero-gradient: linear-gradient(135deg, #fffafd 0%, #fff5f9 52%, #fceaf1 100%);
+  --banner-gradient: linear-gradient(90deg, #fffafd 0%, #fcebf2 52%, #fff8fb 100%);
+
+  --glass-card-bg: rgba(255, 249, 251, 0.94);
+  --glass-card-inset: rgba(255, 255, 255, 0.88);
+  --glass-card-inset-hover: rgba(255, 255, 255, 0.96);
+  --glass-card-border-hover: #e9a5bd;
+  --glass-card-shadow: 0 10px 28px rgba(138, 79, 104, 0.065);
+  --glass-card-shadow-hover: 0 16px 36px rgba(138, 79, 104, 0.11);
+  --surface-tint-bg: rgba(252, 238, 243, 0.86);
+  --input-bg: #fffafd;
+  --input-hover-bg: #ffffff;
+
+  --progress-track: #f2dfe7;
+  --tone-info-bg: #f9e4ed;
+  --tone-info-border: #ecc1d3;
+  --tone-info-text: #743e55;
+  --tone-success-bg: #eaf6f0;
+  --tone-success-border: #bdddc9;
+  --tone-success-text: #276346;
+  --tone-warning-bg: #fceddc;
+  --tone-warning-border: #efc8a4;
+  --tone-warning-text: #8c5222;
+  --tone-danger-bg: #fde4ea;
+  --tone-danger-border: #f2bcc9;
+  --tone-danger-text: #a1344d;
+  --tone-gold-bg: #fcf1db;
+  --tone-gold-border: #edd3a1;
+  --tone-gold-text: #7a5820;
+  --tone-violet-bg: #f4ecf9;
+  --tone-violet-border: #decae9;
+  --tone-violet-text: #5f4273;
+
+  --chart-1: #cf7295;
+  --chart-2: #8e7db9;
+  --chart-3: #6399ae;
+  --chart-4: #d89670;
+}
+
+/* ============================================================================
+ * 3. BLUE MODE — Soft Cloud Blue
+ * ============================================================================ */
+:root[data-luminca-theme='blue'] {
+  color-scheme: light;
+  --background: #f4f9ff;
+  --surface-secondary: #eaf3ff;
+  --card: #f8fbff;
+  --card-foreground: #354b65;
+  --popover: #fafcff;
+  --popover-foreground: #354b65;
+  --primary: #86b6e8;
+  --primary-foreground: #1e3148;
+  --secondary: #bdd8f5;
+  --secondary-foreground: #284260;
+  --muted: #e3effd;
+  --muted-foreground: #8196ad;
+  --accent: #d4e6fb;
+  --accent-foreground: #354b65;
+  --destructive: #c44c54;
+  --destructive-foreground: #fff7f8;
+  --border: #dce9f7;
+  --input: #c6dbf1;
+  --ring: #69a0db;
+  --radius: 0.9rem;
+
+  --selection-bg: rgba(189, 216, 245, 0.72);
+  --selection-text: #253b54;
+
+  --cta-bg: #354b65;
+  --cta-fg: #f4f9ff;
+  --cta-hover-bg: #455f7d;
+
+  --hero-gradient: linear-gradient(135deg, #fbfdff 0%, #f5faff 52%, #e7f1fe 100%);
+  --banner-gradient: linear-gradient(90deg, #fafdff 0%, #e9f2fe 52%, #f7faff 100%);
+
+  --glass-card-bg: rgba(248, 251, 255, 0.94);
+  --glass-card-inset: rgba(255, 255, 255, 0.88);
+  --glass-card-inset-hover: rgba(255, 255, 255, 0.96);
+  --glass-card-border-hover: #86b6e8;
+  --glass-card-shadow: 0 10px 28px rgba(53, 75, 101, 0.065);
+  --glass-card-shadow-hover: 0 16px 36px rgba(53, 75, 101, 0.11);
+  --surface-tint-bg: rgba(234, 243, 255, 0.86);
+  --input-bg: #fafcff;
+  --input-hover-bg: #ffffff;
+
+  --progress-track: #dfeaf7;
+  --tone-info-bg: #e4f0fd;
+  --tone-info-border: #bdd8f5;
+  --tone-info-text: #2a4c73;
+  --tone-success-bg: #e8f5ef;
+  --tone-success-border: #b8dcc9;
+  --tone-success-text: #225e43;
+  --tone-warning-bg: #fcf0dc;
+  --tone-warning-border: #efd19e;
+  --tone-warning-text: #8a561a;
+  --tone-danger-bg: #fbe6e8;
+  --tone-danger-border: #eebfc5;
+  --tone-danger-text: #a33741;
+  --tone-gold-bg: #fcf3d8;
+  --tone-gold-border: #ead79d;
+  --tone-gold-text: #705719;
+  --tone-violet-bg: #eef0fb;
+  --tone-violet-border: #cdd4f2;
+  --tone-violet-text: #464c80;
+
+  --chart-1: #4c88c9;
+  --chart-2: #4d9f97;
+  --chart-3: #7f78c8;
+  --chart-4: #d19358;
 }
 
 @layer base {
@@ -65,6 +330,9 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    transition:
+      background-color 220ms ease,
+      color 180ms ease;
   }
 }
 
@@ -111,12 +379,12 @@
   50% {
     opacity: 1;
     transform: translate3d(0, -1px, 0) scale(1);
-    box-shadow: 0 12px 32px rgba(217, 179, 92, 0.22);
+    box-shadow: 0 12px 32px var(--glass-card-shadow);
   }
   100% {
     opacity: 1;
     transform: translate3d(0, 0, 0) scale(1);
-    box-shadow: 0 10px 26px rgba(37, 42, 54, 0.07);
+    box-shadow: var(--glass-card-shadow);
   }
 }
 
@@ -153,33 +421,62 @@
 }
 
 .luminca-glass-card {
-  border-color: #eae4d9;
-  background-color: rgba(255, 255, 255, 0.95);
+  border-color: var(--border);
+  background-color: var(--glass-card-bg);
+  color: var(--card-foreground);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    0 10px 28px rgba(37, 42, 54, 0.055);
-  backdrop-filter: blur(10px);
+    inset 0 1px 0 var(--glass-card-inset),
+    var(--glass-card-shadow);
+  backdrop-filter: blur(12px);
 }
 
 .luminca-glass-card-interactive {
   transition:
     transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 220ms ease-out,
-    box-shadow 220ms ease-out;
+    box-shadow 220ms ease-out,
+    background-color 220ms ease-out;
 }
 
 .luminca-glass-card-interactive:hover {
   transform: translate3d(0, -1px, 0);
-  border-color: #c8d6eb;
+  border-color: var(--glass-card-border-hover);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 16px 36px rgba(37, 42, 54, 0.085);
+    inset 0 1px 0 var(--glass-card-inset-hover),
+    var(--glass-card-shadow-hover);
+}
+
+.luminca-glass-surface {
+  border: 1px solid var(--border);
+  background-color: var(--surface-tint-bg);
+  color: var(--foreground);
+  box-shadow:
+    inset 0 1px 0 var(--glass-card-inset),
+    var(--glass-card-shadow);
+  backdrop-filter: blur(12px);
+}
+
+.luminca-hero-surface {
+  border: 1px solid var(--border);
+  background-image: var(--hero-gradient);
+  color: var(--foreground);
+  box-shadow:
+    inset 0 1px 0 var(--glass-card-inset),
+    var(--glass-card-shadow);
+  backdrop-filter: blur(12px);
+}
+
+.luminca-banner-surface {
+  border: 1px solid var(--tone-gold-border);
+  background-image: var(--banner-gradient);
+  color: var(--foreground);
+  box-shadow: var(--glass-card-shadow);
 }
 
 .luminca-input {
-  border: 1px solid #dfd8ca;
-  background-color: #f8f6f0;
-  color: #252a36;
+  border: 1px solid var(--input);
+  background-color: var(--input-bg);
+  color: var(--foreground);
   transition:
     border-color 200ms ease-out,
     box-shadow 200ms ease-out,
@@ -187,15 +484,15 @@
 }
 
 .luminca-input:hover:not(:focus-visible) {
-  border-color: #c7bfae;
-  background-color: #ffffff;
+  border-color: var(--ring);
+  background-color: var(--input-hover-bg);
 }
 
 .luminca-input:focus-visible {
   outline: none;
-  background-color: #ffffff;
-  border-color: #6b95d6;
-  box-shadow: 0 0 0 3px rgba(107, 149, 214, 0.22);
+  background-color: var(--input-hover-bg);
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 25%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

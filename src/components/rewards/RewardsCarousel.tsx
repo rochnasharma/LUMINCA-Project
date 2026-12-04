@@ -47,7 +47,9 @@ export function RewardsCarousel({
       const firstCard = el.querySelector<HTMLElement>('[data-carousel-card]');
       const cardStep = firstCard ? firstCard.offsetWidth + 12 : 280;
       const estimatedIdx = Math.round(el.scrollLeft / Math.max(1, cardStep));
-      setActiveIndex(Math.min(Math.max(0, estimatedIdx), Math.max(0, badges.length - 1)));
+      setActiveIndex(
+        Math.min(Math.max(0, estimatedIdx), Math.max(0, badges.length - 1)),
+      );
     };
 
     updateScrollState();
@@ -93,19 +95,19 @@ export function RewardsCarousel({
       <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
-            <Sparkles className="size-4 text-[#2E528E]" />
-            <h2 className="text-base font-semibold text-[#252A36] sm:text-lg">
+            <Sparkles className="size-4 text-[var(--tone-info-text)]" />
+            <h2 className="text-base font-semibold text-foreground sm:text-lg">
               Overall Rewards Showcase
             </h2>
           </div>
-          <p className="text-xs text-[#5B6273]">
+          <p className="text-xs text-muted-foreground">
             Swipe, drag, or step through all {badges.length} LUMINCA milestones
             — tap any card to inspect progress and requirements.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="font-mono text-xs text-[#5B6273] tabular-nums">
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">
             {badges.length > 0 ? activeIndex + 1 : 0} / {badges.length}
           </span>
           <SoapBubbleButton
@@ -113,7 +115,7 @@ export function RewardsCarousel({
             disabled={!canPrev}
             onClick={() => scrollByStep(-1)}
             aria-label="Previous reward cards"
-            className="inline-flex size-9 items-center justify-center rounded-full border border-[#DFD8CA]/80 bg-[#FFFFFF]/85 text-[#252A36] disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex size-9 items-center justify-center rounded-full border border-border bg-card/85 text-foreground disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronLeft className="size-4" />
           </SoapBubbleButton>
@@ -122,7 +124,7 @@ export function RewardsCarousel({
             disabled={!canNext}
             onClick={() => scrollByStep(1)}
             aria-label="Next reward cards"
-            className="inline-flex size-9 items-center justify-center rounded-full border border-[#DFD8CA]/80 bg-[#FFFFFF]/85 text-[#252A36] disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex size-9 items-center justify-center rounded-full border border-border bg-card/85 text-foreground disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronRight className="size-4" />
           </SoapBubbleButton>
@@ -198,12 +200,11 @@ export function RewardsCarousel({
                 onSelectBadge(badge);
               }}
               className={cn(
-                'luminca-glass-card-interactive flex w-[84%] shrink-0 snap-start flex-col justify-between rounded-2xl border p-4 text-left transition-all duration-200 sm:w-[47%] lg:w-[31.8%]',
-                badge.unlocked
-                  ? 'border-[#EADFA6] bg-gradient-to-br from-[#FFFFFF] via-[#FFFDF7] to-[#FCF7DF]/85'
-                  : 'border-[#EAE4D9] bg-[#FFFFFF]/80',
+                'luminca-glass-card luminca-glass-card-interactive flex w-[84%] shrink-0 snap-start flex-col justify-between rounded-2xl border p-4 text-left transition-all duration-200 sm:w-[47%] lg:w-[31.8%]',
+                badge.unlocked &&
+                  'border-[var(--tone-gold-border)] bg-[var(--tone-gold-bg)]/45',
                 isSelected &&
-                  'ring-2 ring-[#2E528E]/60 ring-offset-1 ring-offset-[#FAF8F4]',
+                  'ring-2 ring-[var(--ring)] ring-offset-1 ring-offset-background',
               )}
             >
               <div className="space-y-3">
@@ -212,12 +213,15 @@ export function RewardsCarousel({
                     className={cn(
                       'inline-flex size-10 items-center justify-center rounded-xl border',
                       badge.unlocked
-                        ? 'border-[#EADFA6] bg-[#FAF2CC] text-[#7A4B0F]'
-                        : 'border-[#DFD8CA] bg-[#F8F6F0] text-[#7B8393]',
+                        ? 'border-[var(--tone-gold-border)] bg-[var(--tone-gold-bg)] text-[var(--tone-gold-text)]'
+                        : 'border-border bg-muted text-muted-foreground',
                     )}
                   >
                     {badge.unlocked ? (
-                      <AchievementIcon iconKey={badge.iconKey} className="size-5" />
+                      <AchievementIcon
+                        iconKey={badge.iconKey}
+                        className="size-5"
+                      />
                     ) : (
                       <Lock className="size-4" />
                     )}
@@ -229,14 +233,16 @@ export function RewardsCarousel({
                       className={cn(
                         'font-mono text-[10px]',
                         badge.unlocked
-                          ? 'border-[#A7D3B8] bg-[#D8EBE0] text-[#226042]'
-                          : 'border-[#DFD8CA] bg-[#FAF8F4] text-[#5B6273]',
+                          ? 'border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-[var(--tone-success-text)]'
+                          : 'border-border bg-muted text-muted-foreground',
                       )}
                     >
-                      {badge.unlocked ? `Unlocked · +${badge.xpBonus} XP` : `+${badge.xpBonus} XP`}
+                      {badge.unlocked
+                        ? `Unlocked · +${badge.xpBonus} XP`
+                        : `+${badge.xpBonus} XP`}
                     </Badge>
                     {category && (
-                      <span className="text-[10px] font-medium text-[#6F7685]">
+                      <span className="text-[10px] font-medium text-muted-foreground">
                         {category.label}
                       </span>
                     )}
@@ -244,30 +250,32 @@ export function RewardsCarousel({
                 </div>
 
                 <div className="space-y-1">
-                  <h3 className="text-sm font-semibold text-[#252A36]">
+                  <h3 className="text-sm font-semibold text-foreground">
                     {badge.name}
                   </h3>
-                  <p className="line-clamp-2 text-xs leading-relaxed text-[#5B6273]">
+                  <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
                     {badge.description}
                   </p>
                 </div>
               </div>
 
-              <div className="mt-4 space-y-1.5 border-t border-[#EAE4D9]/80 pt-3">
+              <div className="mt-4 space-y-1.5 border-t border-border pt-3">
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-[#5B6273]">Progress</span>
-                  <span className="font-mono font-medium text-[#252A36] tabular-nums">
+                  <span className="text-muted-foreground">Progress</span>
+                  <span className="font-mono font-medium text-foreground tabular-nums">
                     {badge.progressCurrent} / {badge.progressTarget} (
                     {badge.progressPercent}%)
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#EAE4D9]">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--progress-track)]">
                   <div
-                    className={cn(
-                      'h-full rounded-full transition-all duration-300',
-                      badge.unlocked ? 'bg-[#3C8D63]' : 'bg-[#5F86C2]',
-                    )}
-                    style={{ width: `${badge.progressPercent}%` }}
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{
+                      width: `${badge.progressPercent}%`,
+                      backgroundColor: badge.unlocked
+                        ? 'var(--chart-2)'
+                        : 'var(--chart-1)',
+                    }}
                   />
                 </div>
               </div>
@@ -291,10 +299,10 @@ export function RewardsCarousel({
               className={cn(
                 'h-2 rounded-full transition-all',
                 activeIndex === index
-                  ? 'w-5 bg-[#252A36]'
+                  ? 'w-5 bg-[var(--cta-bg)]'
                   : badge.unlocked
-                    ? 'w-2 bg-[#D99B26]/65 hover:bg-[#D99B26]'
-                    : 'w-2 bg-[#D3CDC0] hover:bg-[#9BA1AE]',
+                    ? 'w-2 bg-[var(--chart-4)]/65 hover:bg-[var(--chart-4)]'
+                    : 'w-2 bg-[var(--progress-track)] hover:bg-muted-foreground/50',
               )}
             />
           ))}

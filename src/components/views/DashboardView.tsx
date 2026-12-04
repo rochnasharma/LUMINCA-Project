@@ -30,6 +30,7 @@ import {
   getIsoWeekKey,
 } from '@/lib/rewards';
 import { getTodayIsoDate } from '@/lib/tasks';
+import { resolveThemeDefinition } from '@/lib/theme';
 import type {
   AcademicTask,
   AppView,
@@ -37,6 +38,7 @@ import type {
   RewardsState,
   StudySessionRecord,
   Subject,
+  ThemeId,
 } from '@/types/study';
 
 interface DashboardViewProps {
@@ -46,6 +48,7 @@ interface DashboardViewProps {
   plan: DailyPlan;
   sessions: StudySessionRecord[];
   rewards: RewardsState;
+  themeId: ThemeId;
   orbState: LiquidGlassOrbState;
   onNavigate: (view: AppView) => void;
 }
@@ -57,9 +60,11 @@ export function DashboardView({
   plan,
   sessions,
   rewards,
+  themeId,
   orbState,
   onNavigate,
 }: DashboardViewProps) {
+  const themeDef = useMemo(() => resolveThemeDefinition(themeId), [themeId]);
   const subjectCount = subjects.length;
   const taskCount = tasks.length;
   const pendingCount = useMemo(
@@ -110,20 +115,20 @@ export function DashboardView({
   return (
     <div className="space-y-8">
       {/* Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl border border-[#EAE4D9] bg-gradient-to-br from-[#FFFFFF] via-[#FBF9F4] to-[#EFF4FC] p-5 shadow-[0_14px_36px_rgba(37,42,54,0.06)] sm:p-6 md:p-7 lg:p-8">
+      <section className="luminca-hero-surface relative overflow-hidden rounded-3xl p-5 sm:p-6 md:p-7 lg:p-8">
         <div className="flex flex-col items-center gap-6 md:flex-row md:items-center md:justify-between md:gap-6 lg:gap-10">
           <div className="w-full min-w-0 flex-1 space-y-5">
             <div className="space-y-3">
               <Badge
                 variant="outline"
-                className="border-[#B4CEF0] bg-[#EBF3FD] px-3 py-1 text-xs font-medium text-[#1F3E68]"
+                className="border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] px-3 py-1 text-xs font-medium text-[var(--tone-info-text)]"
               >
                 Personalised Study Prioritisation
               </Badge>
-              <h1 className="max-w-xl text-2xl leading-tight font-semibold tracking-tight text-[#252A36] sm:text-3xl lg:text-[2rem] lg:leading-[1.18]">
+              <h1 className="max-w-xl text-2xl leading-tight font-semibold tracking-tight text-foreground sm:text-3xl lg:text-[2rem] lg:leading-[1.18]">
                 Decide what to study next, within the time you have today.
               </h1>
-              <p className="max-w-xl text-sm leading-relaxed text-[#5B6273] sm:text-[15px]">
+              <p className="max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
                 Add your subjects and topic confidence, capture academic tasks
                 with due dates, and generate a prioritised daily plan that stays
                 within your available minutes.
@@ -134,9 +139,9 @@ export function DashboardView({
               <ChromaticButton
                 type="button"
                 onClick={() => onNavigate('plan')}
-                color="#252a36"
-                color2="#3b66ad"
-                color3="#6b95d6"
+                color={themeDef.isDark ? '#0284c7' : themeDef.preview.text}
+                color2={themeDef.charts.series[0]}
+                color3={themeDef.charts.series[2]}
                 borderRadius={18}
                 intensity={0.95}
                 entrance="none"
@@ -149,12 +154,12 @@ export function DashboardView({
               <SoapBubbleButton
                 type="button"
                 radius={18}
-                tint="rgba(255, 255, 255, 0.78)"
-                soapColor="rgba(107, 149, 214, 0.35)"
-                iridescence={0.8}
+                tint={themeDef.bubble.logoTint}
+                soapColor={themeDef.bubble.logoSoap}
+                iridescence={themeDef.isDark ? 1.5 : 0.8}
                 oilOpacity={0.65}
                 onClick={() => onNavigate('subjects')}
-                className="h-11 !min-h-[44px] !px-5 text-sm font-medium text-[#252A36] transition-transform duration-200 motion-safe:active:scale-[0.985]"
+                className="h-11 !min-h-[44px] !px-5 text-sm font-medium text-foreground transition-transform duration-200 motion-safe:active:scale-[0.985]"
               >
                 Add Subjects
               </SoapBubbleButton>
@@ -163,10 +168,10 @@ export function DashboardView({
 
           <div className="pointer-events-none flex shrink-0 select-none items-center justify-center">
             <LiquidGlassOrb
-              baseColor="#faf8f4"
-              colorA="#252a36"
-              colorB="#5f86c2"
-              colorC="#b6a8e8"
+              baseColor={themeDef.orb.baseColor}
+              colorA={themeDef.orb.colorA}
+              colorB={themeDef.orb.colorB}
+              colorC={themeDef.orb.colorC}
               seed={145}
               startTime={18}
               speed={1.5}
@@ -185,7 +190,7 @@ export function DashboardView({
               caustics={0}
               dispersion={1}
               colorDistribution={0}
-              grain={0.2}
+              grain={themeDef.isDark ? 0.3 : 0.2}
               grainSize={1}
               paused={false}
               animateDistortion={true}
@@ -210,15 +215,15 @@ export function DashboardView({
           <div>
             <h2
               id="journey-heading"
-              className="text-base font-semibold text-[#252A36] sm:text-lg"
+              className="text-base font-semibold text-foreground sm:text-lg"
             >
               Study Planning Workflow
             </h2>
-            <p className="text-xs text-[#5B6273] sm:text-sm">
+            <p className="text-xs text-muted-foreground sm:text-sm">
               Three core inputs power your ordered daily plan.
             </p>
           </div>
-          <span className="font-mono text-xs text-[#5B6273] tabular-nums">
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">
             {subjectCount} subjects · {topicCount} topics · {taskCount} tasks
           </span>
         </div>
@@ -227,20 +232,20 @@ export function DashboardView({
           <Card className="luminca-glass-card luminca-glass-card-interactive h-full justify-between py-5">
             <CardHeader className="gap-2 px-5">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex size-9 items-center justify-center rounded-lg border border-[#C3DFCE] bg-[#EAF5EE] text-[#226042]">
+                <span className="inline-flex size-9 items-center justify-center rounded-lg border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-[var(--tone-success-text)]">
                   <BookOpen className="size-4" />
                 </span>
                 <Badge
                   variant="secondary"
-                  className="bg-[#EAF5EE] font-mono text-[11px] text-[#226042] tabular-nums"
+                  className="border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] font-mono text-[11px] text-[var(--tone-success-text)] tabular-nums"
                 >
                   {subjectCount} subjects · {topicCount} topics
                 </Badge>
               </div>
-              <CardTitle className="pt-1 text-base text-[#252A36]">
+              <CardTitle className="pt-1 text-base text-foreground">
                 1. Subjects &amp; Confidence
               </CardTitle>
-              <CardDescription className="text-xs leading-relaxed text-[#5B6273]">
+              <CardDescription className="text-xs leading-relaxed text-muted-foreground">
                 Organise subjects, add topics under each subject, and assign
                 Low, Medium, or High confidence.
               </CardDescription>
@@ -251,10 +256,10 @@ export function DashboardView({
                 variant="secondary"
                 size="sm"
                 onClick={() => onNavigate('subjects')}
-                className="h-9 w-full justify-between border border-[#E5DFD3] bg-[#F8F6F0] text-[#252A36] hover:bg-[#EAE7DF]"
+                className="h-9 w-full justify-between border border-border bg-muted text-foreground hover:bg-accent"
               >
                 <span>Manage Subjects</span>
-                <ArrowRight className="size-3.5 text-[#2E528E]" />
+                <ArrowRight className="size-3.5 text-[var(--tone-info-text)]" />
               </Button>
             </CardContent>
           </Card>
@@ -262,20 +267,20 @@ export function DashboardView({
           <Card className="luminca-glass-card luminca-glass-card-interactive h-full justify-between py-5">
             <CardHeader className="gap-2 px-5">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex size-9 items-center justify-center rounded-lg border border-[#D3C9F2] bg-[#F1EEFC] text-[#43356E]">
+                <span className="inline-flex size-9 items-center justify-center rounded-lg border border-[var(--tone-violet-border)] bg-[var(--tone-violet-bg)] text-[var(--tone-violet-text)]">
                   <ClipboardList className="size-4" />
                 </span>
                 <Badge
                   variant="secondary"
-                  className="bg-[#F1EEFC] font-mono text-[11px] text-[#43356E] tabular-nums"
+                  className="border border-[var(--tone-violet-border)] bg-[var(--tone-violet-bg)] font-mono text-[11px] text-[var(--tone-violet-text)] tabular-nums"
                 >
                   {taskCount} tasks
                 </Badge>
               </div>
-              <CardTitle className="pt-1 text-base text-[#252A36]">
+              <CardTitle className="pt-1 text-base text-foreground">
                 2. Academic Tasks
               </CardTitle>
-              <CardDescription className="text-xs leading-relaxed text-[#5B6273]">
+              <CardDescription className="text-xs leading-relaxed text-muted-foreground">
                 Log assignments, quizzes, and study tasks linked to a subject
                 with due dates, duration, and importance.
               </CardDescription>
@@ -286,10 +291,10 @@ export function DashboardView({
                 variant="secondary"
                 size="sm"
                 onClick={() => onNavigate('tasks')}
-                className="h-9 w-full justify-between border border-[#E5DFD3] bg-[#F8F6F0] text-[#252A36] hover:bg-[#EAE7DF]"
+                className="h-9 w-full justify-between border border-border bg-muted text-foreground hover:bg-accent"
               >
                 <span>Manage Tasks</span>
-                <ArrowRight className="size-3.5 text-[#2E528E]" />
+                <ArrowRight className="size-3.5 text-[var(--tone-info-text)]" />
               </Button>
             </CardContent>
           </Card>
@@ -297,22 +302,22 @@ export function DashboardView({
           <Card className="luminca-glass-card luminca-glass-card-interactive h-full justify-between py-5">
             <CardHeader className="gap-2 px-5">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex size-9 items-center justify-center rounded-lg border border-[#B4CEF0] bg-[#EBF3FD] text-[#1F3E68]">
+                <span className="inline-flex size-9 items-center justify-center rounded-lg border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-[var(--tone-info-text)]">
                   <Clock className="size-4" />
                 </span>
                 <Badge
                   variant="secondary"
-                  className="bg-[#EBF3FD] font-mono text-[11px] text-[#1F3E68] tabular-nums"
+                  className="border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] font-mono text-[11px] text-[var(--tone-info-text)] tabular-nums"
                 >
                   {plan.availableMinutes > 0
                     ? `${plan.totalAllocatedMinutes}/${plan.availableMinutes}m`
                     : 'No time set'}
                 </Badge>
               </div>
-              <CardTitle className="pt-1 text-base text-[#252A36]">
+              <CardTitle className="pt-1 text-base text-foreground">
                 3. Today&apos;s Daily Plan
               </CardTitle>
-              <CardDescription className="text-xs leading-relaxed text-[#5B6273]">
+              <CardDescription className="text-xs leading-relaxed text-muted-foreground">
                 Set available minutes and generate a prioritised study sequence
                 that never exceeds your budget.
               </CardDescription>
@@ -323,10 +328,10 @@ export function DashboardView({
                 variant="secondary"
                 size="sm"
                 onClick={() => onNavigate('plan')}
-                className="h-9 w-full justify-between border border-[#E5DFD3] bg-[#F8F6F0] text-[#252A36] hover:bg-[#EAE7DF]"
+                className="h-9 w-full justify-between border border-border bg-muted text-foreground hover:bg-accent"
               >
                 <span>Generate Plan</span>
-                <ArrowRight className="size-3.5 text-[#2E528E]" />
+                <ArrowRight className="size-3.5 text-[var(--tone-info-text)]" />
               </Button>
             </CardContent>
           </Card>
@@ -336,61 +341,68 @@ export function DashboardView({
       {/* Today's Priority Overview */}
       <section aria-labelledby="queue-heading">
         <Card className="luminca-glass-card">
-          <CardHeader className="flex flex-col gap-3 border-b border-[#EAE4D9] pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <CardHeader className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
-              <CardTitle className="flex items-center gap-2 text-base text-[#252A36]">
-                <ListOrdered className="size-4 text-[#2E528E]" />
+              <CardTitle className="flex items-center gap-2 text-base text-foreground">
+                <ListOrdered className="size-4 text-[var(--tone-info-text)]" />
                 <span id="queue-heading">Today&apos;s Priority Overview</span>
               </CardTitle>
-              <CardDescription className="text-xs text-[#5B6273]">
+              <CardDescription className="text-xs text-muted-foreground">
                 Live summary of your stored subjects, academic tasks, and
                 available study time.
               </CardDescription>
             </div>
             <Badge
               variant="outline"
-              className="w-fit border-[#EADFA6] bg-[#FCF7DF] font-mono text-xs text-[#635116] tabular-nums"
+              className="w-fit border-[var(--tone-gold-border)] bg-[var(--tone-gold-bg)] font-mono text-xs text-[var(--tone-gold-text)] tabular-nums"
             >
               Available: {plan.availableMinutes} min
             </Badge>
           </CardHeader>
           <CardContent className="space-y-4">
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-xl border border-[#C3DFCE] bg-[#EAF5EE]/65 px-4 py-3 transition-colors duration-200 hover:bg-[#EAF5EE]">
-                <dt className="text-xs text-[#226042]">Subjects</dt>
-                <dd className="mt-1 font-mono text-lg font-semibold text-[#252A36] tabular-nums">
+              <div className="rounded-xl border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)]/80 px-4 py-3 transition-colors duration-200 hover:bg-[var(--tone-success-bg)]">
+                <dt className="text-xs text-[var(--tone-success-text)]">Subjects</dt>
+                <dd className="mt-1 font-mono text-lg font-semibold text-foreground tabular-nums">
                   {subjectCount}
                 </dd>
               </div>
-              <div className="rounded-xl border border-[#D3C9F2] bg-[#F1EEFC]/65 px-4 py-3 transition-colors duration-200 hover:bg-[#F1EEFC]">
-                <dt className="text-xs text-[#43356E]">Pending / Completed</dt>
-                <dd className="mt-1 font-mono text-lg font-semibold text-[#252A36] tabular-nums">
+              <div className="rounded-xl border border-[var(--tone-violet-border)] bg-[var(--tone-violet-bg)]/80 px-4 py-3 transition-colors duration-200 hover:bg-[var(--tone-violet-bg)]">
+                <dt className="text-xs text-[var(--tone-violet-text)]">
+                  Pending / Completed
+                </dt>
+                <dd className="mt-1 font-mono text-lg font-semibold text-foreground tabular-nums">
                   {pendingCount} / {completedCount}
                 </dd>
               </div>
-              <div className="rounded-xl border border-[#B4CEF0] bg-[#EBF3FD]/70 px-4 py-3 transition-colors duration-200 hover:bg-[#EBF3FD]">
-                <dt className="text-xs text-[#1F3E68]">Logged This Week</dt>
-                <dd className="mt-1 font-mono text-lg font-semibold text-[#252A36] tabular-nums">
+              <div className="rounded-xl border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)]/80 px-4 py-3 transition-colors duration-200 hover:bg-[var(--tone-info-bg)]">
+                <dt className="text-xs text-[var(--tone-info-text)]">
+                  Logged This Week
+                </dt>
+                <dd className="mt-1 font-mono text-lg font-semibold text-foreground tabular-nums">
                   {weekMinutes}/{rewards.weeklyGoalMinutes}m
                 </dd>
               </div>
-              <div className="rounded-xl border border-[#EADFA6] bg-[#FCF7DF]/75 px-4 py-3 transition-colors duration-200 hover:bg-[#FCF7DF]">
-                <dt className="text-xs text-[#635116]">Available Today</dt>
-                <dd className="mt-1 font-mono text-lg font-semibold text-[#252A36] tabular-nums">
+              <div className="rounded-xl border border-[var(--tone-gold-border)] bg-[var(--tone-gold-bg)]/80 px-4 py-3 transition-colors duration-200 hover:bg-[var(--tone-gold-bg)]">
+                <dt className="text-xs text-[var(--tone-gold-text)]">
+                  Available Today
+                </dt>
+                <dd className="mt-1 font-mono text-lg font-semibold text-foreground tabular-nums">
                   {plan.availableMinutes} min
                 </dd>
               </div>
             </dl>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] px-4 py-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted px-4 py-3 text-xs">
               <div className="flex flex-wrap items-center gap-3">
-                <span className="inline-flex items-center gap-1.5 font-medium text-[#252A36]">
-                  <Trophy className="size-3.5 text-[#965710]" />
+                <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                  <Trophy className="size-3.5 text-[var(--tone-gold-text)]" />
                   <span>
-                    Level {levelInfo.level}: {levelInfo.title} ({levelInfo.totalXp} XP)
+                    Level {levelInfo.level}: {levelInfo.title} ({levelInfo.totalXp}{' '}
+                    XP)
                   </span>
                 </span>
-                <span className="inline-flex items-center gap-1 font-mono text-[#B4362B]">
+                <span className="inline-flex items-center gap-1 font-mono text-[var(--tone-danger-text)]">
                   <Flame className="size-3.5" />
                   <span>{streaks.currentStreak}d streak</span>
                 </span>
@@ -401,9 +413,9 @@ export function DashboardView({
                   variant="outline"
                   size="xs"
                   onClick={() => onNavigate('rewards')}
-                  className="h-7 border-[#DFD8CA] bg-[#FFFFFF] px-2.5 text-[11px] text-[#252A36] hover:bg-[#EAE7DF]"
+                  className="h-7 border-border bg-card px-2.5 text-[11px] text-foreground hover:bg-accent"
                 >
-                  <Trophy className="size-3 text-[#965710]" />
+                  <Trophy className="size-3 text-[var(--tone-gold-text)]" />
                   <span>Rewards</span>
                 </Button>
                 <Button
@@ -411,9 +423,9 @@ export function DashboardView({
                   variant="outline"
                   size="xs"
                   onClick={() => onNavigate('analytics')}
-                  className="h-7 border-[#DFD8CA] bg-[#FFFFFF] px-2.5 text-[11px] text-[#252A36] hover:bg-[#EAE7DF]"
+                  className="h-7 border-border bg-card px-2.5 text-[11px] text-foreground hover:bg-accent"
                 >
-                  <BarChart3 className="size-3 text-[#2E528E]" />
+                  <BarChart3 className="size-3 text-[var(--tone-info-text)]" />
                   <span>Analytics &amp; Report</span>
                 </Button>
               </div>
@@ -425,29 +437,29 @@ export function DashboardView({
                   {scheduledPreview.slice(0, 3).map(({ item, task }, index) => (
                     <li
                       key={item.taskId}
-                      className="flex flex-col gap-2 rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] px-4 py-3 transition-colors duration-200 hover:border-[#B4CEF0] hover:bg-[#FFFFFF] sm:flex-row sm:items-center sm:justify-between"
+                      className="flex flex-col gap-2 rounded-xl border border-border bg-muted/80 px-4 py-3 transition-colors duration-200 hover:border-[var(--ring)] hover:bg-card sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-[#B4CEF0] bg-[#D6E4F8] font-mono text-xs font-semibold text-[#1E2D47] tabular-nums">
+                        <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] font-mono text-xs font-semibold text-[var(--tone-info-text)] tabular-nums">
                           {index + 1}
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-[#252A36]">
+                          <p className="truncate text-sm font-medium text-foreground">
                             {task.title}
                           </p>
-                          <p className="truncate text-xs text-[#5B6273]">
+                          <p className="truncate text-xs text-muted-foreground">
                             {subjectMap.get(task.subjectId) ?? 'Subject'} ·{' '}
                             {item.reasons[0]}
                           </p>
                         </div>
                       </div>
-                      <span className="shrink-0 font-mono text-xs font-medium text-[#2E528E] tabular-nums">
+                      <span className="shrink-0 font-mono text-xs font-medium text-[var(--tone-info-text)] tabular-nums">
                         {item.allocatedMinutes} min
                       </span>
                     </li>
                   ))}
                 </ol>
-                <div className="flex items-center justify-between text-xs text-[#5B6273]">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>
                     {scheduledPreview.length} study{' '}
                     {scheduledPreview.length === 1 ? 'block' : 'blocks'}{' '}
@@ -459,19 +471,19 @@ export function DashboardView({
                     variant="link"
                     size="sm"
                     onClick={() => onNavigate('plan')}
-                    className="h-auto p-0 text-[#2E528E] hover:text-[#1F3E68]"
+                    className="h-auto p-0 text-[var(--tone-info-text)]"
                   >
                     View full plan
                   </Button>
                 </div>
               </div>
             ) : (
-              <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-dashed border-[#DFD8CA] bg-[#F8F6F0] p-5 sm:flex-row sm:items-center">
+              <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-dashed border-border bg-muted/70 p-5 sm:flex-row sm:items-center">
                 <div className="space-y-1">
-                  <p className="text-sm font-medium text-[#252A36]">
+                  <p className="text-sm font-medium text-foreground">
                     No daily study plan generated yet
                   </p>
-                  <p className="text-xs text-[#5B6273]">
+                  <p className="text-xs text-muted-foreground">
                     Start with Step 1 to add your subjects and topic confidence,
                     then add tasks and your available study minutes.
                   </p>
@@ -480,7 +492,7 @@ export function DashboardView({
                   type="button"
                   size="sm"
                   onClick={() => onNavigate(taskCount > 0 ? 'plan' : 'subjects')}
-                  className="h-9 shrink-0 bg-[#252A36] px-4 text-[#FAF8F4] hover:bg-[#353C4D]"
+                  className="h-9 shrink-0 bg-[var(--cta-bg)] px-4 text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
                 >
                   {taskCount > 0 ? 'Generate Daily Plan' : 'Start Step 1'}
                 </Button>

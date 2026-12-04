@@ -1,0 +1,160 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import {
+  applyThemeToDocument,
+  DEFAULT_THEME_ID,
+  isValidThemeId,
+  resolveThemeDefinition,
+  THEMES,
+} from '../lib/theme.ts';
+import {
+  loadSubjects,
+  loadTasks,
+  loadThemePreference,
+  saveSubjects,
+  saveTasks,
+  saveThemePreference,
+  STORAGE_KEYS,
+} from '../lib/storage.ts';
+import type { ThemeId } from '../types/study.ts';
+
+function withMockStorage(
+  fn: (storage: Map<string, string>) => void,
+): void {
+  const storage = new Map<string, string>();
+  const prevWindow = (globalThis as { window?: unknown }).window;
+
+  (globalThis as { window: unknown }).window = {
+    localStorage: {
+      getItem: (key: string) => storage.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        storage.set(key, value);
+      },
+    },
+  };
+
+  try {
+    fn(storage);
+  } finally {
+    if (prevWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      (globalThis as { window?: unknown }).window = prevWindow;
+    }
+  }
+}
+
+test('Four aesthetic themes exist with exact approved palettes and dark preservation', () => {
+  assert.deepEqual(
+    THEMES.map((t) => t.id),
+    ['yellow', 'pink', 'blue', 'dark'],
+  );
+
+  const yellow = resolveThemeDefinition('yellow');
+  assert.equal(yellow.isDark, false);
+  assert.equal(yellow.bubbleMode, 'light');
+  assert.equal(yellow.preview.background, '#FFFDF2');
+  assert.equal(yellow.preview.card, '#FFF9E9');
+  assert.equal(yellow.preview.primaryAccent, '#E5B94F');
+  assert.equal(yellow.preview.text, '#51452F');
+
+  const pink = resolveThemeDefinition('pink');
+  assert.equal(pink.isDark, false);
+  assert.equal(pink.bubbleMode, 'light');
+  assert.equal(pink.preview.background, '#FFF7FA');
+  assert.equal(pink.preview.card, '#FFF9FB');
+  assert.equal(pink.preview.primaryAccent, '#E9A5BD');
+  assert.equal(pink.preview.text, '#59404C');
+
+  const blue = resolveThemeDefinition('blue');
+  assert.equal(blue.isDark, false);
+  assert.equal(blue.bubbleMode, 'light');
+  assert.equal(blue.preview.background, '#F4F9FF');
+  assert.equal(blue.preview.card, '#F8FBFF');
+  assert.equal(blue.preview.primaryAccent, '#86B6E8');
+  assert.equal(blue.preview.text, '#354B65');
+
+  const dark = resolveThemeDefinition('dark');
+  assert.equal(dark.isDark, true);
+  assert.equal(dark.bubbleMode, 'dark');
+  assert.equal(dark.preview.background, '#050A18');
+  assert.equal(dark.preview.card, '#0C162E');
+  assert.equal(dark.topographic.backgroundColor, '#050a18');
+});
+
+test('Theme validation, localStorage persistence, and preservation of user data', () => {
+  assert.equal(isValidThemeId('yellow'), true);
+  assert.equal(isValidThemeId('pink'), true);
+  assert.equal(isValidThemeId('blue'), true);
+  assert.equal(isValidThemeId('dark'), true);
+  assert.equal(isValidThemeId('neon'), false);
+  assert.equal(isValidThemeId(null), false);
+
+  withMockStorage((storage) => {
+    // Missing or invalid storage safely falls back to default
+    assert.equal(loadThemePreference(), DEFAULT_THEME_ID);
+    storage.set(STORAGE_KEYS.theme, 'invalid-theme');
+    assert.equal(loadThemePreference(), DEFAULT_THEME_ID);
+
+    // Seed real study data alongside themes
+    saveSubjects([{ id: 's1', name: 'Calculus', topics: [] }]);
+    saveTasks([
+      {
+        id: 't1',
+        title: 'Limits set',
+        subjectId: 's1',
+        type: 'Assignment',
+        dueDate: '2026-12-10',
+        estimatedMinutes: 30,
+        importance: 'High',
+      },
+    ]);
+
+    for (const themeId of ['yellow', 'pink', 'blue', 'dark'] as ThemeId[]) {
+      assert.equal(saveThemePreference(themeId), true);
+      assert.equal(loadThemePreference(), themeId);
+    }
+
+    // Handles JSON-quoted values defensively
+    storage.set(STORAGE_KEYS.theme, '"pink"');
+    assert.equal(loadThemePreference(), 'pink');
+
+    // Study data remains untouched across repeated theme switching
+    assert.equal(loadSubjects().length, 1);
+    assert.equal(loadTasks().length, 1);
+  });
+});
+
+test('applyThemeToDocument updates root attributes, colorScheme, and dark class immediately', () => {
+  const classes = new Set<string>();
+  const mockDoc = {
+    documentElement: {
+      dataset: {} as Record<string, string>,
+      style: { colorScheme: '' },
+      classList: {
+        toggle: (token: string, force?: boolean) => {
+          if (force) classes.add(token);
+          else classes.delete(token);
+          return classes.has(token);
+        },
+      },
+    },
+  } as unknown as Document;
+
+  for (const themeId of ['yellow', 'pink', 'blue', 'dark'] as ThemeId[]) {
+    applyThemeToDocument(themeId, mockDoc);
+    assert.equal(mockDoc.documentElement.dataset.lumincaTheme, themeId);
+    const expectDark = themeId === 'dark';
+    assert.equal(mockDoc.documentElement.dataset.theme, expectDark ? 'dark' : 'light');
+    assert.equal(mockDoc.documentElement.style.colorScheme, expectDark ? 'dark' : 'light');
+    assert.equal(classes.has('dark'), expectDark);
+  }
+});
+
+test('index.html includes FOUC-prevention bootstrap for luminca.v1.theme', () => {
+  const html = fs.readFileSync(path.resolve(process.cwd(), 'index.html'), 'utf8');
+  assert.ok(html.includes(STORAGE_KEYS.theme));
+  assert.ok(html.includes('dataset.lumincaTheme'));
+});

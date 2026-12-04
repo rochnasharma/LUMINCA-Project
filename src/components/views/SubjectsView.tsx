@@ -44,15 +44,17 @@ interface SubjectsViewProps {
 const CONFIDENCE_OPTIONS: readonly ConfidenceLevel[] = ['Low', 'Medium', 'High'];
 
 const CONFIDENCE_BADGE_STYLES: Record<ConfidenceLevel, string> = {
-  Low: 'border-[#F4BCB7] bg-[#FCDAD7] text-[#B4362B]',
-  Medium: 'border-[#F6D09B] bg-[#FDE6C4] text-[#965710]',
-  High: 'border-[#C3DFCE] bg-[#D8EBE0] text-[#226042]',
+  Low: 'border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] text-[var(--tone-danger-text)]',
+  Medium:
+    'border-[var(--tone-warning-border)] bg-[var(--tone-warning-bg)] text-[var(--tone-warning-text)]',
+  High: 'border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-[var(--tone-success-text)]',
 };
 
 const CONFIDENCE_ACTIVE_PILL_STYLES: Record<ConfidenceLevel, string> = {
-  Low: 'border-[#EBA49E] bg-[#FCDAD7] text-[#9B2B22] shadow-xs',
-  Medium: 'border-[#ECC07F] bg-[#FDE6C4] text-[#834A0C] shadow-xs',
-  High: 'border-[#A7D3B8] bg-[#D8EBE0] text-[#1D5439] shadow-xs',
+  Low: 'border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] text-[var(--tone-danger-text)] shadow-xs',
+  Medium:
+    'border-[var(--tone-warning-border)] bg-[var(--tone-warning-bg)] text-[var(--tone-warning-text)] shadow-xs',
+  High: 'border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-[var(--tone-success-text)] shadow-xs',
 };
 
 export function SubjectsView({
@@ -62,11 +64,9 @@ export function SubjectsView({
   onRecordTopicRevision,
   onNavigate,
 }: SubjectsViewProps) {
-  // Add Subject form state
   const [newSubjectName, setNewSubjectName] = useState('');
   const [subjectError, setSubjectError] = useState<string | null>(null);
 
-  // Add Topic form state
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>(
     () => subjects[0]?.id ?? '',
   );
@@ -75,12 +75,10 @@ export function SubjectsView({
     useState<ConfidenceLevel>('Medium');
   const [topicError, setTopicError] = useState<string | null>(null);
 
-  // Inline Subject edit state
   const [editingSubjectId, setEditingSubjectId] = useState<string | null>(null);
   const [editingSubjectName, setEditingSubjectName] = useState('');
   const [editSubjectError, setEditSubjectError] = useState<string | null>(null);
 
-  // Inline Topic edit state
   const [editingTopicKey, setEditingTopicKey] = useState<string | null>(null);
   const [editingTopicName, setEditingTopicName] = useState('');
   const [editTopicError, setEditTopicError] = useState<string | null>(null);
@@ -212,14 +210,14 @@ export function SubjectsView({
         <div className="space-y-1.5">
           <Badge
             variant="outline"
-            className="border-[#C3DFCE] bg-[#EAF5EE] text-xs text-[#226042]"
+            className="border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-xs text-[var(--tone-success-text)]"
           >
             Must-Have Group 1 · Subjects &amp; Topics
           </Badge>
-          <h1 className="text-2xl font-semibold tracking-tight text-[#252A36]">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             Subjects, Topics &amp; Confidence
           </h1>
-          <p className="text-sm text-[#5B6273]">
+          <p className="text-sm text-muted-foreground">
             Add and edit subjects, add topics under each subject, and assign
             Low, Medium, or High confidence.
           </p>
@@ -231,7 +229,7 @@ export function SubjectsView({
             variant="outline"
             size="sm"
             onClick={() => onNavigate('dashboard')}
-            className="h-9 border-[#DFD8CA] bg-[#FFFFFF] px-3.5 text-[#252A36] hover:bg-[#F4F1EA]"
+            className="h-9 border-border bg-card px-3.5 text-foreground hover:bg-muted"
           >
             <ArrowLeft className="size-3.5" />
             <span>Dashboard</span>
@@ -240,24 +238,23 @@ export function SubjectsView({
             type="button"
             size="sm"
             onClick={() => onNavigate('tasks')}
-            className="h-9 border border-[#B8CEF0] bg-[#D6E4F8] px-3.5 text-[#1E2D47] hover:bg-[#C4D9F6]"
+            className="h-9 border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] px-3.5 text-[var(--tone-info-text)] hover:opacity-90"
           >
             <span>Next: Tasks</span>
-            <ArrowRight className="size-3.5 text-[#2E528E]" />
+            <ArrowRight className="size-3.5" />
           </Button>
         </div>
       </div>
 
-      {/* Forms Grid: Add Subject + Add Topic */}
+      {/* Forms Grid */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Add Subject Form */}
         <Card className="luminca-glass-card">
-          <CardHeader className="border-b border-[#EAE4D9] pb-4">
-            <CardTitle className="flex items-center gap-2 text-base text-[#252A36]">
-              <FolderPlus className="size-4 text-[#2E528E]" />
+          <CardHeader className="border-b border-border pb-4">
+            <CardTitle className="flex items-center gap-2 text-base text-foreground">
+              <FolderPlus className="size-4 text-[var(--tone-info-text)]" />
               <span>Add Subject</span>
             </CardTitle>
-            <CardDescription className="text-xs text-[#5B6273]">
+            <CardDescription className="text-xs text-muted-foreground">
               Create a course or subject container before adding its topics.
             </CardDescription>
           </CardHeader>
@@ -266,7 +263,7 @@ export function SubjectsView({
               <div className="space-y-1.5">
                 <label
                   htmlFor="subject-name-input"
-                  className="block text-xs font-medium text-[#252A36]"
+                  className="block text-xs font-medium text-foreground"
                 >
                   Subject name
                 </label>
@@ -283,14 +280,12 @@ export function SubjectsView({
                     }}
                     placeholder="e.g. Data Structures & Algorithms"
                     aria-invalid={Boolean(subjectError)}
-                    className="luminca-input h-10 min-w-0 flex-1 rounded-lg px-3 text-sm placeholder:text-[#8A909E]"
+                    className="luminca-input h-10 min-w-0 flex-1 rounded-lg px-3 text-sm placeholder:text-muted-foreground"
                   />
                   <SoapBubbleButton
                     type="submit"
                     radius={12}
-                    tint="rgba(214, 228, 248, 0.85)"
-                    soapColor="rgba(107, 149, 214, 0.38)"
-                    className="h-10 !min-h-[40px] shrink-0 !px-4 text-sm font-medium text-[#1E2D47] transition-transform duration-200 motion-safe:active:scale-[0.985]"
+                    className="h-10 !min-h-[40px] shrink-0 !px-4 text-sm font-medium text-foreground transition-transform duration-200 motion-safe:active:scale-[0.985]"
                   >
                     <Plus className="size-4" />
                     <span>Add Subject</span>
@@ -301,7 +296,7 @@ export function SubjectsView({
               {subjectError && (
                 <p
                   role="alert"
-                  className="luminca-reveal flex items-center gap-1.5 rounded-lg border border-[#F4BCB7] bg-[#FCDAD7]/70 px-3 py-2 text-xs text-[#B4362B]"
+                  className="luminca-reveal flex items-center gap-1.5 rounded-lg border border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] px-3 py-2 text-xs text-[var(--tone-danger-text)]"
                 >
                   <AlertCircle className="size-3.5 shrink-0" />
                   <span>{subjectError}</span>
@@ -311,20 +306,19 @@ export function SubjectsView({
           </CardContent>
         </Card>
 
-        {/* Add Topic Form */}
         <Card className="luminca-glass-card">
-          <CardHeader className="border-b border-[#EAE4D9] pb-4">
-            <CardTitle className="flex items-center gap-2 text-base text-[#252A36]">
-              <Layers className="size-4 text-[#2E528E]" />
+          <CardHeader className="border-b border-border pb-4">
+            <CardTitle className="flex items-center gap-2 text-base text-foreground">
+              <Layers className="size-4 text-[var(--tone-info-text)]" />
               <span>Add Topic &amp; Confidence</span>
             </CardTitle>
-            <CardDescription className="text-xs text-[#5B6273]">
+            <CardDescription className="text-xs text-muted-foreground">
               Assign a topic to a subject and set your current confidence level.
             </CardDescription>
           </CardHeader>
           <CardContent>
             {subjects.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#DFD8CA] bg-[#F8F6F0] p-4 text-xs leading-relaxed text-[#5B6273]">
+              <div className="rounded-xl border border-dashed border-border bg-muted/70 p-4 text-xs leading-relaxed text-muted-foreground">
                 Add at least one subject first so topics can be grouped under it.
               </div>
             ) : (
@@ -333,7 +327,7 @@ export function SubjectsView({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="topic-subject-select"
-                      className="block text-xs font-medium text-[#252A36]"
+                      className="block text-xs font-medium text-foreground"
                     >
                       Subject
                     </label>
@@ -359,7 +353,7 @@ export function SubjectsView({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="topic-name-input"
-                      className="block text-xs font-medium text-[#252A36]"
+                      className="block text-xs font-medium text-foreground"
                     >
                       Topic name
                     </label>
@@ -375,20 +369,20 @@ export function SubjectsView({
                       }}
                       placeholder="e.g. Recursion & Trees"
                       aria-invalid={Boolean(topicError)}
-                      className="luminca-input h-10 w-full rounded-lg px-3 text-sm placeholder:text-[#8A909E]"
+                      className="luminca-input h-10 w-full rounded-lg px-3 text-sm placeholder:text-muted-foreground"
                     />
                   </div>
                 </div>
 
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                   <div className="space-y-1.5">
-                    <span className="block text-xs font-medium text-[#252A36]">
+                    <span className="block text-xs font-medium text-foreground">
                       Topic confidence
                     </span>
                     <div
                       role="group"
                       aria-label="New topic confidence"
-                      className="inline-flex rounded-lg border border-[#EAE4D9] bg-[#F8F6F0] p-1"
+                      className="inline-flex rounded-lg border border-border bg-muted p-1"
                     >
                       {CONFIDENCE_OPTIONS.map((level) => {
                         const isSelected = newTopicConfidence === level;
@@ -402,7 +396,7 @@ export function SubjectsView({
                               'min-h-[34px] cursor-pointer rounded-md border px-3 py-1.5 text-xs font-medium transition-all duration-200',
                               isSelected
                                 ? CONFIDENCE_ACTIVE_PILL_STYLES[level]
-                                : 'border-transparent text-[#5B6273] hover:text-[#252A36]',
+                                : 'border-transparent text-muted-foreground hover:text-foreground',
                             )}
                           >
                             {level}
@@ -414,7 +408,7 @@ export function SubjectsView({
 
                   <Button
                     type="submit"
-                    className="h-10 shrink-0 bg-[#252A36] px-4 font-medium text-[#FAF8F4] hover:bg-[#353C4D]"
+                    className="h-10 shrink-0 bg-[var(--cta-bg)] px-4 font-medium text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
                   >
                     <Plus className="size-4" />
                     <span>Add Topic</span>
@@ -424,7 +418,7 @@ export function SubjectsView({
                 {topicError && (
                   <p
                     role="alert"
-                    className="luminca-reveal flex items-center gap-1.5 rounded-lg border border-[#F4BCB7] bg-[#FCDAD7]/70 px-3 py-2 text-xs text-[#B4362B]"
+                    className="luminca-reveal flex items-center gap-1.5 rounded-lg border border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] px-3 py-2 text-xs text-[var(--tone-danger-text)]"
                   >
                     <AlertCircle className="size-3.5 shrink-0" />
                     <span>{topicError}</span>
@@ -436,22 +430,22 @@ export function SubjectsView({
         </Card>
       </div>
 
-      {/* Saved Subjects & Grouped Topics */}
+      {/* Saved Subjects */}
       <section aria-labelledby="saved-subjects-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2
               id="saved-subjects-heading"
-              className="text-base font-semibold text-[#252A36] sm:text-lg"
+              className="text-base font-semibold text-foreground sm:text-lg"
             >
               Saved Subjects
             </h2>
-            <p className="text-xs text-[#5B6273]">
+            <p className="text-xs text-muted-foreground">
               Topics stay grouped under their subject. Update confidence or edit
               names anytime.
             </p>
           </div>
-          <span className="font-mono text-xs text-[#5B6273] tabular-nums">
+          <span className="font-mono text-xs text-muted-foreground tabular-nums">
             {subjects.length} {subjects.length === 1 ? 'subject' : 'subjects'} ·{' '}
             {totalTopicCount} {totalTopicCount === 1 ? 'topic' : 'topics'}
           </span>
@@ -460,15 +454,15 @@ export function SubjectsView({
         {subjects.length === 0 ? (
           <Card className="luminca-glass-card">
             <CardContent className="py-4">
-              <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[#DFD8CA] bg-[#F8F6F0] px-6 py-10 text-center">
-                <div className="flex size-11 items-center justify-center rounded-xl border border-[#C3DFCE] bg-[#EAF5EE] text-[#226042]">
+              <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-muted/60 px-6 py-10 text-center">
+                <div className="flex size-11 items-center justify-center rounded-xl border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-[var(--tone-success-text)]">
                   <BookOpen className="size-5" />
                 </div>
                 <div className="max-w-md space-y-1">
-                  <p className="text-sm font-medium text-[#252A36]">
+                  <p className="text-sm font-medium text-foreground">
                     No subjects saved yet
                   </p>
-                  <p className="text-xs leading-relaxed text-[#5B6273]">
+                  <p className="text-xs leading-relaxed text-muted-foreground">
                     Use the Add Subject form above to add courses such as
                     Mathematics, Data Structures, or Chemistry.
                   </p>
@@ -486,7 +480,7 @@ export function SubjectsView({
                   key={subject.id}
                   className="luminca-glass-card luminca-glass-card-interactive"
                 >
-                  <CardHeader className="border-b border-[#EAE4D9] pb-4">
+                  <CardHeader className="border-b border-border pb-4">
                     {isEditingSubject ? (
                       <form
                         onSubmit={(event) =>
@@ -519,7 +513,7 @@ export function SubjectsView({
                             <Button
                               type="submit"
                               size="sm"
-                              className="bg-[#252A36] text-[#FAF8F4] hover:bg-[#353C4D]"
+                              className="bg-[var(--cta-bg)] text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
                             >
                               <Check className="size-3.5" />
                               <span>Save</span>
@@ -529,7 +523,7 @@ export function SubjectsView({
                               variant="outline"
                               size="sm"
                               onClick={cancelEditSubject}
-                              className="border-[#DFD8CA] bg-[#FFFFFF] text-[#5B6273] hover:bg-[#F4F1EA]"
+                              className="border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
                             >
                               <X className="size-3.5" />
                               <span>Cancel</span>
@@ -540,7 +534,7 @@ export function SubjectsView({
                         {editSubjectError && (
                           <p
                             role="alert"
-                            className="luminca-reveal flex items-center gap-1.5 text-xs text-[#B4362B]"
+                            className="luminca-reveal flex items-center gap-1.5 text-xs text-[var(--tone-danger-text)]"
                           >
                             <AlertCircle className="size-3.5 shrink-0" />
                             <span>{editSubjectError}</span>
@@ -550,12 +544,12 @@ export function SubjectsView({
                     ) : (
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-                          <CardTitle className="truncate text-base text-[#252A36] sm:text-lg">
+                          <CardTitle className="truncate text-base text-foreground sm:text-lg">
                             {subject.name}
                           </CardTitle>
                           <Badge
                             variant="secondary"
-                            className="bg-[#EAE7DF] font-mono text-[11px] text-[#5B6273] tabular-nums"
+                            className="bg-muted font-mono text-[11px] text-muted-foreground tabular-nums"
                           >
                             {subject.topics.length}{' '}
                             {subject.topics.length === 1 ? 'topic' : 'topics'}
@@ -568,7 +562,7 @@ export function SubjectsView({
                             variant="outline"
                             size="xs"
                             onClick={() => startEditSubject(subject)}
-                            className="h-8 border-[#DFD8CA] bg-[#F8F6F0] px-2.5 text-[#5B6273] hover:bg-[#EAE7DF] hover:text-[#252A36]"
+                            className="h-8 border-border bg-muted px-2.5 text-muted-foreground hover:bg-accent hover:text-foreground"
                           >
                             <Pencil className="size-3" />
                             <span>Edit Subject</span>
@@ -580,9 +574,9 @@ export function SubjectsView({
 
                   <CardContent>
                     {subject.topics.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-[#DFD8CA] bg-[#F8F6F0] px-4 py-4 text-xs text-[#5B6273]">
+                      <div className="rounded-xl border border-dashed border-border bg-muted/60 px-4 py-4 text-xs text-muted-foreground">
                         No topics added under {subject.name} yet. Select{' '}
-                        <span className="font-medium text-[#252A36]">
+                        <span className="font-medium text-foreground">
                           {subject.name}
                         </span>{' '}
                         in the Add Topic form above to add its topics.
@@ -596,7 +590,7 @@ export function SubjectsView({
                           return (
                             <li
                               key={topic.id}
-                              className="rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] px-4 py-3 transition-colors duration-200 hover:border-[#D4CBB9] hover:bg-[#FFFFFF]"
+                              className="rounded-xl border border-border bg-muted/75 px-4 py-3 transition-colors duration-200 hover:border-[var(--ring)] hover:bg-card"
                             >
                               {isEditingTopic ? (
                                 <form
@@ -628,13 +622,13 @@ export function SubjectsView({
                                         }
                                       }}
                                       aria-invalid={Boolean(editTopicError)}
-                                      className="luminca-input h-9 min-w-0 flex-1 rounded-lg bg-[#FFFFFF] px-3 text-sm"
+                                      className="luminca-input h-9 min-w-0 flex-1 rounded-lg bg-card px-3 text-sm"
                                     />
                                     <div className="flex items-center gap-2">
                                       <Button
                                         type="submit"
                                         size="xs"
-                                        className="h-8 bg-[#252A36] px-3 text-[#FAF8F4] hover:bg-[#353C4D]"
+                                        className="h-8 bg-[var(--cta-bg)] px-3 text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
                                       >
                                         <Check className="size-3.5" />
                                         <span>Save</span>
@@ -644,7 +638,7 @@ export function SubjectsView({
                                         variant="outline"
                                         size="xs"
                                         onClick={cancelEditTopic}
-                                        className="h-8 border-[#DFD8CA] bg-[#FFFFFF] px-3 text-[#5B6273] hover:bg-[#F4F1EA]"
+                                        className="h-8 border-border bg-card px-3 text-muted-foreground hover:bg-muted"
                                       >
                                         <X className="size-3.5" />
                                         <span>Cancel</span>
@@ -654,7 +648,7 @@ export function SubjectsView({
                                   {editTopicError && (
                                     <p
                                       role="alert"
-                                      className="luminca-reveal flex items-center gap-1.5 text-xs text-[#B4362B]"
+                                      className="luminca-reveal flex items-center gap-1.5 text-xs text-[var(--tone-danger-text)]"
                                     >
                                       <AlertCircle className="size-3.5 shrink-0" />
                                       <span>{editTopicError}</span>
@@ -682,8 +676,8 @@ export function SubjectsView({
                                         className={cn(
                                           'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors',
                                           topic.completed
-                                            ? 'border-[#A7D3B8] bg-[#D8EBE0] text-[#1D5439]'
-                                            : 'border-[#DFD8CA] bg-[#FFFFFF] text-[#5B6273] hover:bg-[#EAE7DF] hover:text-[#252A36]',
+                                            ? 'border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-[var(--tone-success-text)]'
+                                            : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground',
                                         )}
                                       >
                                         <CheckCircle2 className="size-3" />
@@ -696,8 +690,8 @@ export function SubjectsView({
                                       className={cn(
                                         'truncate text-sm font-medium',
                                         topic.completed
-                                          ? 'text-[#5B6273] line-through'
-                                          : 'text-[#252A36]',
+                                          ? 'text-muted-foreground line-through'
+                                          : 'text-foreground',
                                       )}
                                     >
                                       {topic.name}
@@ -716,7 +710,7 @@ export function SubjectsView({
                                     {(topic.revisionCount ?? 0) > 0 && (
                                       <Badge
                                         variant="outline"
-                                        className="border-[#B4CEF0] bg-[#EBF3FD] font-mono text-[10px] text-[#1F3E68]"
+                                        className="border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] font-mono text-[10px] text-[var(--tone-info-text)]"
                                       >
                                         {topic.revisionCount}x revised
                                       </Badge>
@@ -731,7 +725,7 @@ export function SubjectsView({
                                           )
                                         }
                                         aria-label={`Log revision for ${topic.name}`}
-                                        className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#D3C9F2] bg-[#F1EEFC] px-2 py-1 text-[11px] font-medium text-[#43356E] transition-colors hover:bg-[#E5DFF8]"
+                                        className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[var(--tone-violet-border)] bg-[var(--tone-violet-bg)] px-2 py-1 text-[11px] font-medium text-[var(--tone-violet-text)] transition-opacity hover:opacity-85"
                                       >
                                         <RefreshCw className="size-3" />
                                         <span>Revise</span>
@@ -747,7 +741,7 @@ export function SubjectsView({
                                         )
                                       }
                                       aria-label={`Edit topic ${topic.name}`}
-                                      className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs text-[#5B6273] transition-colors duration-200 hover:bg-[#EAE7DF] hover:text-[#252A36]"
+                                      className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors duration-200 hover:bg-accent hover:text-foreground"
                                     >
                                       <Pencil className="size-3" />
                                       <span>Edit</span>
@@ -757,7 +751,7 @@ export function SubjectsView({
                                   <div
                                     role="group"
                                     aria-label={`Confidence for ${topic.name}`}
-                                    className="inline-flex w-fit rounded-lg border border-[#EAE4D9] bg-[#FFFFFF] p-1"
+                                    className="inline-flex w-fit rounded-lg border border-border bg-card p-1"
                                   >
                                     {CONFIDENCE_OPTIONS.map((level) => {
                                       const isSelected =
@@ -780,7 +774,7 @@ export function SubjectsView({
                                               ? CONFIDENCE_ACTIVE_PILL_STYLES[
                                                   level
                                                 ]
-                                              : 'border-transparent text-[#5B6273] hover:text-[#252A36]',
+                                              : 'border-transparent text-muted-foreground hover:text-foreground',
                                           )}
                                         >
                                           {level}
