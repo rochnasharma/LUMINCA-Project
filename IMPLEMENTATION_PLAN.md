@@ -14,36 +14,48 @@ LUMINCA is a client-side single-page React + TypeScript application built with V
 ├── IMPLEMENTATION_PLAN.md
 ├── BUILD_LOG.md
 ├── FEATURE_CHECKLIST.md
+├── README.md                      # Submission overview, demo outline, deploy guide & hallway script
 ├── design.md
 ├── flow.md
+├── netlify.toml                   # Netlify build/publish & SPA fallback configuration
+├── vercel.json                    # Vercel Vite build & SPA fallback rewrite configuration
+├── public/
+│   └── logo.svg                   # LUMINCA vector emblem for LiquidGlassLogo intro
 ├── reference/                     # Design research tokens, animation study, shortlist & screenshots
 └── src/
     ├── main.tsx
-    ├── App.tsx                    # Top-level state orchestration & view navigation
-    ├── index.css                  # Midnight-navy theme tokens & Tailwind v4 setup
+    ├── App.tsx                    # Top-level state orchestration, orb feedback & directional view transitions
+    ├── index.css                  # Midnight-navy theme tokens, glass card & motion primitives
     ├── types/
     │   └── study.ts               # Domain interfaces (Subject, Topic, AcademicTask, DailyPlan)
     ├── lib/
     │   ├── utils.ts               # Tailwind class merge helper
     │   ├── storage.ts             # Versioned localStorage persistence (luminca.v1.*)
-    │   ├── subjects.ts            # Pure subject & topic CRUD + validation helpers (Milestone 2)
-    │   ├── tasks.ts               # Pure academic task CRUD + validation helpers (Milestone 3)
-    │   └── planner.ts             # Deterministic prioritisation & time-cap allocator (Milestone 4)
+    │   ├── subjects.ts            # Pure subject & topic CRUD + validation helpers
+    │   ├── tasks.ts               # Pure academic task CRUD + validation helpers
+    │   ├── planner.ts             # Deterministic prioritisation & time-cap allocator
+    │   ├── intro.ts               # Session-scoped intro tracking & reduced-motion check
+    │   └── bubble-material.ts     # Shared SoapBubbleMaterial presets & override resolver
     ├── components/
+    │   ├── intro/
+    │   │   └── LogoIntroOverlay.tsx # Pure-black once-per-tab-session LiquidGlassLogo intro
     │   ├── layout/
-    │   │   └── AppShell.tsx       # Responsive sidebar (1440px), top nav (768px), bottom bar (390px)
-    │   ├── ui/                    # Minimal shadcn/ui primitives (button, card, badge, input/label)
+    │   │   └── AppShell.tsx       # Responsive left rail / top / bottom nav with shared SoapBubbleMaterial
+    │   ├── soap-bubble/           # Official ReactDrops Bubble UI components, WebGL renderer & shaders
+    │   ├── ui/                    # Minimal shadcn/ui primitives (button, card, badge)
     │   ├── views/
-    │   │   ├── DashboardView.tsx  # Workflow readiness overview & daily plan summary
+    │   │   ├── DashboardView.tsx  # Hero with LiquidGlassOrb, workflow cards & Today's Priority Overview
     │   │   ├── SubjectsView.tsx   # Must-Have 1: Subjects, topics & Low/Medium/High confidence
     │   │   ├── TasksView.tsx      # Must-Have 2: Subject-linked tasks, due dates, duration & importance
     │   │   └── DailyPlanView.tsx  # Must-Have 3: Available minutes input & ordered daily plan
+    │   ├── liquid-glass-logo*.{ts,tsx} # LiquidGlassLogo WebGL component & optical renderer
+    │   ├── liquid-glass-orb.{ts,tsx}   # LiquidGlassOrb WebGL component & state feedback renderer
     │   ├── topographic-flow.tsx   # Selective ReactDrops ambient midnight-blue contour backdrop
     │   └── chromatic-button.tsx   # Selective ReactDrops primary CTA button
-    └── __tests__/                 # Deterministic unit tests (subjects, tasks, storage, planner)
+    └── __tests__/                 # Deterministic tests (subjects, tasks, planner, storage, intro/orb, bubble UI, QA journey)
 ```
 
-*(Note: Unmounted ReactDrops files installed during registry setup—`liquid-glass-orb.*` and `liquid-glass-logo*`—remain excluded from MVP UI screens per `/reference/component-shortlist.md`.)*
+*(Three coordinated visual layers: Liquid Glass Logo opening experience, Liquid Glass Orb hero status, and shared Bubble UI left-side navigation/controls alongside clean midnight-navy glass content cards.)*
 
 ---
 

@@ -7,7 +7,7 @@
 |---|---|---|---|
 | M1-01 | Documentation suite (`PRODUCT_BRIEF.md`, `IMPLEMENTATION_PLAN.md`, `BUILD_LOG.md`, `FEATURE_CHECKLIST.md`, `design.md`, `flow.md`) | Done | Verified present in `/Users/rochnasharma/LUMINCA` |
 | M1-02 | Vite + React + TypeScript + Tailwind CSS + minimal shadcn/ui + ReactDrops setup | Done | `npm run typecheck` (0 errors) and `npm run build` passed after storage/dashboard refinement |
-| M1-03 | Responsive dark navy / midnight-blue shell (`1440px`, `768px`, `390px`) | Pending | Dev server running at `http://127.0.0.1:5173/`; automated Chrome console/screenshots blocked on Chrome remote debugging (`DevToolsActivePort` missing) |
+| M1-03 | Responsive dark navy / midnight-blue shell (`1440px`, `768px`, `390px`) | Partial | Code & responsive Tailwind classes + Bubble UI left-rail implemented in `AppShell.tsx` and verified in build (`tsc` / `vite build`); automated live Chrome DevTools screenshots/console inspection blocked (`DevToolsActivePort` ENOENT) |
 
 ## 2. Must-Have Group 1 — Subjects, Topics & Confidence
 | ID | Requirement | Status | Verification Evidence |
@@ -43,8 +43,20 @@
 | INT-01 | Unified `localStorage` persistence across all 3 Must-have groups | Done | `luminca.v1.subjects`, `luminca.v1.tasks`, `luminca.v1.plan` verified end-to-end in `src/__tests__/integration.test.ts` |
 | INT-02 | Safe recovery from malformed/null `localStorage` & storage write errors | Done | Hardened `src/lib/storage.ts` & storage warning banner in `src/App.tsx`; verified in `integration.test.ts` |
 | INT-03 | Cross-feature plan regeneration & deleted-task/orphaned-subject handling | Done | `reconcilePlanWithTasks` + `TasksView.tsx` fallback + confidence-change regeneration verified in `integration.test.ts` |
-| INT-04 | Live Chrome E2E console & reload walkthrough | Pending | Blocked on Chrome remote debugging (`DevToolsActivePort` missing) |
+| INT-04 | Complete 17-step QA user journey, reload persistence & functional edge cases | Done | Verified programmatically across all 17 steps (2 subjects, topics/confidence, Assignment/Quiz/Study Task, 120m cap, simulated browser reload, regeneration) in `src/__tests__/qa-user-journey.test.ts` |
+| QA-01 | Live Chrome interactive viewport, animation & console verification (`1440px`/`768px`/`390px`) | Partial | CSS reduced-motion & zero-microphone guards verified (`intro-and-orb.test.ts`), WebGL configs & fallbacks audited; live Chrome console/screenshots blocked (`DevToolsActivePort` ENOENT) |
+| QA-02 | Vercel / Netlify deployment preparation & production preview verification | Done | `vercel.json` & `netlify.toml` configured with SPA fallbacks; zero `.env`/secret exposure confirmed; `vite build` & `vite preview` static asset checks verified |
 
-## 6. Out-of-Scope / Deferred Features (Per `LUMINCA-Rochna.pdf`)
-- **Deferred (v2 Should-have / Could-have)**: Mark tasks complete (F08), post-study topic confidence update (F09), pending/completed list (F10), calendar view (F11), study-session timer (F12), task subtasks (F13), subject progress summary (F14), reminders (F15), reschedule unfinished tasks (F16), weekly overview (F17), export/print (F18).
-- **Excluded (Won't-have)**: ERP/LMS integration, AI chatbot/tutoring, social study groups/leaderboards, attendance tracking, grade prediction, multi-device sync/backend/auth.
+## 6. Final Must-Have Feature Summary (`Done` / `Partial` / `Cut`)
+| Scope Group | Final Status | Evidence |
+|---|---|---|
+| Must-Have 1 — Subjects, topics & topic confidence | Done | `src/lib/subjects.ts`, `src/components/views/SubjectsView.tsx`, `src/__tests__/subjects.test.ts`, `src/__tests__/qa-user-journey.test.ts` |
+| Must-Have 2 — Academic tasks with due dates, duration & importance | Done | `src/lib/tasks.ts`, `src/components/views/TasksView.tsx`, `src/__tests__/tasks.test.ts`, `src/__tests__/qa-user-journey.test.ts` |
+| Must-Have 3 — Available study time & prioritised daily plan (`<=` budget) | Done | `src/lib/planner.ts`, `src/components/views/DailyPlanView.tsx`, `src/__tests__/planner.test.ts`, `src/__tests__/qa-user-journey.test.ts` |
+| Browser `localStorage` persistence & refresh recovery | Done | `src/lib/storage.ts`, `src/__tests__/integration.test.ts`, `src/__tests__/qa-user-journey.test.ts` |
+| Live cloud deploy URL, Chrome visual/console capture & Human Hallway Test | Partial | Repo & build/SPA configs ready (`vercel.json`, `netlify.toml`), Vite dev/preview verified; live browser console/screenshots (`DevToolsActivePort` ENOENT), cloud auth deploy & real-person hallway execution remain pending outside sandbox |
+| Out-of-scope v2 / Won't-have features (`F08`–`F18`, AI chat, LMS/ERP, auth/backend) | Cut | Deliberately excluded per `LUMINCA-Rochna.pdf` MoSCoW MVP boundary |
+
+## 7. Out-of-Scope / Cut Features (Per `LUMINCA-Rochna.pdf`)
+- **Cut / Deferred (v2 Should-have / Could-have)**: Mark tasks complete (F08), post-study topic confidence update (F09), pending/completed list (F10), calendar view (F11), study-session timer (F12), task subtasks (F13), subject progress summary (F14), reminders (F15), reschedule unfinished tasks (F16), weekly overview (F17), export/print (F18).
+- **Cut / Excluded (Won't-have)**: ERP/LMS integration, AI chatbot/tutoring, social study groups/leaderboards, attendance tracking, grade prediction, multi-device sync/backend/auth.

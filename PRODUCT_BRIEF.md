@@ -33,8 +33,9 @@ Students add subjects, topics, topic confidence, academic tasks and available st
    - Never allocate more time than the available minutes.
 
 ## Technology & Constraints
-- **Frontend**: Vite, React, TypeScript, Tailwind CSS, selective shadcn/ui and ReactDrops components.
-- **Persistence**: Browser `localStorage` only (single-browser, single-device persistence).
+- **Frontend**: Vite, React, TypeScript, Tailwind CSS, selective shadcn/ui and ReactDrops (`LiquidGlassLogo`, `LiquidGlassOrb`, `SoapBubbleMaterial` left rail, `ChromaticButton`, `TopographicFlow`).
+- **Persistence**: Browser `localStorage` only (`luminca.v1.subjects`, `luminca.v1.tasks`, `luminca.v1.plan`) with `sessionStorage` tab tracking (`luminca.v1.introSeen`).
+- **Deployment Target**: Static SPA (`dist/`) configured for Vercel ([vercel.json](file:///Users/rochnasharma/LUMINCA/vercel.json)) and Netlify ([netlify.toml](file:///Users/rochnasharma/LUMINCA/netlify.toml)) with zero runtime environment secrets.
 - **No backend / No auth / No external database**: No server, Supabase, or multi-device sync.
 - **No fake AI**: Prioritisation is completely transparent and deterministic.
 

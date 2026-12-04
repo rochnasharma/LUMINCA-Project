@@ -37,6 +37,10 @@ LUMINCA uses a **midnight-blue & deep-navy academic workspace** aesthetic design
 ## Selective ReactDrops & shadcn/ui Usage
 *(Informed by `/reference/tokens.md`, `/reference/animation-research.md`, and `/reference/component-shortlist.md`.)*
 - **shadcn/ui**: Minimal core primitives only (`Button`, `Card`, `Badge`, `Input`, `Label`) styled onto dark navy CSS custom properties.
+- **Typography & Microinteractions (`src/index.css`)**:
+  - `.luminca-glass-card` and `.luminca-glass-card-interactive` provide consistent `16px` (`rounded-2xl`) section cards with subtle top-edge sky highlights and restrained `220ms` hover elevation.
+  - `.luminca-input` standardizes dark `#081024` form controls and smooth `200ms` sky-blue focus rings (`#38BDF8`).
+  - `.luminca-view-enter` (`220ms`, directional `±8px` horizontal slide) and `.luminca-reveal` (`200ms`) animate tab transitions, inline forms, alerts, and plan outputs cleanly while disabling motion automatically under `@media (prefers-reduced-motion: reduce)`.
 - **ReactDrops (`reactdrops.dev`)**: Selective, restrained visual depth only:
   - `TopographicFlow`: Low-opacity (`0.22`), `hover={0}`, `grain={0}` ambient contour backdrop behind `AppShell`, fading smoothly into `#050A18` so text and cards stay crisp.
   - `ChromaticButton`: Reserved selectively for primary plan triggers (`Open Daily Plan`, `Generate Daily Plan`) with midnight-azure tones and `entrance="none"`.

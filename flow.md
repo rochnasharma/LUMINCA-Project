@@ -1,20 +1,21 @@
 # LUMINCA — Application & User Flow
 
 ## Primary User Journey
-`Dashboard → Subjects (Add subjects, topics & confidence) → Tasks (Add academic tasks with subject, due date, duration & importance) → Daily Plan (Enter available minutes & generate prioritised plan)`
+`Logo Intro (first visit per tab) → Dashboard → Subjects (Add subjects, topics & confidence) → Tasks (Add academic tasks with subject, due date, duration & importance) → Daily Plan (Enter available minutes & generate prioritised plan)`
 
 ## Screen Architecture
-1. **Dashboard (`/`)**
-   - Central entry point showing live counts and readiness across the three Must-have inputs (`Subjects & Topics`, `Academic Tasks`, `Daily Plan`) plus top priority blocks once generated.
-   - Direct navigation triggers to manage subjects, tasks, or open the daily plan.
-2. **Subjects (`/subjects`)**
-   - Manage subjects (create, edit, remove).
+LUMINCA switches cleanly across four workspace views via React state in `src/App.tsx` (paired with static SPA fallback rewrites in `vercel.json` and `netlify.toml` so browser refreshes on any path always serve `index.html`):
+1. **Dashboard**
+   - Central entry point showing live counts and readiness across the three Must-have inputs (`Subjects & Topics`, `Academic Tasks`, `Daily Plan`), `LiquidGlassOrb` deterministic planner status, and top priority blocks once generated.
+   - Direct navigation triggers (`Open Daily Plan`, `Add Subjects`, and workflow card CTAs) across all steps.
+2. **Subjects & Topics**
+   - Manage subjects (create, edit).
    - Manage topics embedded under each subject and assign each topic's confidence (`Low`, `Medium`, `High`).
-3. **Tasks (`/tasks`)**
+3. **Academic Tasks**
    - Manage academic tasks (`Assignment`, `Quiz`, `Study Task`).
    - Each task selects an associated **Subject** directly (no topic-level link), due date, estimated duration in minutes, and importance (`Low`, `Medium`, `High`).
-4. **Daily Plan (`/plan`)**
-   - Student enters available study time in minutes.
+4. **Daily Plan**
+   - Student enters available study time in minutes (or selects `30m` / `60m` / `90m` / `120m` quick presets).
    - Triggers deterministic plan generation (`40%` urgency, `25%` importance, `25%` subject topic confidence, `10%` duration fit).
    - Displays ordered study items with allocated minutes and transparent priority reasons, plus any unscheduled tasks that exceed remaining time, strictly guaranteeing `totalAllocatedMinutes <= availableMinutes`.
 
