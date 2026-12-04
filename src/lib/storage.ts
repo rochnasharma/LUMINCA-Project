@@ -1,9 +1,17 @@
 import type {
   AcademicTask,
+  AchievementId,
+  AchievementUnlock,
   ConfidenceLevel,
   DailyPlan,
   ImportanceLevel,
   PlannedStudyItem,
+  RewardsState,
+  SoundPreference,
+  StudyGoal,
+  StudyGoalStatus,
+  StudySessionKind,
+  StudySessionRecord,
   Subject,
   TaskType,
   Topic,
@@ -14,6 +22,10 @@ export const STORAGE_KEYS = {
   subjects: 'luminca.v1.subjects',
   tasks: 'luminca.v1.tasks',
   plan: 'luminca.v1.plan',
+  sessions: 'luminca.v1.sessions',
+  rewards: 'luminca.v1.rewards',
+  sound: 'luminca.v1.sound',
+  goals: 'luminca.v1.goals',
 } as const;
 
 export const EMPTY_PLAN_STATE: DailyPlan = {
@@ -24,9 +36,44 @@ export const EMPTY_PLAN_STATE: DailyPlan = {
   totalAllocatedMinutes: 0,
 };
 
+export const INITIAL_REWARDS_STATE: RewardsState = {
+  totalXp: 0,
+  level: 1,
+  rewardedEventIds: [],
+  unlockedBadges: [],
+  weeklyGoalMinutes: 180,
+};
+
+export const INITIAL_SOUND_PREFERENCE: SoundPreference = {
+  enabled: true,
+  welcomeDisabled: false,
+};
+
 const VALID_CONFIDENCE: readonly ConfidenceLevel[] = ['Low', 'Medium', 'High'];
 const VALID_IMPORTANCE: readonly ImportanceLevel[] = ['Low', 'Medium', 'High'];
 const VALID_TASK_TYPES: readonly TaskType[] = ['Assignment', 'Quiz', 'Study Task'];
+const VALID_SESSION_KINDS: readonly StudySessionKind[] = [
+  'study',
+  'revision',
+  'assignment',
+  'quiz',
+];
+const VALID_GOAL_STATUSES: readonly StudyGoalStatus[] = [
+  'planned',
+  'partial',
+  'completed',
+  'missed',
+];
+const VALID_ACHIEVEMENT_IDS: readonly AchievementId[] = [
+  'first-steps',
+  'consistency-star',
+  'deadline-champion',
+  'knowledge-explorer',
+  'revision-master',
+  'focus-achiever',
+  'weekly-warrior',
+  'subject-finisher',
+];
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -62,15 +109,46 @@ function safeWriteJson<T>(key: string, value: T): boolean {
   }
 }
 
-function isValidTopic(item: unknown): item is Topic {
-  if (!isPlainRecord(item)) return false;
-  return (
-    typeof item.id === 'string' &&
-    item.id.trim().length > 0 &&
-    typeof item.name === 'string' &&
-    item.name.trim().length > 0 &&
-    VALID_CONFIDENCE.includes(item.confidence as ConfidenceLevel)
-  );
+function normalizeTopic(item: unknown): Topic | null {
+  if (!isPlainRecord(item)) return null;
+  if (
+    typeof item.id !== 'string' ||
+    item.id.trim().length === 0 ||
+    typeof item.name !== 'string' ||
+    item.name.trim().length === 0 ||
+    !VALID_CONFIDENCE.includes(item.confidence as ConfidenceLevel)
+  ) {
+    return null;
+  }
+
+  const topic: Topic = {
+    id: item.id,
+    name: item.name,
+    confidence: item.confidence as ConfidenceLevel,
+  };
+  if (typeof item.completed === 'boolean') topic.completed = item.completed;
+  if (typeof item.completedAt === 'string' || item.completedAt === null) {
+    topic.completedAt = item.completedAt;
+  }
+  if (typeof item.lastRevisedAt === 'string' || item.lastRevisedAt === null) {
+    topic.lastRevisedAt = item.lastRevisedAt;
+  }
+  if (
+    typeof item.nextRevisionDate === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(item.nextRevisionDate)
+  ) {
+    topic.nextRevisionDate = item.nextRevisionDate;
+  } else if (item.nextRevisionDate === null) {
+    topic.nextRevisionDate = null;
+  }
+  if (
+    typeof item.revisionCount === 'number' &&
+    Number.isFinite(item.revisionCount) &&
+    item.revisionCount >= 0
+  ) {
+    topic.revisionCount = Math.floor(item.revisionCount);
+  }
+  return topic;
 }
 
 export function loadSubjects(): Subject[] {
@@ -92,10 +170,18 @@ export function loadSubjects(): Subject[] {
       continue;
     }
 
+    const topics: Topic[] = [];
+    for (const rawTopic of item.topics) {
+      const parsedTopic = normalizeTopic(rawTopic);
+      if (parsedTopic) {
+        topics.push(parsedTopic);
+      }
+    }
+
     subjects.push({
       id: item.id,
       name: item.name,
-      topics: item.topics.filter(isValidTopic),
+      topics,
     });
   }
 
@@ -112,25 +198,52 @@ export function loadTasks(): AcademicTask[] {
     return [];
   }
 
-  return data.filter((item): item is AcademicTask => {
-    if (!isPlainRecord(item)) return false;
-    return (
-      typeof item.id === 'string' &&
-      item.id.trim().length > 0 &&
-      typeof item.title === 'string' &&
-      item.title.trim().length > 0 &&
-      typeof item.subjectId === 'string' &&
-      item.subjectId.trim().length > 0 &&
-      VALID_TASK_TYPES.includes(item.type as TaskType) &&
-      typeof item.dueDate === 'string' &&
-      /^\d{4}-\d{2}-\d{2}$/.test(item.dueDate) &&
-      typeof item.estimatedMinutes === 'number' &&
-      Number.isFinite(item.estimatedMinutes) &&
-      Number.isInteger(item.estimatedMinutes) &&
-      item.estimatedMinutes > 0 &&
-      VALID_IMPORTANCE.includes(item.importance as ImportanceLevel)
-    );
-  });
+  const tasks: AcademicTask[] = [];
+  for (const item of data) {
+    if (!isPlainRecord(item)) continue;
+    if (
+      typeof item.id !== 'string' ||
+      item.id.trim().length === 0 ||
+      typeof item.title !== 'string' ||
+      item.title.trim().length === 0 ||
+      typeof item.subjectId !== 'string' ||
+      item.subjectId.trim().length === 0 ||
+      !VALID_TASK_TYPES.includes(item.type as TaskType) ||
+      typeof item.dueDate !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(item.dueDate) ||
+      typeof item.estimatedMinutes !== 'number' ||
+      !Number.isFinite(item.estimatedMinutes) ||
+      !Number.isInteger(item.estimatedMinutes) ||
+      item.estimatedMinutes <= 0 ||
+      !VALID_IMPORTANCE.includes(item.importance as ImportanceLevel)
+    ) {
+      continue;
+    }
+
+    const task: AcademicTask = {
+      id: item.id,
+      title: item.title,
+      subjectId: item.subjectId,
+      type: item.type as TaskType,
+      dueDate: item.dueDate,
+      estimatedMinutes: item.estimatedMinutes,
+      importance: item.importance as ImportanceLevel,
+    };
+    if (typeof item.completed === 'boolean') task.completed = item.completed;
+    if (typeof item.completedAt === 'string' || item.completedAt === null) {
+      task.completedAt = item.completedAt;
+    }
+    if (
+      typeof item.postponedCount === 'number' &&
+      Number.isFinite(item.postponedCount) &&
+      item.postponedCount >= 0
+    ) {
+      task.postponedCount = Math.floor(item.postponedCount);
+    }
+    tasks.push(task);
+  }
+
+  return tasks;
 }
 
 export function saveTasks(tasks: AcademicTask[]): boolean {
@@ -227,4 +340,134 @@ export function reconcilePlanWithTasks(
     unscheduledTasks: nextUnscheduled,
     totalAllocatedMinutes,
   };
+}
+
+export function loadStudySessions(): StudySessionRecord[] {
+  const data = safeReadJson<unknown>(STORAGE_KEYS.sessions, []);
+  if (!Array.isArray(data)) {
+    return [];
+  }
+
+  return data.filter((item): item is StudySessionRecord => {
+    if (!isPlainRecord(item)) return false;
+    return (
+      typeof item.id === 'string' &&
+      item.id.trim().length > 0 &&
+      typeof item.subjectId === 'string' &&
+      item.subjectId.trim().length > 0 &&
+      typeof item.title === 'string' &&
+      item.title.trim().length > 0 &&
+      typeof item.minutes === 'number' &&
+      Number.isFinite(item.minutes) &&
+      item.minutes > 0 &&
+      VALID_SESSION_KINDS.includes(item.kind as StudySessionKind) &&
+      typeof item.completedAt === 'string' &&
+      typeof item.dateIso === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(item.dateIso)
+    );
+  });
+}
+
+export function saveStudySessions(sessions: StudySessionRecord[]): boolean {
+  return safeWriteJson(STORAGE_KEYS.sessions, sessions);
+}
+
+export function loadRewardsState(): RewardsState {
+  const data = safeReadJson<unknown>(STORAGE_KEYS.rewards, INITIAL_REWARDS_STATE);
+  if (!isPlainRecord(data)) {
+    return INITIAL_REWARDS_STATE;
+  }
+
+  const totalXp =
+    typeof data.totalXp === 'number' && Number.isFinite(data.totalXp) && data.totalXp >= 0
+      ? Math.floor(data.totalXp)
+      : 0;
+  const level =
+    typeof data.level === 'number' && Number.isFinite(data.level) && data.level >= 1
+      ? Math.floor(data.level)
+      : 1;
+  const rewardedEventIds = Array.isArray(data.rewardedEventIds)
+    ? data.rewardedEventIds.filter(
+        (id): id is string => typeof id === 'string' && id.trim().length > 0,
+      )
+    : [];
+  const unlockedBadges: AchievementUnlock[] = Array.isArray(data.unlockedBadges)
+    ? data.unlockedBadges.filter((entry): entry is AchievementUnlock => {
+        if (!isPlainRecord(entry)) return false;
+        return (
+          VALID_ACHIEVEMENT_IDS.includes(entry.badgeId as AchievementId) &&
+          typeof entry.unlockedAt === 'string' &&
+          typeof entry.xpAwarded === 'number' &&
+          Number.isFinite(entry.xpAwarded)
+        );
+      })
+    : [];
+  const weeklyGoalMinutes =
+    typeof data.weeklyGoalMinutes === 'number' &&
+    Number.isFinite(data.weeklyGoalMinutes) &&
+    data.weeklyGoalMinutes > 0
+      ? Math.floor(data.weeklyGoalMinutes)
+      : INITIAL_REWARDS_STATE.weeklyGoalMinutes;
+
+  return {
+    totalXp,
+    level,
+    rewardedEventIds: Array.from(new Set(rewardedEventIds)),
+    unlockedBadges,
+    weeklyGoalMinutes,
+  };
+}
+
+export function saveRewardsState(state: RewardsState): boolean {
+  return safeWriteJson(STORAGE_KEYS.rewards, state);
+}
+
+export function loadSoundPreference(): SoundPreference {
+  const data = safeReadJson<unknown>(
+    STORAGE_KEYS.sound,
+    INITIAL_SOUND_PREFERENCE,
+  );
+  if (!isPlainRecord(data)) {
+    return INITIAL_SOUND_PREFERENCE;
+  }
+
+  return {
+    enabled:
+      typeof data.enabled === 'boolean'
+        ? data.enabled
+        : INITIAL_SOUND_PREFERENCE.enabled,
+    welcomeDisabled:
+      typeof data.welcomeDisabled === 'boolean'
+        ? data.welcomeDisabled
+        : INITIAL_SOUND_PREFERENCE.welcomeDisabled,
+  };
+}
+
+export function saveSoundPreference(pref: SoundPreference): boolean {
+  return safeWriteJson(STORAGE_KEYS.sound, pref);
+}
+
+export function loadStudyGoals(): StudyGoal[] {
+  const data = safeReadJson<unknown>(STORAGE_KEYS.goals, []);
+  if (!Array.isArray(data)) {
+    return [];
+  }
+
+  return data.filter((item): item is StudyGoal => {
+    if (!isPlainRecord(item)) return false;
+    return (
+      typeof item.id === 'string' &&
+      item.id.trim().length > 0 &&
+      typeof item.title === 'string' &&
+      item.title.trim().length > 0 &&
+      typeof item.targetDate === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(item.targetDate) &&
+      VALID_GOAL_STATUSES.includes(item.status as StudyGoalStatus) &&
+      typeof item.createdAt === 'string'
+    );
+  });
+}
+
+export function saveStudyGoals(goals: StudyGoal[]): boolean {
+  return safeWriteJson(STORAGE_KEYS.goals, goals);
 }

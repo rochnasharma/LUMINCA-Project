@@ -188,3 +188,78 @@ export function updateTopicConfidence(
 
   return { ok: true, subjects: nextSubjects };
 }
+
+export function toggleTopicCompleted(
+  subjects: Subject[],
+  subjectId: string,
+  topicId: string,
+  completedAt = new Date().toISOString(),
+): SubjectActionResult {
+  const targetSubject = subjects.find((subject) => subject.id === subjectId);
+  if (!targetSubject) {
+    return { ok: false, error: 'Selected subject was not found.' };
+  }
+
+  if (!targetSubject.topics.some((topic) => topic.id === topicId)) {
+    return { ok: false, error: 'Selected topic was not found.' };
+  }
+
+  const nextSubjects = subjects.map((subject) =>
+    subject.id === subjectId
+      ? {
+          ...subject,
+          topics: subject.topics.map((topic) => {
+            if (topic.id !== topicId) return topic;
+            const nextCompleted = !topic.completed;
+            return {
+              ...topic,
+              completed: nextCompleted,
+              completedAt: nextCompleted ? completedAt : null,
+            };
+          }),
+        }
+      : subject,
+  );
+
+  return { ok: true, subjects: nextSubjects };
+}
+
+export function recordTopicRevision(
+  subjects: Subject[],
+  subjectId: string,
+  topicId: string,
+  revisedAt = new Date().toISOString(),
+  nextRevisionDate?: string | null,
+): SubjectActionResult {
+  const targetSubject = subjects.find((subject) => subject.id === subjectId);
+  if (!targetSubject) {
+    return { ok: false, error: 'Selected subject was not found.' };
+  }
+
+  if (!targetSubject.topics.some((topic) => topic.id === topicId)) {
+    return { ok: false, error: 'Selected topic was not found.' };
+  }
+
+  const nextSubjects = subjects.map((subject) =>
+    subject.id === subjectId
+      ? {
+          ...subject,
+          topics: subject.topics.map((topic) =>
+            topic.id === topicId
+              ? {
+                  ...topic,
+                  lastRevisedAt: revisedAt,
+                  revisionCount: (topic.revisionCount ?? 0) + 1,
+                  nextRevisionDate:
+                    nextRevisionDate !== undefined
+                      ? nextRevisionDate
+                      : topic.nextRevisionDate,
+                }
+              : topic,
+          ),
+        }
+      : subject,
+  );
+
+  return { ok: true, subjects: nextSubjects };
+}

@@ -6,7 +6,9 @@ import {
   ArrowRight,
   BookOpen,
   Calendar,
+  CalendarPlus,
   Check,
+  CheckCircle2,
   ClipboardList,
   Clock,
   Pencil,
@@ -52,6 +54,8 @@ interface TasksViewProps {
   subjects: Subject[];
   tasks: AcademicTask[];
   onUpdateTasks: (nextTasks: AcademicTask[]) => void;
+  onToggleTaskCompleted?: (taskId: string) => void;
+  onPostponeTask?: (taskId: string) => void;
   onNavigate: (view: AppView) => void;
 }
 
@@ -313,6 +317,8 @@ export function TasksView({
   subjects,
   tasks,
   onUpdateTasks,
+  onToggleTaskCompleted,
+  onPostponeTask,
   onNavigate,
 }: TasksViewProps) {
   const todayIso = getTodayIsoDate();
@@ -328,6 +334,9 @@ export function TasksView({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [importanceFilter, setImportanceFilter] =
     useState<TaskImportanceFilter>('All');
+  const [statusFilter, setStatusFilter] = useState<'All' | 'Pending' | 'Completed'>(
+    'All',
+  );
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
@@ -353,10 +362,21 @@ export function TasksView({
     () => summarizeTasks(tasks, todayIso),
     [tasks, todayIso],
   );
-  const visibleTasks = useMemo(
-    () => filterTasks(sortedTasks, importanceFilter, searchQuery, subjectMap),
-    [sortedTasks, importanceFilter, searchQuery, subjectMap],
-  );
+  const visibleTasks = useMemo(() => {
+    const byImportanceAndQuery = filterTasks(
+      sortedTasks,
+      importanceFilter,
+      searchQuery,
+      subjectMap,
+    );
+    if (statusFilter === 'Pending') {
+      return byImportanceAndQuery.filter((t) => !t.completed);
+    }
+    if (statusFilter === 'Completed') {
+      return byImportanceAndQuery.filter((t) => Boolean(t.completed));
+    }
+    return byImportanceAndQuery;
+  }, [sortedTasks, importanceFilter, statusFilter, searchQuery, subjectMap]);
 
   function handleCreateTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -604,34 +624,61 @@ export function TasksView({
             </div>
 
             {tasks.length > 0 && (
-              <div className="flex flex-col gap-3 rounded-2xl border border-[#EAE4D9] bg-[#FFFFFF]/90 p-3.5 sm:flex-row sm:items-center sm:justify-between">
-                <div
-                  role="group"
-                  aria-label="Filter tasks by importance"
-                  className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] p-1"
-                >
-                  {IMPORTANCE_FILTERS.map((filterOption) => {
-                    const isSelected = importanceFilter === filterOption;
-                    return (
-                      <button
-                        key={filterOption}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => setImportanceFilter(filterOption)}
-                        className={cn(
-                          'min-h-[32px] cursor-pointer rounded-lg px-3 py-1 text-xs font-medium transition-all duration-200',
-                          isSelected
-                            ? 'bg-[#252A36] text-[#FAF8F4] shadow-xs'
-                            : 'text-[#5B6273] hover:text-[#252A36]',
-                        )}
-                      >
-                        {filterOption}
-                      </button>
-                    );
-                  })}
+              <div className="flex flex-col gap-3 rounded-2xl border border-[#EAE4D9] bg-[#FFFFFF]/90 p-3.5 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div
+                    role="group"
+                    aria-label="Filter tasks by importance"
+                    className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] p-1"
+                  >
+                    {IMPORTANCE_FILTERS.map((filterOption) => {
+                      const isSelected = importanceFilter === filterOption;
+                      return (
+                        <button
+                          key={filterOption}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() => setImportanceFilter(filterOption)}
+                          className={cn(
+                            'min-h-[32px] cursor-pointer rounded-lg px-3 py-1 text-xs font-medium transition-all duration-200',
+                            isSelected
+                              ? 'bg-[#252A36] text-[#FAF8F4] shadow-xs'
+                              : 'text-[#5B6273] hover:text-[#252A36]',
+                          )}
+                        >
+                          {filterOption}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div
+                    role="group"
+                    aria-label="Filter tasks by status"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] p-1"
+                  >
+                    {(['All', 'Pending', 'Completed'] as const).map(
+                      (statusOpt) => (
+                        <button
+                          key={statusOpt}
+                          type="button"
+                          aria-pressed={statusFilter === statusOpt}
+                          onClick={() => setStatusFilter(statusOpt)}
+                          className={cn(
+                            'min-h-[32px] cursor-pointer rounded-lg px-2.5 py-1 text-xs font-medium transition-all duration-200',
+                            statusFilter === statusOpt
+                              ? 'border border-[#C3DFCE] bg-[#D8EBE0] text-[#1D5439]'
+                              : 'text-[#5B6273] hover:text-[#252A36]',
+                          )}
+                        >
+                          {statusOpt}
+                        </button>
+                      ),
+                    )}
+                  </div>
                 </div>
 
-                <div className="relative w-full sm:max-w-[260px]">
+                <div className="relative w-full lg:max-w-[260px]">
                   <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-[#8A909E]" />
                   <input
                     type="search"
@@ -767,7 +814,39 @@ export function TasksView({
                               />
                               <div className="min-w-0 space-y-2.5">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <h3 className="text-base font-medium text-[#252A36]">
+                                  {onToggleTaskCompleted && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        onToggleTaskCompleted(task.id)
+                                      }
+                                      aria-label={
+                                        task.completed
+                                          ? `Mark ${task.title} pending`
+                                          : `Mark ${task.title} completed`
+                                      }
+                                      aria-pressed={Boolean(task.completed)}
+                                      className={cn(
+                                        'inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors',
+                                        task.completed
+                                          ? 'border-[#A7D3B8] bg-[#D8EBE0] text-[#1D5439]'
+                                          : 'border-[#DFD8CA] bg-[#F8F6F0] text-[#252A36] hover:bg-[#EAE7DF]',
+                                      )}
+                                    >
+                                      <CheckCircle2 className="size-3.5" />
+                                      <span>
+                                        {task.completed ? 'Completed' : 'Complete'}
+                                      </span>
+                                    </button>
+                                  )}
+                                  <h3
+                                    className={cn(
+                                      'text-base font-medium',
+                                      task.completed
+                                        ? 'text-[#5B6273] line-through'
+                                        : 'text-[#252A36]',
+                                    )}
+                                  >
                                     {task.title}
                                   </h3>
                                   <Badge
@@ -848,6 +927,18 @@ export function TasksView({
                                 </div>
                               ) : (
                                 <>
+                                  {onPostponeTask && !task.completed && (
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="xs"
+                                      onClick={() => onPostponeTask(task.id)}
+                                      className="h-8 border-[#DFD8CA] bg-[#F8F6F0] px-2.5 text-[#5B6273] hover:bg-[#EAE7DF] hover:text-[#252A36]"
+                                    >
+                                      <CalendarPlus className="size-3" />
+                                      <span>+1d</span>
+                                    </Button>
+                                  )}
                                   <Button
                                     type="button"
                                     variant="outline"

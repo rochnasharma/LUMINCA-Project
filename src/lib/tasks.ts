@@ -315,3 +315,56 @@ export function summarizeTasks(
     totalEstimatedMinutes,
   };
 }
+
+export function toggleTaskCompleted(
+  tasks: AcademicTask[],
+  taskId: string,
+  completedAt = new Date().toISOString(),
+): TaskActionResult {
+  if (!tasks.some((task) => task.id === taskId)) {
+    return { ok: false, error: 'Selected task was not found.' };
+  }
+
+  const nextTasks = tasks.map((task) => {
+    if (task.id !== taskId) return task;
+    const nextCompleted = !task.completed;
+    return {
+      ...task,
+      completed: nextCompleted,
+      completedAt: nextCompleted ? completedAt : null,
+    };
+  });
+
+  return { ok: true, tasks: nextTasks };
+}
+
+export function shiftIsoDate(isoDate: string, days: number): string {
+  if (!isValidIsoDate(isoDate)) {
+    return isoDate;
+  }
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+}
+
+export function postponeTaskByDays(
+  tasks: AcademicTask[],
+  taskId: string,
+  days = 1,
+): TaskActionResult {
+  if (!tasks.some((task) => task.id === taskId)) {
+    return { ok: false, error: 'Selected task was not found.' };
+  }
+
+  const nextTasks = tasks.map((task) =>
+    task.id === taskId
+      ? {
+          ...task,
+          dueDate: shiftIsoDate(task.dueDate, days),
+          postponedCount: (task.postponedCount ?? 0) + 1,
+        }
+      : task,
+  );
+
+  return { ok: true, tasks: nextTasks };
+}

@@ -49,6 +49,10 @@
 | ENH-01 | Site-wide warm cream & pastel colour transformation (`reference/new-theme-tokens.md`) | Done | Updated `index.html`, `src/index.css`, `AppShell.tsx`, `DashboardView.tsx`, `SubjectsView.tsx`, `TasksView.tsx`, `DailyPlanView.tsx`, `LandingView.tsx`, `SignInView.tsx` |
 | ENH-02 | New Landing page (`LiquidGlassLogo` light showcase, 3 Must-have highlights, CTA) & Optional Sign-In screen with `"Skip for now"` | Done | Implemented `LandingView.tsx` & `SignInView.tsx` (email/password validation, visibility toggle, honest unconfigured-auth status notice, mandatory Skip path preserving `localStorage`) wired in `src/App.tsx` |
 | ENH-03 | StudySync-adapted Academic Tasks KPI strip, importance filter pills & real-time search | Done | Adapted in `TasksView.tsx` & pure helpers (`filterTasks`, `summarizeTasks`) verified in `src/__tests__/tasks.test.ts` |
+| ADV-01 | Signature ~2s Web Audio Liquid Glass Welcome Sound + mute/unmute/disable persistence | Done | Synthesized in `src/lib/sound.ts`; user-gesture playback + autoplay restriction check + sidebar/header controls in `AppShell.tsx` & `App.tsx`; verified in `rewards-analytics-sound.test.ts` |
+| ADV-02 | Rewards system: idempotent XP, expandable levels, 8 achievement badges, streaks & weekly challenges | Done | Pure logic in `src/lib/rewards.ts`, UI in `RewardsView.tsx`, dismissible badge banner in `App.tsx`; verified in `rewards-analytics-sound.test.ts` |
+| ADV-03 | Academic Analytics dashboard (time/subject/assignment/productivity/mastery/revision/goals) & Automatic Weekly Report | Done | Pure engine in `src/lib/analytics.ts`, interactive charts & multi-week selector in `AnalyticsView.tsx`, verified in `rewards-analytics-sound.test.ts` |
+| ADV-04 | Bubble UI sidebar & localStorage migration preserving legacy subjects/tasks | Done | `Rewards` & `Analytics` added via `SoapBubbleButton` in `AppShell.tsx`; backward-compatible `storage.ts` loaders verified cleanly |
 
 ## 6. Final Must-Have Feature Summary (`Done` / `Partial` / `Cut`)
 | Scope Group | Final Status | Evidence |

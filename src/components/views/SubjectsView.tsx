@@ -5,10 +5,12 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  CheckCircle2,
   FolderPlus,
   Layers,
   Pencil,
   Plus,
+  RefreshCw,
   X,
 } from 'lucide-react';
 import { SoapBubbleButton } from '@/components/soap-bubble';
@@ -34,6 +36,8 @@ import type { AppView, ConfidenceLevel, Subject } from '@/types/study';
 interface SubjectsViewProps {
   subjects: Subject[];
   onUpdateSubjects: (nextSubjects: Subject[]) => void;
+  onToggleTopicCompleted?: (subjectId: string, topicId: string) => void;
+  onRecordTopicRevision?: (subjectId: string, topicId: string) => void;
   onNavigate: (view: AppView) => void;
 }
 
@@ -54,6 +58,8 @@ const CONFIDENCE_ACTIVE_PILL_STYLES: Record<ConfidenceLevel, string> = {
 export function SubjectsView({
   subjects,
   onUpdateSubjects,
+  onToggleTopicCompleted,
+  onRecordTopicRevision,
   onNavigate,
 }: SubjectsViewProps) {
   // Add Subject form state
@@ -657,8 +663,43 @@ export function SubjectsView({
                                 </form>
                               ) : (
                                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                                  <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-                                    <span className="truncate text-sm font-medium text-[#252A36]">
+                                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                    {onToggleTopicCompleted && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          onToggleTopicCompleted(
+                                            subject.id,
+                                            topic.id,
+                                          )
+                                        }
+                                        aria-label={
+                                          topic.completed
+                                            ? `Mark ${topic.name} incomplete`
+                                            : `Mark ${topic.name} completed`
+                                        }
+                                        aria-pressed={Boolean(topic.completed)}
+                                        className={cn(
+                                          'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors',
+                                          topic.completed
+                                            ? 'border-[#A7D3B8] bg-[#D8EBE0] text-[#1D5439]'
+                                            : 'border-[#DFD8CA] bg-[#FFFFFF] text-[#5B6273] hover:bg-[#EAE7DF] hover:text-[#252A36]',
+                                        )}
+                                      >
+                                        <CheckCircle2 className="size-3" />
+                                        <span>
+                                          {topic.completed ? 'Done' : 'Complete'}
+                                        </span>
+                                      </button>
+                                    )}
+                                    <span
+                                      className={cn(
+                                        'truncate text-sm font-medium',
+                                        topic.completed
+                                          ? 'text-[#5B6273] line-through'
+                                          : 'text-[#252A36]',
+                                      )}
+                                    >
                                       {topic.name}
                                     </span>
                                     <Badge
@@ -672,6 +713,30 @@ export function SubjectsView({
                                     >
                                       {topic.confidence} confidence
                                     </Badge>
+                                    {(topic.revisionCount ?? 0) > 0 && (
+                                      <Badge
+                                        variant="outline"
+                                        className="border-[#B4CEF0] bg-[#EBF3FD] font-mono text-[10px] text-[#1F3E68]"
+                                      >
+                                        {topic.revisionCount}x revised
+                                      </Badge>
+                                    )}
+                                    {onRecordTopicRevision && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          onRecordTopicRevision(
+                                            subject.id,
+                                            topic.id,
+                                          )
+                                        }
+                                        aria-label={`Log revision for ${topic.name}`}
+                                        className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#D3C9F2] bg-[#F1EEFC] px-2 py-1 text-[11px] font-medium text-[#43356E] transition-colors hover:bg-[#E5DFF8]"
+                                      >
+                                        <RefreshCw className="size-3" />
+                                        <span>Revise</span>
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       onClick={() =>

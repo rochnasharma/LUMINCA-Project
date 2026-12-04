@@ -1,10 +1,13 @@
 import { useMemo } from 'react';
 import {
   ArrowRight,
+  BarChart3,
   BookOpen,
   ClipboardList,
   Clock,
+  Flame,
   ListOrdered,
+  Trophy,
 } from 'lucide-react';
 import { ChromaticButton } from '@/components/chromatic-button';
 import {
@@ -21,13 +24,28 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import type { AcademicTask, AppView, DailyPlan, Subject } from '@/types/study';
+import {
+  computeLevelProgress,
+  computeStudyStreaks,
+  getIsoWeekKey,
+} from '@/lib/rewards';
+import { getTodayIsoDate } from '@/lib/tasks';
+import type {
+  AcademicTask,
+  AppView,
+  DailyPlan,
+  RewardsState,
+  StudySessionRecord,
+  Subject,
+} from '@/types/study';
 
 interface DashboardViewProps {
   subjects: Subject[];
   tasks: AcademicTask[];
   topicCount: number;
   plan: DailyPlan;
+  sessions: StudySessionRecord[];
+  rewards: RewardsState;
   orbState: LiquidGlassOrbState;
   onNavigate: (view: AppView) => void;
 }
@@ -37,11 +55,35 @@ export function DashboardView({
   tasks,
   topicCount,
   plan,
+  sessions,
+  rewards,
   orbState,
   onNavigate,
 }: DashboardViewProps) {
   const subjectCount = subjects.length;
   const taskCount = tasks.length;
+  const pendingCount = useMemo(
+    () => tasks.filter((task) => !task.completed).length,
+    [tasks],
+  );
+  const completedCount = taskCount - pendingCount;
+  const todayIso = getTodayIsoDate();
+  const levelInfo = useMemo(
+    () => computeLevelProgress(rewards.totalXp),
+    [rewards.totalXp],
+  );
+  const streaks = useMemo(
+    () => computeStudyStreaks(sessions, todayIso),
+    [sessions, todayIso],
+  );
+  const activeWeekKey = getIsoWeekKey(todayIso);
+  const weekMinutes = useMemo(
+    () =>
+      sessions
+        .filter((s) => getIsoWeekKey(s.dateIso) === activeWeekKey)
+        .reduce((sum, s) => sum + s.minutes, 0),
+    [sessions, activeWeekKey],
+  );
 
   const subjectMap = useMemo(
     () => new Map(subjects.map((subject) => [subject.id, subject.name])),
@@ -313,7 +355,7 @@ export function DashboardView({
             </Badge>
           </CardHeader>
           <CardContent className="space-y-4">
-            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-xl border border-[#C3DFCE] bg-[#EAF5EE]/65 px-4 py-3 transition-colors duration-200 hover:bg-[#EAF5EE]">
                 <dt className="text-xs text-[#226042]">Subjects</dt>
                 <dd className="mt-1 font-mono text-lg font-semibold text-[#252A36] tabular-nums">
@@ -321,18 +363,61 @@ export function DashboardView({
                 </dd>
               </div>
               <div className="rounded-xl border border-[#D3C9F2] bg-[#F1EEFC]/65 px-4 py-3 transition-colors duration-200 hover:bg-[#F1EEFC]">
-                <dt className="text-xs text-[#43356E]">Academic Tasks</dt>
+                <dt className="text-xs text-[#43356E]">Pending / Completed</dt>
                 <dd className="mt-1 font-mono text-lg font-semibold text-[#252A36] tabular-nums">
-                  {taskCount}
+                  {pendingCount} / {completedCount}
+                </dd>
+              </div>
+              <div className="rounded-xl border border-[#B4CEF0] bg-[#EBF3FD]/70 px-4 py-3 transition-colors duration-200 hover:bg-[#EBF3FD]">
+                <dt className="text-xs text-[#1F3E68]">Logged This Week</dt>
+                <dd className="mt-1 font-mono text-lg font-semibold text-[#252A36] tabular-nums">
+                  {weekMinutes}/{rewards.weeklyGoalMinutes}m
                 </dd>
               </div>
               <div className="rounded-xl border border-[#EADFA6] bg-[#FCF7DF]/75 px-4 py-3 transition-colors duration-200 hover:bg-[#FCF7DF]">
-                <dt className="text-xs text-[#635116]">Available Time</dt>
+                <dt className="text-xs text-[#635116]">Available Today</dt>
                 <dd className="mt-1 font-mono text-lg font-semibold text-[#252A36] tabular-nums">
                   {plan.availableMinutes} min
                 </dd>
               </div>
             </dl>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#EAE4D9] bg-[#F8F6F0] px-4 py-3 text-xs">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-1.5 font-medium text-[#252A36]">
+                  <Trophy className="size-3.5 text-[#965710]" />
+                  <span>
+                    Level {levelInfo.level}: {levelInfo.title} ({levelInfo.totalXp} XP)
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-1 font-mono text-[#B4362B]">
+                  <Flame className="size-3.5" />
+                  <span>{streaks.currentStreak}d streak</span>
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => onNavigate('rewards')}
+                  className="h-7 border-[#DFD8CA] bg-[#FFFFFF] px-2.5 text-[11px] text-[#252A36] hover:bg-[#EAE7DF]"
+                >
+                  <Trophy className="size-3 text-[#965710]" />
+                  <span>Rewards</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => onNavigate('analytics')}
+                  className="h-7 border-[#DFD8CA] bg-[#FFFFFF] px-2.5 text-[11px] text-[#252A36] hover:bg-[#EAE7DF]"
+                >
+                  <BarChart3 className="size-3 text-[#2E528E]" />
+                  <span>Analytics &amp; Report</span>
+                </Button>
+              </div>
+            </div>
 
             {hasPlan ? (
               <div className="space-y-3">

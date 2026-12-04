@@ -19,7 +19,8 @@
 | 2026-12-04 | Visual Layer 3 — Bubble UI & Left-Side Integration | `4827dd0` | Installed official `soap-bubble` registry & `html-to-image`; integrated left-rail `SoapBubbleMaterial` (`npm test` `22/22`, `typecheck`, `vite build` passed). |
 | 2026-12-04 | Final Visual Refinement & Animation Consistency | `65fab28` | Standardized glass cards, directional view transitions (`220ms`), input focus rings, and responsive alignment (`npm test` `22/22`, `typecheck`, `vite build` passed). |
 | 2026-12-04 | Final MVP Testing, Deployment Prep & Submission Docs | `83958ca` / `5e68e7e` | Added `qa-user-journey.test.ts`, `vercel.json`, `netlify.toml`, `README.md`, and complete per-session ledger (`npm test` `24/24`, `typecheck`, `vite build` passed). |
-| 2026-12-04 | Website Enhancement — StudySync Adaptation, Light Pastel Theme & Landing/Sign-In | `main` *(this release)* | Extracted template & StudySync tokens; transformed theme to warm cream/pastel with `LIGHT_BUBBLE_MATERIAL` (`data-theme="light"`); added `LandingView`, `SignInView` (mandatory Skip), and `TasksView` KPIs/filter/search (`25/25` tests, `tsc`, `vite build` passing). |
+| 2026-12-04 | Website Enhancement — StudySync Adaptation, Light Pastel Theme & Landing/Sign-In | `b236c7a` | Extracted template & StudySync tokens; transformed theme to warm cream/pastel with `LIGHT_BUBBLE_MATERIAL` (`data-theme="light"`); added `LandingView`, `SignInView` (mandatory Skip), and `TasksView` KPIs/filter/search (`25/25` tests, `tsc`, `vite build` passing). |
+| 2026-12-04 | Advanced Feature Enhancement — Welcome Sound, Rewards, Academic Analytics & Weekly Reports | `main` *(this release)* | Added Web Audio ~2s Liquid Glass welcome chime (`src/lib/sound.ts`), idempotent XP/Levels/8 Badges/Streaks/Weekly Challenges (`src/lib/rewards.ts`, `RewardsView.tsx`), Analytics & Automatic Weekly Report (`src/lib/analytics.ts`, `AnalyticsView.tsx`), interactive completion/revision/session logging, and Bubble UI nav expansion (`28/28` tests, `tsc`, `vite build` passing). |
 
 ---
 
@@ -167,4 +168,16 @@
 - **How the issue was fixed**: Reported Chrome remote-debugging block transparently and documented only directly observed reference patterns in `reference/studysync-analysis.md`.
 - **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
 - **Actual result**: `25/25` tests passing, `0` TypeScript errors, `vite build` succeeded cleanly.
-- **Git commit hash**: Committed on `main` immediately following `5e68e7e`
+- **Git commit hash**: `b236c7a`
+
+### Session 13 — Advanced Feature Enhancement: Welcome Sound, Rewards, Academic Analytics & Weekly Reports (`2026-12-04`)
+- **Milestone**: Advanced Feature Enhancement (Welcome Sound + Rewards + Analytics + Weekly Report)
+- **Prompt used**: `# LUMINCA – ADVANCED FEATURE ENHANCEMENT (Welcome Sound + Rewards + Academic Analytics + Weekly Reports)`
+- **Goal**: Add Web Audio ~2s Liquid Glass startup sound with autoplay/mute/disable persistence, real-data Rewards (idempotent XP, expandable levels, 8 badges, streaks, weekly challenges, dismissible unlock banner), interactive Academic Analytics & Automatic Weekly Reports, and Bubble UI nav integration for `Rewards` & `Analytics`.
+- **Files changed**: `src/types/study.ts`, `src/lib/planner.ts`, `src/lib/sound.ts`, `src/lib/storage.ts`, `src/lib/subjects.ts`, `src/lib/tasks.ts`, `src/lib/rewards.ts`, `src/lib/analytics.ts`, `src/App.tsx`, `src/components/layout/AppShell.tsx`, `src/components/views/DashboardView.tsx`, `src/components/views/SubjectsView.tsx`, `src/components/views/TasksView.tsx`, `src/components/views/DailyPlanView.tsx`, `src/components/views/RewardsView.tsx`, `src/components/views/AnalyticsView.tsx`, `src/__tests__/rewards-analytics-sound.test.ts`, `FEATURE_CHECKLIST.md`, `BUILD_LOG.md`
+- **What worked**: Synthesized Web Audio chime plays cleanly once per entry gesture without repeating; duplicate reward events are strictly blocked via `rewardedEventIds`; all 8 badges & expandable level thresholds tested; planned vs completed study time kept strictly separate; Bubble UI sidebar navigation & `light` theme material preserved.
+- **What broke**: Initial `rewards-analytics-sound.test.ts` run caught two issues: `resetWelcomeSoundSessionForTests()` was not clearing module-cached `sharedAudioContext`, and `Window` TypeScript typing lacked direct `AudioContext` declaration (`tsc` TS2339). Also Chrome DevTools MCP could not attach (`DevToolsActivePort` `ENOENT`).
+- **How the issue was fixed**: Cleared `sharedAudioContext` cleanly in `resetWelcomeSoundSessionForTests()`, extended the local `Window` type assertion in `src/lib/sound.ts`, and awaited mock-storage cleanup in `rewards-analytics-sound.test.ts`.
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
+- **Actual result**: `28/28` tests passing, `0` TypeScript errors, `vite build` clean in `968ms`.
+- **Git commit hash**: Committed on `main` following `b236c7a`

@@ -6,25 +6,63 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AlertCircle, X } from 'lucide-react';
+import { AlertCircle, Award, X } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import type { LiquidGlassOrbState } from '@/components/liquid-glass-orb';
+import { AnalyticsView } from '@/components/views/AnalyticsView';
 import { DailyPlanView } from '@/components/views/DailyPlanView';
 import { DashboardView } from '@/components/views/DashboardView';
 import { LandingView } from '@/components/views/LandingView';
+import { RewardsView } from '@/components/views/RewardsView';
 import { SignInView } from '@/components/views/SignInView';
 import { SubjectsView } from '@/components/views/SubjectsView';
 import { TasksView } from '@/components/views/TasksView';
 import {
+  buildSessionRewardEvent,
+  buildTaskCompletionEvent,
+  buildTopicCompletionEvent,
+  evaluateRewardsUpdate,
+  XP_VALUES,
+} from '@/lib/rewards';
+import {
+  playWelcomeSound,
+  shouldPlayWelcomeSound,
+} from '@/lib/sound';
+import {
   loadDailyPlan,
+  loadRewardsState,
+  loadSoundPreference,
+  loadStudyGoals,
+  loadStudySessions,
   loadSubjects,
   loadTasks,
   reconcilePlanWithTasks,
   saveDailyPlan,
+  saveRewardsState,
+  saveSoundPreference,
+  saveStudyGoals,
+  saveStudySessions,
   saveSubjects,
   saveTasks,
 } from '@/lib/storage';
-import type { AcademicTask, AppView, DailyPlan, Subject } from '@/types/study';
+import { recordTopicRevision, toggleTopicCompleted } from '@/lib/subjects';
+import {
+  getTodayIsoDate,
+  postponeTaskByDays,
+  toggleTaskCompleted,
+} from '@/lib/tasks';
+import type {
+  AcademicTask,
+  AppView,
+  DailyPlan,
+  RewardsState,
+  SoundPreference,
+  StudyGoal,
+  StudyGoalStatus,
+  StudySessionKind,
+  StudySessionRecord,
+  Subject,
+} from '@/types/study';
 
 type EntryStage = 'landing' | 'signin' | 'app';
 
@@ -33,7 +71,19 @@ const VIEW_ORDER: readonly AppView[] = [
   'subjects',
   'tasks',
   'plan',
+  'rewards',
+  'analytics',
 ];
+
+function createRecordId(prefix: string): string {
+  if (
+    typeof globalThis.crypto !== 'undefined' &&
+    typeof globalThis.crypto.randomUUID === 'function'
+  ) {
+    return globalThis.crypto.randomUUID();
+  }
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
 
 export function App() {
   const [entryStage, setEntryStage] = useState<EntryStage>('landing');
@@ -47,6 +97,21 @@ export function App() {
   const [plan, setPlan] = useState<DailyPlan>(() =>
     reconcilePlanWithTasks(loadDailyPlan(), loadTasks()),
   );
+  const [sessions, setSessions] = useState<StudySessionRecord[]>(() =>
+    loadStudySessions(),
+  );
+  const [rewards, setRewards] = useState<RewardsState>(() =>
+    loadRewardsState(),
+  );
+  const [soundPrefs, setSoundPrefs] = useState<SoundPreference>(() =>
+    loadSoundPreference(),
+  );
+  const [goals, setGoals] = useState<StudyGoal[]>(() => loadStudyGoals());
+  const [soundBlocked, setSoundBlocked] = useState(false);
+  const [badgeToast, setBadgeToast] = useState<{
+    name: string;
+    xpAwarded: number;
+  } | null>(null);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [orbState, setOrbState] = useState<LiquidGlassOrbState>('idle');
   const orbTimersRef = useRef<number[]>([]);
@@ -110,9 +175,129 @@ export function App() {
     orbTimersRef.current.push(resetTimer);
   }
 
+  function runRewardsEvaluation(
+    nextSubjects: Subject[],
+    nextTasks: AcademicTask[],
+    nextSessions: StudySessionRecord[],
+    pendingEvents: Array<{ eventId: string; xp: number }> = [],
+    baseRewards: RewardsState = rewards,
+  ) {
+    const evalResult = evaluateRewardsUpdate({
+      currentState: baseRewards,
+      pendingEvents,
+      subjects: nextSubjects,
+      tasks: nextTasks,
+      sessions: nextSessions,
+    });
+    setRewards(evalResult.nextState);
+    recordPersistenceResult(saveRewardsState(evalResult.nextState));
+
+    if (evalResult.newlyUnlocked.length > 0) {
+      const latest =
+        evalResult.newlyUnlocked[evalResult.newlyUnlocked.length - 1];
+      setBadgeToast({
+        name: latest.badge.name,
+        xpAwarded: latest.unlock.xpAwarded,
+      });
+    }
+  }
+
+  function triggerWelcomeChimeOnce(pref = soundPrefs, forceReplay = false) {
+    if (!forceReplay && !shouldPlayWelcomeSound(pref)) {
+      return;
+    }
+    void playWelcomeSound(pref, { forceReplay }).then((result) => {
+      if (result.status === 'blocked') {
+        setSoundBlocked(true);
+      } else if (result.status === 'played') {
+        setSoundBlocked(false);
+      }
+    });
+  }
+
+  function handleToggleSoundEnabled() {
+    const nextPref: SoundPreference = {
+      ...soundPrefs,
+      enabled: !soundPrefs.enabled,
+    };
+    setSoundPrefs(nextPref);
+    recordPersistenceResult(saveSoundPreference(nextPref));
+    if (nextPref.enabled && shouldPlayWelcomeSound(nextPref)) {
+      triggerWelcomeChimeOnce(nextPref);
+    }
+  }
+
+  function handleToggleWelcomeDisabled() {
+    const nextPref: SoundPreference = {
+      ...soundPrefs,
+      welcomeDisabled: !soundPrefs.welcomeDisabled,
+    };
+    setSoundPrefs(nextPref);
+    recordPersistenceResult(saveSoundPreference(nextPref));
+  }
+
   function handleUpdateSubjects(nextSubjects: Subject[]) {
     setSubjects(nextSubjects);
     recordPersistenceResult(saveSubjects(nextSubjects));
+    runRewardsEvaluation(nextSubjects, tasks, sessions);
+  }
+
+  function handleToggleTopicCompleted(subjectId: string, topicId: string) {
+    const res = toggleTopicCompleted(subjects, subjectId, topicId);
+    if (!res.ok) return;
+    setSubjects(res.subjects);
+    recordPersistenceResult(saveSubjects(res.subjects));
+
+    const updatedTopic = res.subjects
+      .find((s) => s.id === subjectId)
+      ?.topics.find((t) => t.id === topicId);
+    const pendingEvents = updatedTopic?.completed
+      ? [buildTopicCompletionEvent(subjectId, topicId)]
+      : [];
+    runRewardsEvaluation(res.subjects, tasks, sessions, pendingEvents);
+  }
+
+  function handleRecordTopicRevision(
+    subjectId: string,
+    topicId: string,
+    nextRevisionDate?: string | null,
+  ) {
+    const revisedAt = new Date().toISOString();
+    const res = recordTopicRevision(
+      subjects,
+      subjectId,
+      topicId,
+      revisedAt,
+      nextRevisionDate,
+    );
+    if (!res.ok) return;
+    setSubjects(res.subjects);
+    recordPersistenceResult(saveSubjects(res.subjects));
+
+    const topicName =
+      res.subjects
+        .find((s) => s.id === subjectId)
+        ?.topics.find((t) => t.id === topicId)?.name ?? 'Topic revision';
+    const revisionSession: StudySessionRecord = {
+      id: createRecordId('rev'),
+      subjectId,
+      topicId,
+      title: `Revised: ${topicName}`,
+      minutes: 15,
+      kind: 'revision',
+      completedAt: revisedAt,
+      dateIso: revisedAt.slice(0, 10),
+    };
+    const nextSessions = [revisionSession, ...sessions];
+    setSessions(nextSessions);
+    recordPersistenceResult(saveStudySessions(nextSessions));
+
+    runRewardsEvaluation(res.subjects, tasks, nextSessions, [
+      {
+        eventId: `session:${revisionSession.id}`,
+        xp: XP_VALUES.revisionCompleted,
+      },
+    ]);
   }
 
   function handleUpdateTasks(nextTasks: AcademicTask[]) {
@@ -127,9 +312,121 @@ export function App() {
       setPlan(reconciled);
       const savedPlan = saveDailyPlan(reconciled);
       recordPersistenceResult(savedTasks && savedPlan);
-      return;
+    } else {
+      recordPersistenceResult(savedTasks);
     }
-    recordPersistenceResult(savedTasks);
+    runRewardsEvaluation(subjects, nextTasks, sessions);
+  }
+
+  function handleToggleTaskCompleted(taskId: string) {
+    const completedAt = new Date().toISOString();
+    const res = toggleTaskCompleted(tasks, taskId, completedAt);
+    if (!res.ok) return;
+    const updatedTask = res.tasks.find((t) => t.id === taskId);
+    const pendingEvents =
+      updatedTask && updatedTask.completed
+        ? [buildTaskCompletionEvent(updatedTask, completedAt.slice(0, 10))]
+        : [];
+
+    setTasks(res.tasks);
+    const savedTasks = saveTasks(res.tasks);
+    const reconciled = reconcilePlanWithTasks(plan, res.tasks);
+    setPlan(reconciled);
+    const savedPlan = saveDailyPlan(reconciled);
+    recordPersistenceResult(savedTasks && savedPlan);
+
+    runRewardsEvaluation(subjects, res.tasks, sessions, pendingEvents);
+  }
+
+  function handlePostponeTask(taskId: string) {
+    const res = postponeTaskByDays(tasks, taskId, 1);
+    if (!res.ok) return;
+    handleUpdateTasks(res.tasks);
+  }
+
+  function handleLogStudySession(input: {
+    subjectId: string;
+    taskId?: string | null;
+    topicId?: string | null;
+    title: string;
+    minutes: number;
+    kind: StudySessionKind;
+    markTaskDone?: boolean;
+  }) {
+    const completedAt = new Date().toISOString();
+    const newSession: StudySessionRecord = {
+      id: createRecordId('sess'),
+      subjectId: input.subjectId,
+      taskId: input.taskId ?? null,
+      topicId: input.topicId ?? null,
+      title: input.title,
+      minutes: Math.max(1, Math.round(input.minutes)),
+      kind: input.kind,
+      completedAt,
+      dateIso: getTodayIsoDate(),
+    };
+
+    const nextSessions = [newSession, ...sessions];
+    setSessions(nextSessions);
+    recordPersistenceResult(saveStudySessions(nextSessions));
+
+    let nextTasks = tasks;
+    const pendingEvents = [buildSessionRewardEvent(newSession)];
+
+    if (input.markTaskDone && input.taskId) {
+      const targetTask = tasks.find((t) => t.id === input.taskId);
+      if (targetTask && !targetTask.completed) {
+        const res = toggleTaskCompleted(tasks, targetTask.id, completedAt);
+        if (res.ok) {
+          nextTasks = res.tasks;
+          setTasks(nextTasks);
+          saveTasks(nextTasks);
+          const reconciled = reconcilePlanWithTasks(plan, nextTasks);
+          setPlan(reconciled);
+          saveDailyPlan(reconciled);
+          pendingEvents.push(
+            buildTaskCompletionEvent(targetTask, newSession.dateIso),
+          );
+        }
+      }
+    }
+
+    runRewardsEvaluation(subjects, nextTasks, nextSessions, pendingEvents);
+    scheduleTemporaryOrbState('success', 120, 1800);
+  }
+
+  function handleUpdateWeeklyGoal(minutes: number) {
+    const updatedRewards: RewardsState = {
+      ...rewards,
+      weeklyGoalMinutes: minutes,
+    };
+    runRewardsEvaluation(subjects, tasks, sessions, [], updatedRewards);
+  }
+
+  function handleAddGoal(input: {
+    title: string;
+    targetDate: string;
+    subjectId?: string | null;
+  }) {
+    const newGoal: StudyGoal = {
+      id: createRecordId('goal'),
+      title: input.title,
+      subjectId: input.subjectId ?? null,
+      targetDate: input.targetDate,
+      status: 'planned',
+      createdAt: new Date().toISOString(),
+    };
+    const nextGoals = [newGoal, ...goals];
+    setGoals(nextGoals);
+    recordPersistenceResult(saveStudyGoals(nextGoals));
+  }
+
+  function handleUpdateGoalStatus(goalId: string, status: StudyGoalStatus) {
+    const nextGoals = goals.map((g) =>
+      g.id === goalId ? { ...g, status } : g,
+    );
+    setGoals(nextGoals);
+    recordPersistenceResult(saveStudyGoals(nextGoals));
   }
 
   function handlePlanGenerationStart() {
@@ -155,7 +452,10 @@ export function App() {
     return (
       <LandingView
         counts={{ subjects: subjects.length, tasks: tasks.length }}
-        onGetStarted={() => setEntryStage('signin')}
+        onGetStarted={() => {
+          triggerWelcomeChimeOnce();
+          setEntryStage('signin');
+        }}
       />
     );
   }
@@ -165,6 +465,7 @@ export function App() {
       <SignInView
         onBack={() => setEntryStage('landing')}
         onSkip={() => {
+          triggerWelcomeChimeOnce();
           setNavState({ view: 'dashboard', shiftX: 0 });
           setEntryStage('app');
         }}
@@ -178,13 +479,48 @@ export function App() {
         activeView={activeView}
         onNavigate={handleNavigate}
         onOpenLanding={() => setEntryStage('landing')}
+        soundPrefs={soundPrefs}
+        soundBlocked={soundBlocked}
+        onToggleSoundEnabled={handleToggleSoundEnabled}
+        onToggleWelcomeDisabled={handleToggleWelcomeDisabled}
+        onEnableSoundPrompt={() => triggerWelcomeChimeOnce(soundPrefs, true)}
         counts={{
           subjects: subjects.length,
           topics: topicCount,
           tasks: tasks.length,
           allocatedMinutes: plan.totalAllocatedMinutes,
+          level: rewards.level,
+          totalXp: rewards.totalXp,
         }}
       >
+        {badgeToast && (
+          <div
+            role="status"
+            className="luminca-reveal mb-5 flex items-center justify-between gap-3 rounded-2xl border border-[#EADFA6] bg-[#FCF7DF] px-4 py-3 text-xs text-[#635116] shadow-xs"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex size-7 items-center justify-center rounded-lg border border-[#EADFA6] bg-[#FAF2CC] text-[#635116]">
+                <Award className="size-4" />
+              </span>
+              <div>
+                <span className="font-semibold text-[#252A36]">
+                  Achievement Unlocked: {badgeToast.name}
+                </span>
+                <span className="ml-2 font-mono font-medium text-[#226042]">
+                  +{badgeToast.xpAwarded} XP
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setBadgeToast(null)}
+              className="cursor-pointer rounded-md border border-[#EADFA6] bg-[#FFFFFF] px-2.5 py-1 text-[11px] font-medium text-[#252A36] hover:bg-[#FAF2CC]"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         {storageWarning && (
           <div
             role="alert"
@@ -218,6 +554,8 @@ export function App() {
               tasks={tasks}
               topicCount={topicCount}
               plan={plan}
+              sessions={sessions}
+              rewards={rewards}
               orbState={orbState}
               onNavigate={handleNavigate}
             />
@@ -226,6 +564,8 @@ export function App() {
             <SubjectsView
               subjects={subjects}
               onUpdateSubjects={handleUpdateSubjects}
+              onToggleTopicCompleted={handleToggleTopicCompleted}
+              onRecordTopicRevision={handleRecordTopicRevision}
               onNavigate={handleNavigate}
             />
           )}
@@ -234,6 +574,8 @@ export function App() {
               subjects={subjects}
               tasks={tasks}
               onUpdateTasks={handleUpdateTasks}
+              onToggleTaskCompleted={handleToggleTaskCompleted}
+              onPostponeTask={handlePostponeTask}
               onNavigate={handleNavigate}
             />
           )}
@@ -242,9 +584,34 @@ export function App() {
               subjects={subjects}
               tasks={tasks}
               plan={plan}
+              sessions={sessions}
               onUpdatePlan={handleUpdatePlan}
+              onLogSession={handleLogStudySession}
               onPlanGenerationStart={handlePlanGenerationStart}
               onPlanGenerationError={handlePlanGenerationError}
+              onNavigate={handleNavigate}
+            />
+          )}
+          {activeView === 'rewards' && (
+            <RewardsView
+              rewards={rewards}
+              subjects={subjects}
+              tasks={tasks}
+              sessions={sessions}
+              onUpdateWeeklyGoal={handleUpdateWeeklyGoal}
+              onNavigate={handleNavigate}
+            />
+          )}
+          {activeView === 'analytics' && (
+            <AnalyticsView
+              subjects={subjects}
+              tasks={tasks}
+              plan={plan}
+              sessions={sessions}
+              goals={goals}
+              rewards={rewards}
+              onAddGoal={handleAddGoal}
+              onUpdateGoalStatus={handleUpdateGoalStatus}
               onNavigate={handleNavigate}
             />
           )}

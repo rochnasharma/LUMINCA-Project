@@ -255,7 +255,14 @@ export function generateDailyPlan({
       : 0;
   const generatedAt = new Date().toISOString();
 
-  if (tasks.length === 0) {
+  const pendingTasks = tasks.filter(
+    (task) =>
+      !task.completed &&
+      Number.isFinite(task.estimatedMinutes) &&
+      task.estimatedMinutes > 0,
+  );
+
+  if (pendingTasks.length === 0) {
     return {
       availableMinutes: safeBudget,
       generatedAt,
@@ -265,11 +272,7 @@ export function generateDailyPlan({
     };
   }
 
-  const scored = tasks
-    .filter(
-      (task) =>
-        Number.isFinite(task.estimatedMinutes) && task.estimatedMinutes > 0,
-    )
+  const scored = pendingTasks
     .map((task) => scoreTask(task, subjects, safeBudget, todayIso))
     .sort(compareScoredTasks);
 

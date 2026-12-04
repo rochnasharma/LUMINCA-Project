@@ -9,6 +9,7 @@ import {
   Clock,
   Info,
   ListOrdered,
+  Play,
   SlidersHorizontal,
 } from 'lucide-react';
 import { ChromaticButton } from '@/components/chromatic-button';
@@ -23,13 +24,29 @@ import {
 } from '@/components/ui/card';
 import { generateDailyPlan, validateAvailableMinutes } from '@/lib/planner';
 import { cn } from '@/lib/utils';
-import type { AcademicTask, AppView, DailyPlan, Subject } from '@/types/study';
+import type {
+  AcademicTask,
+  AppView,
+  DailyPlan,
+  StudySessionKind,
+  StudySessionRecord,
+  Subject,
+} from '@/types/study';
 
 interface DailyPlanViewProps {
   subjects: Subject[];
   tasks: AcademicTask[];
   plan: DailyPlan;
+  sessions?: StudySessionRecord[];
   onUpdatePlan: (nextPlan: DailyPlan) => void;
+  onLogSession?: (input: {
+    subjectId: string;
+    taskId?: string | null;
+    title: string;
+    minutes: number;
+    kind: StudySessionKind;
+    markTaskDone?: boolean;
+  }) => void;
   onPlanGenerationStart?: () => void;
   onPlanGenerationError?: () => void;
   onNavigate: (view: AppView) => void;
@@ -41,7 +58,9 @@ export function DailyPlanView({
   subjects,
   tasks,
   plan,
+  sessions = [],
   onUpdatePlan,
+  onLogSession,
   onPlanGenerationStart,
   onPlanGenerationError,
   onNavigate,
@@ -50,6 +69,20 @@ export function DailyPlanView({
     plan.availableMinutes > 0 ? String(plan.availableMinutes) : '120',
   );
   const [inputError, setInputError] = useState<string | null>(null);
+  const [logSubjectId, setLogSubjectId] = useState<string>(
+    () => subjects[0]?.id ?? '',
+  );
+  const [logTitle, setLogTitle] = useState('');
+  const [logMinutes, setLogMinutes] = useState('30');
+  const [logKind, setLogKind] = useState<'study' | 'revision'>('study');
+  const [logError, setLogError] = useState<string | null>(null);
+  const [loggedConfirm, setLoggedConfirm] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (subjects.length > 0 && !subjects.some((s) => s.id === logSubjectId)) {
+      setLogSubjectId(subjects[0].id);
+    }
+  }, [subjects, logSubjectId]);
 
   useEffect(() => {
     if (plan.availableMinutes > 0) {
@@ -121,6 +154,31 @@ export function DailyPlanView({
 
     setInputError(null);
     runPlanGeneration(validation.minutes);
+  }
+
+  function handleCustomSessionSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!onLogSession) return;
+    if (!logSubjectId) {
+      setLogError('Select a subject first.');
+      return;
+    }
+    const mins = Number(logMinutes.trim());
+    if (!Number.isFinite(mins) || !Number.isInteger(mins) || mins <= 0) {
+      setLogError('Session duration must be a positive whole number of minutes.');
+      return;
+    }
+    const subjectName = subjectMap.get(logSubjectId) ?? 'Study';
+    const finalTitle = logTitle.trim() || `${subjectName} ${logKind === 'revision' ? 'Revision' : 'Study Session'}`;
+    onLogSession({
+      subjectId: logSubjectId,
+      title: finalTitle,
+      minutes: mins,
+      kind: logKind,
+    });
+    setLogTitle('');
+    setLogError(null);
+    setLoggedConfirm(`Logged ${mins}m ${logKind} session for ${subjectName}.`);
   }
 
   return (
@@ -480,18 +538,46 @@ export function DailyPlanView({
                             </div>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-1.5 border-t border-[#EAE4D9] pt-3">
-                            <span className="mr-1 text-[11px] font-medium text-[#5B6273]">
-                              Priority factors:
-                            </span>
-                            {item.reasons.map((reason) => (
-                              <span
-                                key={reason}
-                                className="rounded-md border border-[#E5DFD3] bg-[#F8F6F0] px-2 py-0.5 text-[11px] text-[#5B6273]"
-                              >
-                                {reason}
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#EAE4D9] pt-3">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="mr-1 text-[11px] font-medium text-[#5B6273]">
+                                Priority factors:
                               </span>
-                            ))}
+                              {item.reasons.map((reason) => (
+                                <span
+                                  key={reason}
+                                  className="rounded-md border border-[#E5DFD3] bg-[#F8F6F0] px-2 py-0.5 text-[11px] text-[#5B6273]"
+                                >
+                                  {reason}
+                                </span>
+                              ))}
+                            </div>
+
+                            {onLogSession && (
+                              <Button
+                                type="button"
+                                size="xs"
+                                onClick={() =>
+                                  onLogSession({
+                                    subjectId: task.subjectId,
+                                    taskId: task.id,
+                                    title: task.title,
+                                    minutes: item.allocatedMinutes,
+                                    kind:
+                                      task.type === 'Assignment'
+                                        ? 'assignment'
+                                        : task.type === 'Quiz'
+                                          ? 'quiz'
+                                          : 'study',
+                                    markTaskDone: true,
+                                  })
+                                }
+                                className="h-8 bg-[#226042] px-3 text-xs font-medium text-white hover:bg-[#1A4B33]"
+                              >
+                                <CheckCircle2 className="size-3.5" />
+                                <span>Mark Block Complete (+XP)</span>
+                              </Button>
+                            )}
                           </div>
                         </CardContent>
                       </Card>
@@ -552,6 +638,151 @@ export function DailyPlanView({
             </section>
           )}
         </div>
+      )}
+
+      {/* Manual Study / Revision Session Logger */}
+      {subjects.length > 0 && onLogSession && (
+        <Card className="luminca-glass-card">
+          <CardHeader className="border-b border-[#EAE4D9] pb-4">
+            <CardTitle className="flex items-center gap-2 text-base text-[#252A36]">
+              <Play className="size-4 text-[#226042]" />
+              <span>Log Completed Study or Revision Session</span>
+            </CardTitle>
+            <CardDescription className="text-xs text-[#5B6273]">
+              Record completed study blocks directly to update XP, streaks,
+              analytics, and your weekly report.
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent className="space-y-4">
+            <form
+              onSubmit={handleCustomSessionSubmit}
+              noValidate
+              className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end"
+            >
+              <div className="space-y-1 sm:col-span-3">
+                <label
+                  htmlFor="session-subject-select"
+                  className="block text-xs font-medium text-[#252A36]"
+                >
+                  Subject
+                </label>
+                <select
+                  id="session-subject-select"
+                  value={logSubjectId}
+                  onChange={(e) => setLogSubjectId(e.target.value)}
+                  className="luminca-input h-9 w-full rounded-lg px-2.5 text-xs"
+                >
+                  {subjects.map((subject) => (
+                    <option key={subject.id} value={subject.id}>
+                      {subject.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1 sm:col-span-4">
+                <label
+                  htmlFor="session-title-input"
+                  className="block text-xs font-medium text-[#252A36]"
+                >
+                  Session focus
+                </label>
+                <input
+                  id="session-title-input"
+                  type="text"
+                  value={logTitle}
+                  onChange={(e) => setLogTitle(e.target.value)}
+                  placeholder="e.g. Calculus practice problems"
+                  className="luminca-input h-9 w-full rounded-lg px-2.5 text-xs placeholder:text-[#8A909E]"
+                />
+              </div>
+
+              <div className="space-y-1 sm:col-span-2">
+                <label
+                  htmlFor="session-minutes-input"
+                  className="block text-xs font-medium text-[#252A36]"
+                >
+                  Minutes
+                </label>
+                <input
+                  id="session-minutes-input"
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={logMinutes}
+                  onChange={(e) => {
+                    setLogMinutes(e.target.value);
+                    if (logError) setLogError(null);
+                  }}
+                  className="luminca-input h-9 w-full rounded-lg px-2.5 font-mono text-xs"
+                />
+              </div>
+
+              <div className="space-y-1 sm:col-span-3">
+                <span className="block text-xs font-medium text-[#252A36]">
+                  Type &amp; Action
+                </span>
+                <div className="flex gap-1.5">
+                  <select
+                    aria-label="Session kind"
+                    value={logKind}
+                    onChange={(e) =>
+                      setLogKind(e.target.value as 'study' | 'revision')
+                    }
+                    className="luminca-input h-9 rounded-lg px-2 text-xs"
+                  >
+                    <option value="study">Study</option>
+                    <option value="revision">Revision</option>
+                  </select>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    className="h-9 flex-1 bg-[#252A36] px-3 text-xs text-[#FAF8F4] hover:bg-[#353C4D]"
+                  >
+                    Log (+XP)
+                  </Button>
+                </div>
+              </div>
+            </form>
+
+            {logError && (
+              <p className="text-xs text-[#B4362B]">{logError}</p>
+            )}
+            {loggedConfirm && (
+              <p className="text-xs font-medium text-[#226042]">
+                {loggedConfirm}
+              </p>
+            )}
+
+            {sessions.length > 0 && (
+              <div className="space-y-2 border-t border-[#EAE4D9] pt-3">
+                <div className="text-xs font-medium text-[#5B6273]">
+                  Recent completed sessions ({sessions.length} total)
+                </div>
+                <ul className="space-y-1.5">
+                  {sessions.slice(0, 4).map((sess) => (
+                    <li
+                      key={sess.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#EAE4D9] bg-[#F8F6F0] px-3 py-2 text-xs"
+                    >
+                      <span className="font-medium text-[#252A36]">
+                        {sess.title}{' '}
+                        <span className="font-normal text-[#5B6273]">
+                          · {subjectMap.get(sess.subjectId) ?? 'Subject'} (
+                          {sess.kind})
+                        </span>
+                      </span>
+                      <span className="font-mono text-[#226042]">
+                        {sess.minutes}m · {sess.dateIso}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       )}
     </div>
   );
