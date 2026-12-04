@@ -259,3 +259,59 @@ export function sortTasksByDeadline(tasks: AcademicTask[]): AcademicTask[] {
     return a.title.localeCompare(b.title);
   });
 }
+
+export type TaskImportanceFilter = 'All' | ImportanceLevel;
+
+export function filterTasks(
+  tasks: AcademicTask[],
+  filter: TaskImportanceFilter,
+  query: string,
+  subjectNamesById: ReadonlyMap<string, string>,
+): AcademicTask[] {
+  const normalizedQuery = query.trim().toLowerCase();
+  return tasks.filter((task) => {
+    if (filter !== 'All' && task.importance !== filter) {
+      return false;
+    }
+    if (!normalizedQuery) {
+      return true;
+    }
+    const subjectName = (subjectNamesById.get(task.subjectId) ?? '').toLowerCase();
+    return (
+      task.title.toLowerCase().includes(normalizedQuery) ||
+      subjectName.includes(normalizedQuery) ||
+      task.type.toLowerCase().includes(normalizedQuery)
+    );
+  });
+}
+
+export function summarizeTasks(
+  tasks: AcademicTask[],
+  todayIso = getTodayIsoDate(),
+): {
+  activeCount: number;
+  dueThisWeekCount: number;
+  highImportanceCount: number;
+  totalEstimatedMinutes: number;
+} {
+  let dueThisWeekCount = 0;
+  let highImportanceCount = 0;
+  let totalEstimatedMinutes = 0;
+
+  for (const task of tasks) {
+    totalEstimatedMinutes += task.estimatedMinutes;
+    if (task.importance === 'High') {
+      highImportanceCount += 1;
+    }
+    if (isValidIsoDate(task.dueDate) && getCalendarDayDiff(task.dueDate, todayIso) <= 7) {
+      dueThisWeekCount += 1;
+    }
+  }
+
+  return {
+    activeCount: tasks.length,
+    dueThisWeekCount,
+    highImportanceCount,
+    totalEstimatedMinutes,
+  };
+}

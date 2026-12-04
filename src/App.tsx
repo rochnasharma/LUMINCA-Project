@@ -7,14 +7,14 @@ import {
   useState,
 } from 'react';
 import { AlertCircle, X } from 'lucide-react';
-import { LogoIntroOverlay } from '@/components/intro/LogoIntroOverlay';
 import { AppShell } from '@/components/layout/AppShell';
 import type { LiquidGlassOrbState } from '@/components/liquid-glass-orb';
 import { DailyPlanView } from '@/components/views/DailyPlanView';
 import { DashboardView } from '@/components/views/DashboardView';
+import { LandingView } from '@/components/views/LandingView';
+import { SignInView } from '@/components/views/SignInView';
 import { SubjectsView } from '@/components/views/SubjectsView';
 import { TasksView } from '@/components/views/TasksView';
-import { hasSeenIntroInSession } from '@/lib/intro';
 import {
   loadDailyPlan,
   loadSubjects,
@@ -26,6 +26,8 @@ import {
 } from '@/lib/storage';
 import type { AcademicTask, AppView, DailyPlan, Subject } from '@/types/study';
 
+type EntryStage = 'landing' | 'signin' | 'app';
+
 const VIEW_ORDER: readonly AppView[] = [
   'dashboard',
   'subjects',
@@ -34,9 +36,7 @@ const VIEW_ORDER: readonly AppView[] = [
 ];
 
 export function App() {
-  const [showIntro, setShowIntro] = useState<boolean>(
-    () => !hasSeenIntroInSession(),
-  );
+  const [entryStage, setEntryStage] = useState<EntryStage>('landing');
   const [navState, setNavState] = useState<{ view: AppView; shiftX: number }>({
     view: 'dashboard',
     shiftX: 0,
@@ -59,10 +59,6 @@ export function App() {
   }, []);
 
   useEffect(() => clearOrbTimers, [clearOrbTimers]);
-
-  const handleIntroComplete = useCallback(() => {
-    setShowIntro(false);
-  }, []);
 
   const handleNavigate = useCallback((nextView: AppView) => {
     setNavState((prev) => {
@@ -155,13 +151,33 @@ export function App() {
     scheduleTemporaryOrbState('success', 320, 1800);
   }
 
+  if (entryStage === 'landing') {
+    return (
+      <LandingView
+        counts={{ subjects: subjects.length, tasks: tasks.length }}
+        onGetStarted={() => setEntryStage('signin')}
+      />
+    );
+  }
+
+  if (entryStage === 'signin') {
+    return (
+      <SignInView
+        onBack={() => setEntryStage('landing')}
+        onSkip={() => {
+          setNavState({ view: 'dashboard', shiftX: 0 });
+          setEntryStage('app');
+        }}
+      />
+    );
+  }
+
   return (
     <>
-      {showIntro && <LogoIntroOverlay onComplete={handleIntroComplete} />}
-
       <AppShell
         activeView={activeView}
         onNavigate={handleNavigate}
+        onOpenLanding={() => setEntryStage('landing')}
         counts={{
           subjects: subjects.length,
           topics: topicCount,
@@ -172,17 +188,17 @@ export function App() {
         {storageWarning && (
           <div
             role="alert"
-            className="luminca-reveal mb-6 flex items-start justify-between gap-3 rounded-xl border border-amber-400/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200"
+            className="luminca-reveal mb-6 flex items-start justify-between gap-3 rounded-xl border border-[#F6D09B] bg-[#FDE6C4]/80 px-4 py-3 text-xs text-[#965710]"
           >
             <div className="flex items-start gap-2">
-              <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-300" />
+              <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#965710]" />
               <span>{storageWarning}</span>
             </div>
             <button
               type="button"
               onClick={() => setStorageWarning(null)}
               aria-label="Dismiss storage warning"
-              className="rounded p-1 text-amber-200 transition-colors duration-200 hover:bg-amber-400/15"
+              className="rounded p-1 text-[#965710] transition-colors duration-200 hover:bg-[#F6D09B]/40"
             >
               <X className="size-3.5" />
             </button>

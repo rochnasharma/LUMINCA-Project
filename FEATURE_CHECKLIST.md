@@ -7,7 +7,7 @@
 |---|---|---|---|
 | M1-01 | Documentation suite (`PRODUCT_BRIEF.md`, `IMPLEMENTATION_PLAN.md`, `BUILD_LOG.md`, `FEATURE_CHECKLIST.md`, `design.md`, `flow.md`) | Done | Verified present in `/Users/rochnasharma/LUMINCA` |
 | M1-02 | Vite + React + TypeScript + Tailwind CSS + minimal shadcn/ui + ReactDrops setup | Done | `npm run typecheck` (0 errors) and `npm run build` passed after storage/dashboard refinement |
-| M1-03 | Responsive dark navy / midnight-blue shell (`1440px`, `768px`, `390px`) | Partial | Code & responsive Tailwind classes + Bubble UI left-rail implemented in `AppShell.tsx` and verified in build (`tsc` / `vite build`); automated live Chrome DevTools screenshots/console inspection blocked (`DevToolsActivePort` ENOENT) |
+| M1-03 | Responsive light cream & pastel shell (`1440px`, `768px`, `390px`) with preserved Bubble UI (`data-theme="light"`) | Partial | Warm cream/pastel tokens (`src/index.css`), Landing/Sign-In flow (`LandingView.tsx`, `SignInView.tsx`), light `AppShell.tsx` + `LIGHT_BUBBLE_MATERIAL` implemented & verified in `tsc` / `vite build`; automated Chrome screenshots/console inspection blocked (`DevToolsActivePort` ENOENT) |
 
 ## 2. Must-Have Group 1 — Subjects, Topics & Confidence
 | ID | Requirement | Status | Verification Evidence |
@@ -46,6 +46,9 @@
 | INT-04 | Complete 17-step QA user journey, reload persistence & functional edge cases | Done | Verified programmatically across all 17 steps (2 subjects, topics/confidence, Assignment/Quiz/Study Task, 120m cap, simulated browser reload, regeneration) in `src/__tests__/qa-user-journey.test.ts` |
 | QA-01 | Live Chrome interactive viewport, animation & console verification (`1440px`/`768px`/`390px`) | Partial | CSS reduced-motion & zero-microphone guards verified (`intro-and-orb.test.ts`), WebGL configs & fallbacks audited; live Chrome console/screenshots blocked (`DevToolsActivePort` ENOENT) |
 | QA-02 | Vercel / Netlify deployment preparation & production preview verification | Done | `vercel.json` & `netlify.toml` configured with SPA fallbacks; zero `.env`/secret exposure confirmed; `vite build` & `vite preview` static asset checks verified |
+| ENH-01 | Site-wide warm cream & pastel colour transformation (`reference/new-theme-tokens.md`) | Done | Updated `index.html`, `src/index.css`, `AppShell.tsx`, `DashboardView.tsx`, `SubjectsView.tsx`, `TasksView.tsx`, `DailyPlanView.tsx`, `LandingView.tsx`, `SignInView.tsx` |
+| ENH-02 | New Landing page (`LiquidGlassLogo` light showcase, 3 Must-have highlights, CTA) & Optional Sign-In screen with `"Skip for now"` | Done | Implemented `LandingView.tsx` & `SignInView.tsx` (email/password validation, visibility toggle, honest unconfigured-auth status notice, mandatory Skip path preserving `localStorage`) wired in `src/App.tsx` |
+| ENH-03 | StudySync-adapted Academic Tasks KPI strip, importance filter pills & real-time search | Done | Adapted in `TasksView.tsx` & pure helpers (`filterTasks`, `summarizeTasks`) verified in `src/__tests__/tasks.test.ts` |
 
 ## 6. Final Must-Have Feature Summary (`Done` / `Partial` / `Cut`)
 | Scope Group | Final Status | Evidence |

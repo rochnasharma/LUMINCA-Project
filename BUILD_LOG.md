@@ -18,7 +18,8 @@
 | 2026-12-04 | Visual Layer 1 & 2 — Liquid Glass Logo & Orb Integration | `9984922` | Added `/logo.svg`, `LogoIntroOverlay` (`LiquidGlassLogo`), and `DashboardView` `LiquidGlassOrb` (`npm test` `19/19`, `typecheck`, `vite build` passed). |
 | 2026-12-04 | Visual Layer 3 — Bubble UI & Left-Side Integration | `4827dd0` | Installed official `soap-bubble` registry & `html-to-image`; integrated left-rail `SoapBubbleMaterial` (`npm test` `22/22`, `typecheck`, `vite build` passed). |
 | 2026-12-04 | Final Visual Refinement & Animation Consistency | `65fab28` | Standardized glass cards, directional view transitions (`220ms`), input focus rings, and responsive alignment (`npm test` `22/22`, `typecheck`, `vite build` passed). |
-| 2026-12-04 | Final MVP Testing, Deployment Prep & Submission Docs | `83958ca` | Added `qa-user-journey.test.ts`, `vercel.json`, `netlify.toml`, `README.md`, and updated all 7 docs (`npm test` `24/24`, `typecheck`, `vite build` passed). |
+| 2026-12-04 | Final MVP Testing, Deployment Prep & Submission Docs | `83958ca` / `5e68e7e` | Added `qa-user-journey.test.ts`, `vercel.json`, `netlify.toml`, `README.md`, and complete per-session ledger (`npm test` `24/24`, `typecheck`, `vite build` passed). |
+| 2026-12-04 | Website Enhancement — StudySync Adaptation, Light Pastel Theme & Landing/Sign-In | `main` *(this release)* | Extracted template & StudySync tokens; transformed theme to warm cream/pastel with `LIGHT_BUBBLE_MATERIAL` (`data-theme="light"`); added `LandingView`, `SignInView` (mandatory Skip), and `TasksView` KPIs/filter/search (`25/25` tests, `tsc`, `vite build` passing). |
 
 ---
 
@@ -154,4 +155,16 @@
 - **How the issue was fixed**: Updated `vercel.json` rewrite pattern to `/((?!assets/|logo\.svg).*)` so static JS/CSS/SVG assets are never rewritten to `index.html`; verified `dist/` outputs directly on disk and recorded pending manual browser/deploy/hallway checks transparently.
 - **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`, `npm ls --depth=0`, env/secret `grep` scan
 - **Actual result**: `24/24` tests passed (`89.83ms`); `0` TS errors; `vite build` succeeded (`878ms`).
-- **Git commit hash**: `83958ca`
+- **Git commit hash**: `83958ca` (followed by `5e68e7e` completing Part 3/5 `BUILD_LOG.md` & `README.md` ledger)
+
+### Session 12 — Complete Website Enhancement: StudySync Adaptation, Light Pastel Theme & Landing/Sign-In (`2026-12-04`)
+- **Milestone**: Complete Website Enhancement (`StudySync` Patterns + Warm Cream & Pastel Template + Landing & Optional Sign-In)
+- **Prompt used**: `# LUMINCA — COMPLETE WEBSITE ENHANCEMENT (STUDYSYNC REFERENCE + NEW DESIGN TEMPLATE + OPTIONAL SIGN-IN)` + user-uploaded StudySync (`#\/assignments`) & Lumica light template screenshots
+- **Goal**: Preserve all existing functionality, deterministic prioritisation, `LiquidGlassLogo`, `LiquidGlassOrb`, and Bubble UI left rail while transforming the entire website to the warm cream/pastel palette, adding `LandingView` and optional `SignInView` (with mandatory `Skip for now`), and adapting StudySync KPI/filter/search ergonomics into `TasksView`.
+- **Files changed**: `reference/studysync-analysis.md`, `reference/new-theme-tokens.md`, `public/logo-mark.svg`, `index.html`, `src/index.css`, `src/App.tsx`, `src/lib/tasks.ts`, `src/components/layout/AppShell.tsx`, `src/components/views/LandingView.tsx`, `src/components/views/SignInView.tsx`, `src/components/views/DashboardView.tsx`, `src/components/views/SubjectsView.tsx`, `src/components/views/TasksView.tsx`, `src/components/views/DailyPlanView.tsx`, `src/__tests__/tasks.test.ts`, `design.md`, `flow.md`, `FEATURE_CHECKLIST.md`, `README.md`, `BUILD_LOG.md`
+- **What worked**: `LIGHT_BUBBLE_MATERIAL` (`environment: 'soft'`, `data-theme="light"`) activated cleanly without modifying Bubble UI source shaders; `LiquidGlassLogo` light showcase uses dedicated dark-ink `public/logo-mark.svg` fallback; `TasksView` real KPI summary cards, importance filters, and search work cleanly over saved tasks; `25/25` unit & QA tests pass.
+- **What broke**: Chrome DevTools MCP could not connect (`DevToolsActivePort` `ENOENT`), so live browser screenshots and runtime WebGL console output across `1440px`/`768px`/`390px` could not be captured automatically. Additionally, earlier StudySync inspection noted that only `#/assignments` was uploaded; unseen StudySync routes were excluded rather than invented.
+- **How the issue was fixed**: Reported Chrome remote-debugging block transparently and documented only directly observed reference patterns in `reference/studysync-analysis.md`.
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
+- **Actual result**: `25/25` tests passing, `0` TypeScript errors, `vite build` succeeded cleanly.
+- **Git commit hash**: Committed on `main` immediately following `5e68e7e`

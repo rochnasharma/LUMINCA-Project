@@ -4,8 +4,10 @@ import { loadTasks, saveTasks, STORAGE_KEYS } from '../lib/storage.ts';
 import {
   addTask,
   deleteTask,
+  filterTasks,
   getDeadlineInfo,
   sortTasksByDeadline,
+  summarizeTasks,
   updateTask,
 } from '../lib/tasks.ts';
 import type { AcademicTask, Subject } from '../types/study.ts';
@@ -210,4 +212,53 @@ test('Task persistence: saveTasks and loadTasks round-trip cleanly via localStor
       (globalThis as { window?: unknown }).window = previousWindow;
     }
   }
+});
+
+test('Task filtering and KPI summary compute accurate subsets and study loads', () => {
+  const tasks: AcademicTask[] = [
+    {
+      id: 't1',
+      title: 'Calculus Worksheet',
+      subjectId: 'sub-math',
+      type: 'Assignment',
+      dueDate: '2026-12-06',
+      estimatedMinutes: 60,
+      importance: 'High',
+    },
+    {
+      id: 't2',
+      title: 'Tree Traversal Quiz Prep',
+      subjectId: 'sub-dsa',
+      type: 'Quiz',
+      dueDate: '2026-12-10',
+      estimatedMinutes: 30,
+      importance: 'Medium',
+    },
+    {
+      id: 't3',
+      title: 'Matrix Proofs Reading',
+      subjectId: 'sub-math',
+      type: 'Study Task',
+      dueDate: '2026-12-20',
+      estimatedMinutes: 45,
+      importance: 'Low',
+    },
+  ];
+  const subjectNames = new Map(SAMPLE_SUBJECTS.map((s) => [s.id, s.name]));
+
+  assert.equal(filterTasks(tasks, 'All', '', subjectNames).length, 3);
+  assert.deepEqual(
+    filterTasks(tasks, 'High', '', subjectNames).map((t) => t.id),
+    ['t1'],
+  );
+  assert.deepEqual(
+    filterTasks(tasks, 'All', 'linear', subjectNames).map((t) => t.id),
+    ['t1', 't3'],
+  );
+
+  const summary = summarizeTasks(tasks, '2026-12-04');
+  assert.equal(summary.activeCount, 3);
+  assert.equal(summary.dueThisWeekCount, 2); // Dec 6 (+2d) and Dec 10 (+6d); Dec 20 is +16d
+  assert.equal(summary.highImportanceCount, 1);
+  assert.equal(summary.totalEstimatedMinutes, 135);
 });
