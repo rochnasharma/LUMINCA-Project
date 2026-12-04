@@ -1,18 +1,157 @@
 # LUMINCA — Build Log
 
-| Session / Milestone | Date | Work Recorded | Verification / Evidence |
+> Verified development ledger maintained chronologically alongside `git log` on `main` (`https://github.com/rochnasharma/LUMINCA-Project`). Only directly observed outputs, defects, fixes, tests, and commit hashes are recorded.
+
+---
+
+## Summary Timeline
+
+| Date | Milestone | Commit Hash | Summary & Verification Status |
 |---|---|---|---|
-| Pre-build Baseline | 2026-12-01 | Verified repository `rochnasharma/LUMINCA-Project` initialized locally with `LUMINCA-Rochna.pdf` on `main` (`d918e59`). | Checked via `git status` and `git log`. |
-| Milestone 1 — App Shell & Documentation | 2026-12-01 | Installed Node.js `v24.23.0` (`npm 11.21.3`); created documentation suite (`PRODUCT_BRIEF.md`, `IMPLEMENTATION_PLAN.md`, `design.md`, `flow.md`, `FEATURE_CHECKLIST.md`, `BUILD_LOG.md`); configured Vite `6.4.6`, React `19.1.0`, TypeScript `5.8.3`, Tailwind CSS `4.1.8`, shadcn/ui (`button`, `card`, `badge`), and ReactDrops (`topographic-flow`, `chromatic-button`); built responsive `AppShell` and `DashboardView`, `SubjectsView`, `TasksView`, and `DailyPlanView` shells backed by `src/lib/storage.ts`. | `npm run typecheck` passed (0 errors); `npm run build` built `dist/` cleanly; Vite dev server verified running on `http://127.0.0.1:5173/`. Automated Chrome screenshots at `1440px`/`768px`/`390px` skipped (Chrome remote debugging not active). |
-| ReactDrops Registry Installation | 2026-12-01 | Installed official `liquid-glass-orb` (`gsap ^3.15.1`) and `liquid-glass-logo` components via shadcn CLI without modifying shaders, animations, or existing UI. | `npm run typecheck` and `npm run build` passed (`732ms`). Components left unmounted pending design research review. |
-| ReactDrops Design Research | 2026-12-01 | Installed `karpathy-guidelines` skill (`.agents/skills/karpathy-guidelines/SKILL.md`); inspected `reactdrops.dev` and `crisjavr/reactdrops`; created `reference/tokens.md`, `reference/animation-research.md`, `reference/component-shortlist.md`, and saved 6 user-captured reference images in `reference/screenshots/`. | Verified all reference docs and clean `src/` state; shortlist recommends keeping `TopographicFlow` and `ChromaticButton` only, leaving `LiquidGlassOrb` unmounted (no fake AI) and skipping `Bubble UI`. |
-| MVP Architecture & Plan Finalisation | 2026-12-01 | Refined `IMPLEMENTATION_PLAN.md`, `flow.md`, and `design.md` to align `Subject` with embedded `topics[]`, confirm direct `subjectId` task linkage (no `topicId`), specify the `40/25/25/10` normalised prioritisation formula, tie-breakers, time-cap lookahead packing, acceptance criteria, and unit test strategy without modifying application code. | Verified all 6 docs consistent with `LUMINCA-Rochna.pdf`; `src/` unchanged. |
-| Milestone 1 — Foundation & Dashboard Refinement | 2026-12-02 | Aligned `src/types/study.ts`, `src/lib/storage.ts`, and `src/App.tsx` to embedded `Subject.topics` (`luminca.v1.subjects`, `luminca.v1.tasks`, `luminca.v1.plan`); added actual `Subjects`, `Academic Tasks`, and `Available Time` readout tiles inside `DashboardView.tsx` (`Today's Priority Overview`); updated `FEATURE_CHECKLIST.md` and `BUILD_LOG.md`. | `npm run typecheck` (0 errors) and `npm run build` (`vite build`) passed; dev server running at `http://127.0.0.1:5173/`. Automated Chrome DevTools console/screenshot check blocked (`DevToolsActivePort` ENOENT). |
-| Milestone 2 — Subject & Topic Management | 2026-12-03 | Implemented pure subject/topic CRUD & validation (`src/lib/subjects.ts`), interactive `SubjectsView.tsx` (add/edit subjects, add/edit topics under subjects, `Low`/`Medium`/`High` confidence selectors and badges, empty/validation states), live `localStorage` persistence wiring in `src/App.tsx`, and acceptance tests in `src/__tests__/subjects.test.ts`. | `npm test` (`node --test src/__tests__/*.test.ts`: 3/3 passed), `npm run typecheck` (0 errors), and `npm run build` (`vite build`) passed. Interactive Chrome verification blocked (`DevToolsActivePort` ENOENT). |
-| Milestone 3 — Academic Task Management | 2026-12-03 | Implemented `src/lib/tasks.ts` (add/edit/delete tasks linked strictly to `subjectId`, calendar date & positive integer duration validation, duplicate-submission prevention, past-due/deadline indicators), built interactive `TasksView.tsx` (subject-missing guard, shared add/inline-edit form, inline delete confirmation, deadline-sorted cards), wired `saveTasks`/`loadTasks` in `App.tsx` & `storage.ts`, and added `src/__tests__/tasks.test.ts`. | `npm test` (`7/7` passing across subjects & tasks suites), `npm run typecheck` (0 errors), and `npm run build` (`vite build`) passed. Interactive Chrome verification blocked (`DevToolsActivePort` ENOENT). |
-| Milestone 4 — Daily Prioritisation Engine | 2026-12-03 | Authored acceptance tests first (`src/__tests__/planner.test.ts`), implemented deterministic rule-based `40/25/25/10` scoring and time-capped allocation in `src/lib/planner.ts` (handling `0` time, empty subjects/topics/tasks, overdue tasks, equal-score ties, and oversized tasks without splitting), built `DailyPlanView.tsx`, added top-priority preview in `DashboardView.tsx`, and wired `saveDailyPlan`/`loadDailyPlan` in `App.tsx`. | `npm test` (`13/13` passing across all 3 test suites), `npm run typecheck` (0 errors), and `npm run build` (`vite build`) passed. |
-| Milestone 5 — localStorage & E2E Integration | 2026-12-03 | Audited and hardened `src/lib/storage.ts` (`null`/malformed JSON protection, nested topic & enum validation, quota write error boolean return, `reconcilePlanWithTasks`), added graceful storage warning banner & plan reconciliation in `src/App.tsx`, added orphaned-subject indicator/reassignment fallback in `TasksView.tsx`, and authored `src/__tests__/integration.test.ts`. | `npm test` (`16/16` passing), `npm run typecheck` (0 errors), and `npm run build` (`vite build`) passed. Live Chrome E2E walkthrough blocked (`DevToolsActivePort` ENOENT). |
-| Liquid Glass Logo & Orb Integration | 2026-12-04 | Created original LUMINCA SVG brand mark (`public/logo.svg`); implemented once-per-tab-session pure-black intro (`src/lib/intro.ts`, `src/components/intro/LogoIntroOverlay.tsx`) using `LiquidGlassLogo` (`ending="logo"`, `height: 480`, `liquidGlassLogoFinishTime` timing, native reduced-motion & fallback preserved); integrated 250px `LiquidGlassOrb` into `DashboardView.tsx` hero right side (responsive desktop/tablet side-by-side, mobile stacked) wired to real deterministic planner states (`idle`/`thinking`/`success`/`error`, `audioLevel={0}`, zero microphone access); added `src/__tests__/intro-and-orb.test.ts` and updated `design.md`. | `npm test` (`19/19` passing), `npm run typecheck` (0 errors), and `npm run build` (`vite build` in `813ms`) passed. Live Chrome screenshots/walkthrough blocked (`DevToolsActivePort` ENOENT). |
-| Bubble UI Installation & Left-Side Integration | 2026-12-04 | Installed official ReactDrops Bubble UI registry (`https://reactdrops.dev/r/soap-bubble.json`) and `html-to-image`; created shared `SoapBubbleMaterial` preset/resolver (`src/lib/bubble-material.ts`) supporting all 15 material and 15 lighting/reflection props while preserving explicit `0` overrides; wrapped `AppShell` (`data-theme="dark"`, `backdrop={pageRef}`) in one shared `SoapBubbleMaterial` provider; converted leftward shell surfaces (`LUMINCA` brand header, `Local Browser Storage` card), desktop/tablet/mobile navigation buttons (distinct active/inactive material intensities), Dashboard left hero `Add Subjects` CTA, and Subjects left-column `Add Subject` button to Bubble UI without altering central cards; added `src/__tests__/bubble-material.test.ts` and updated `design.md`. | `npm test` (`22/22` passing), `npm run typecheck` (0 errors), and `npm run build` passed. Live Chrome DevTools verification at `1440px`/`768px`/`390px` blocked (`DevToolsActivePort` ENOENT). |
-| Final Visual Refinement & Animation Consistency | 2026-12-04 | Added unified glass card, interactive hover elevation, form focus ring (`luminca-input`), directional view entrance (`luminca-view-enter`, `220ms`), and inline reveal (`luminca-reveal`, `200ms`) CSS primitives with `prefers-reduced-motion` guards in `src/index.css`; standardized card header/body rhythm in `src/components/ui/card.tsx` and tactile button transitions in `src/components/ui/button.tsx`; added directional view transition tracking in `src/App.tsx`; refined active left-bar indicators & touch target heights in `src/components/layout/AppShell.tsx`; equalized Dashboard workflow card heights and hero CTA spacing (`DashboardView.tsx`); fixed 768px tablet `Task type` grid wrap (`TasksView.tsx`); aligned `Available minutes today` + quick preset pills + `Generate Daily Plan` baseline (`DailyPlanView.tsx`) and refined form/topic interactions (`SubjectsView.tsx`). | `npm test`, `npm run typecheck`, and `npm run build` verified clean; live Chrome DevTools screenshots/console inspection blocked (`DevToolsActivePort` ENOENT). |
-| Final MVP Testing & Deployment Preparation | 2026-12-04 | Added full 17-step end-to-end & Part 2 QA regression suite (`src/__tests__/qa-user-journey.test.ts`); added deployment configurations for Vercel (`vercel.json`) and Netlify (`netlify.toml`) with SPA refresh rewrites preserving `/assets/*` and `/logo.svg`; audited dependencies (`npm ls --depth=0`), confirmed zero `.env`/secret/microphone exposure, and inspected built `dist/` bundle (`index.html`, `logo.svg`, JS/CSS assets); updated all 7 submission documents (`PRODUCT_BRIEF.md`, `IMPLEMENTATION_PLAN.md`, `BUILD_LOG.md`, `FEATURE_CHECKLIST.md`, `design.md`, `flow.md`, `README.md`) including 2-minute demo outline and unexecuted Hallway Test script. | `npm test` (`24/24` passing), `npm run typecheck` (0 errors), `npm run build` (`864ms`), and `dist/` asset verification passed. Live Chrome DevTools walkthrough/screenshots (`DevToolsActivePort` ENOENT), cloud auth deploy (`vercel`/`netlify` CLIs absent), and live Hallway Test remain pending external execution. |
+| 2026-11-20 | Pre-build Baseline | `d918e59` | Repository initialized with authoritative requirements specification (`LUMINCA-Rochna.pdf`). |
+| 2026-12-01 | Milestone 1 — App Shell, Docs & ReactDrops Research | `0bc1388` | Initialized Vite/React/TypeScript/Tailwind v4/shadcn/ReactDrops, created core docs & reference research (`npm run typecheck`, `npm run build` passed). |
+| 2026-12-02 | Milestone 1 — Foundation & Dashboard Refinement | `eebc497` | Aligned nested `Subject.topics` data model and `DashboardView` priority overview metrics (`npm run typecheck`, `npm run build` passed). |
+| 2026-12-03 | Milestone 2 — Subject & Topic Management | `08cc1de` | Built `src/lib/subjects.ts` & `SubjectsView.tsx` (`npm test` `3/3`, `typecheck`, `vite build` passed). |
+| 2026-12-03 | Milestone 3 — Academic Task Management | `ea14792` | Built `src/lib/tasks.ts` & `TasksView.tsx` (`npm test` `7/7`, `typecheck`, `vite build` passed). |
+| 2026-12-03 | Milestone 4 — Deterministic Daily Prioritisation Engine | `34d9514` | Built `src/lib/planner.ts` & `DailyPlanView.tsx` (`npm test` `13/13`, `typecheck`, `vite build` passed). |
+| 2026-12-03 | Milestone 5 — localStorage & E2E Integration | `6214211` | Hardened `src/lib/storage.ts`, orphan/reconcile fallbacks & E2E suite (`npm test` `16/16`, `typecheck`, `vite build` passed). |
+| 2026-12-04 | Visual Layer 1 & 2 — Liquid Glass Logo & Orb Integration | `9984922` | Added `/logo.svg`, `LogoIntroOverlay` (`LiquidGlassLogo`), and `DashboardView` `LiquidGlassOrb` (`npm test` `19/19`, `typecheck`, `vite build` passed). |
+| 2026-12-04 | Visual Layer 3 — Bubble UI & Left-Side Integration | `4827dd0` | Installed official `soap-bubble` registry & `html-to-image`; integrated left-rail `SoapBubbleMaterial` (`npm test` `22/22`, `typecheck`, `vite build` passed). |
+| 2026-12-04 | Final Visual Refinement & Animation Consistency | `65fab28` | Standardized glass cards, directional view transitions (`220ms`), input focus rings, and responsive alignment (`npm test` `22/22`, `typecheck`, `vite build` passed). |
+| 2026-12-04 | Final MVP Testing, Deployment Prep & Submission Docs | `83958ca` | Added `qa-user-journey.test.ts`, `vercel.json`, `netlify.toml`, `README.md`, and updated all 7 docs (`npm test` `24/24`, `typecheck`, `vite build` passed). |
+
+---
+
+## Detailed Session Records
+
+### Session 1 — Baseline Repository (`2026-11-20`)
+- **Milestone**: Pre-build Baseline
+- **Prompt used**: Initial repository inspection & planning preparation (`LUMINCA — MVP IMPLEMENTATION PLAN`)
+- **Goal**: Confirm starting repository state and authoritative product scope from `LUMINCA-Rochna.pdf`.
+- **Files changed**: `LUMINCA-Rochna.pdf`
+- **What worked**: Clean git clone and full PDF requirements extraction for the three Must-have groups.
+- **What broke**: None.
+- **How the issue was fixed**: N/A.
+- **Tests performed**: `git status`, `git log`
+- **Actual result**: Clean baseline confirmed on `main`.
+- **Git commit hash**: `d918e59`
+
+### Session 2 — Milestone 1 App Shell, Documentation & Design Research (`2026-12-01`)
+- **Milestone**: Milestone 1 — App Shell, Docs & ReactDrops Setup
+- **Prompt used**: `# LUMINCA — MVP IMPLEMENTATION PLAN` + `# LUMINCA — MILESTONE 1: FOUNDATION AND DASHBOARD`
+- **Goal**: Establish responsive Vite + React + TypeScript + Tailwind v4 app shell, storage architecture, design research, and initial documentation suite.
+- **Files changed**: `package.json`, `package-lock.json`, `index.html`, `vite.config.ts`, `tsconfig*.json`, `components.json`, `.gitignore`, `.agents/skills/karpathy-guidelines/SKILL.md`, `skills-lock.json`, `PRODUCT_BRIEF.md`, `IMPLEMENTATION_PLAN.md`, `BUILD_LOG.md`, `FEATURE_CHECKLIST.md`, `design.md`, `flow.md`, `reference/*`, `src/main.tsx`, `src/App.tsx`, `src/index.css`, `src/types/study.ts`, `src/lib/storage.ts`, `src/lib/utils.ts`, `src/components/layout/AppShell.tsx`, `src/components/ui/*`, `src/components/views/*`, `src/components/topographic-*`, `src/components/chromatic-*`, `src/components/liquid-glass-*` (60 files)
+- **What worked**: Typecheck, Vite build, responsive midnight-navy layout structure (`1440px`, `768px`, `390px`), and Vite dev server startup on `http://127.0.0.1:5173/`.
+- **What broke**: Chrome DevTools MCP failed to attach because Chrome remote debugging was not active (`DevToolsActivePort` `ENOENT`). Also an earlier Milestone 1 `topics` key separation needed alignment to embedded `Subject.topics`.
+- **How the issue was fixed**: Reported the Chrome DevTools block transparently without fabricating screenshots; aligned data storage types in the next Milestone 1 refinement commit (`eebc497`).
+- **Tests performed**: `npm run typecheck`, `npm run build`
+- **Actual result**: `tsc -b --noEmit` exited `0`; `vite build` succeeded cleanly.
+- **Git commit hash**: `0bc1388`
+
+### Session 3 — Milestone 1 Foundation & Dashboard Refinement (`2026-12-02`)
+- **Milestone**: Milestone 1 — Foundation & Dashboard Refinement
+- **Prompt used**: `# LUMINCA — MILESTONE 1: FOUNDATION AND DASHBOARD`
+- **Goal**: Align domain types & `localStorage` keys to embedded `Subject.topics` (`luminca.v1.subjects`, `luminca.v1.tasks`, `luminca.v1.plan`) and refine `DashboardView` metrics.
+- **Files changed**: `BUILD_LOG.md`, `FEATURE_CHECKLIST.md`, `IMPLEMENTATION_PLAN.md`, `design.md`, `flow.md`, `src/App.tsx`, `src/components/views/DashboardView.tsx`, `src/lib/storage.ts`, `src/types/study.ts`
+- **What worked**: Clean schema alignment and live `Subjects`, `Academic Tasks`, and `Available Time` readout tiles in `Today's Priority Overview`.
+- **What broke**: Chrome DevTools remote debugging remained unavailable (`DevToolsActivePort` `ENOENT`).
+- **How the issue was fixed**: Verified types and production bundle locally and documented the browser capture status.
+- **Tests performed**: `npm run typecheck`, `npm run build`
+- **Actual result**: `0` TypeScript errors; production `dist/` compiled cleanly.
+- **Git commit hash**: `eebc497`
+
+### Session 4 — Milestone 2 Subject & Topic Management (`2026-12-03`)
+- **Milestone**: Milestone 2 — Subject & Topic Management (Must-Have Group 1)
+- **Prompt used**: `# LUMINCA — MILESTONE 2: SUBJECT AND TOPIC MANAGEMENT`
+- **Goal**: Implement adding/editing subjects, grouped topic creation/editing, `Low`/`Medium`/`High` confidence selection, validation, and `localStorage` persistence.
+- **Files changed**: `BUILD_LOG.md`, `FEATURE_CHECKLIST.md`, `IMPLEMENTATION_PLAN.md`, `package.json`, `src/App.tsx`, `src/lib/storage.ts`, `src/lib/subjects.ts`, `src/components/views/SubjectsView.tsx`, `src/__tests__/subjects.test.ts`
+- **What worked**: Pure validation functions, duplicate/blank name rejection, confidence pills/badges, and `localStorage` persistence.
+- **What broke**: Live browser walkthrough remained blocked (`DevToolsActivePort` `ENOENT`).
+- **How the issue was fixed**: Added deterministic unit/persistence tests in `src/__tests__/subjects.test.ts` (`npm test` script added to `package.json`).
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
+- **Actual result**: `3/3` tests passed; `0` TS errors; `vite build` succeeded.
+- **Git commit hash**: `08cc1de`
+
+### Session 5 — Milestone 3 Academic Task Management (`2026-12-03`)
+- **Milestone**: Milestone 3 — Academic Task Management (Must-Have Group 2)
+- **Prompt used**: `# LUMINCA — MILESTONE 3: ACADEMIC TASK MANAGEMENT`
+- **Goal**: Implement `Assignment`, `Quiz`, and `Study Task` CRUD linked strictly to `subjectId`, calendar date & minute validation, deadline badges, and `localStorage` persistence.
+- **Files changed**: `BUILD_LOG.md`, `FEATURE_CHECKLIST.md`, `IMPLEMENTATION_PLAN.md`, `src/App.tsx`, `src/lib/storage.ts`, `src/lib/tasks.ts`, `src/components/views/TasksView.tsx`, `src/__tests__/tasks.test.ts`
+- **What worked**: Subject-missing guard, inline editing, inline delete confirmation, overdue indicators, and deadline sorting.
+- **What broke**: Live browser walkthrough remained blocked (`DevToolsActivePort` `ENOENT`).
+- **How the issue was fixed**: Verified all CRUD and boundary rules in `src/__tests__/tasks.test.ts`.
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
+- **Actual result**: `7/7` tests passed across `subjects` & `tasks`; `0` TS errors; `vite build` succeeded.
+- **Git commit hash**: `ea14792`
+
+### Session 6 — Milestone 4 Daily Prioritisation Engine (`2026-12-03`)
+- **Milestone**: Milestone 4 — Daily Prioritisation Engine (Must-Have Group 3)
+- **Prompt used**: `# LUMINCA — MILESTONE 4: DAILY PRIORITISATION ENGINE`
+- **Goal**: Implement deterministic `40/25/25/10` priority scoring, tie-breaking, strict non-exceeding time cap (`totalAllocatedMinutes <= availableMinutes`), and `DailyPlanView`.
+- **Files changed**: `BUILD_LOG.md`, `FEATURE_CHECKLIST.md`, `IMPLEMENTATION_PLAN.md`, `src/App.tsx`, `src/lib/planner.ts`, `src/components/views/DailyPlanView.tsx`, `src/components/views/DashboardView.tsx`, `src/__tests__/planner.test.ts`
+- **What worked**: Lookahead budget packing without splitting tasks, subject confidence aggregation without `topicId`, and transparent score breakdowns.
+- **What broke**: None in logic or build.
+- **How the issue was fixed**: N/A.
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
+- **Actual result**: `13/13` tests passed; `0` TS errors; `vite build` succeeded.
+- **Git commit hash**: `34d9514`
+
+### Session 7 — Milestone 5 localStorage & End-to-End Integration (`2026-12-03`)
+- **Milestone**: Milestone 5 — localStorage & E2E Integration
+- **Prompt used**: `# LUMINCA — MILESTONE 5: LOCALSTORAGE AND END-TO-END INTEGRATION`
+- **Goal**: Harden `localStorage` parsing/write error recovery, orphan subject tolerance, plan-vs-task reconciliation, and full persistence integration tests.
+- **Files changed**: `BUILD_LOG.md`, `FEATURE_CHECKLIST.md`, `IMPLEMENTATION_PLAN.md`, `src/App.tsx`, `src/lib/storage.ts`, `src/components/views/TasksView.tsx`, `src/__tests__/integration.test.ts`
+- **What worked**: Malformed JSON/`null` fallbacks, storage warning banner, `reconcilePlanWithTasks`, and end-to-end persistence test.
+- **What broke**: Live browser walkthrough remained blocked (`DevToolsActivePort` `ENOENT`).
+- **How the issue was fixed**: Exercised mock `window.localStorage` quota/corrupt/reload paths via `integration.test.ts`.
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
+- **Actual result**: `16/16` tests passed; `0` TS errors; `vite build` succeeded.
+- **Git commit hash**: `6214211`
+
+### Session 8 — Liquid Glass Logo Intro & Orb Integration (`2026-12-04`)
+- **Milestone**: Visual Layer 1 & 2 — Liquid Glass Logo & Orb Integration
+- **Prompt used**: `# LUMINCA — LIQUID GLASS LOGO AND ORB INTEGRATION`
+- **Goal**: Add LUMINCA SVG brand mark (`/logo.svg`), once-per-tab-session pure-black `LiquidGlassLogo` intro, and right-aligned 250px `LiquidGlassOrb` reflecting real planner states without microphone requests.
+- **Files changed**: `BUILD_LOG.md`, `design.md`, `public/logo.svg`, `src/App.tsx`, `src/lib/intro.ts`, `src/components/intro/LogoIntroOverlay.tsx`, `src/components/views/DashboardView.tsx`, `src/components/views/DailyPlanView.tsx`, `src/__tests__/intro-and-orb.test.ts`
+- **What worked**: Clean session intro tracking, reduced-motion handling, `idle`/`thinking`/`success`/`error` orb state synchronization, zero microphone calls.
+- **What broke**: Live Chrome visual capture remained blocked (`DevToolsActivePort` `ENOENT`).
+- **How the issue was fixed**: Verified `public/logo.svg`, `sessionStorage` logic, `prefers-reduced-motion` detection, and zero `getUserMedia` calls via `intro-and-orb.test.ts`.
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
+- **Actual result**: `19/19` tests passed; `0` TS errors; `vite build` succeeded (`813ms`).
+- **Git commit hash**: `9984922`
+
+### Session 9 — Bubble UI Installation & Left-Side Integration (`2026-12-04`)
+- **Milestone**: Visual Layer 3 — Bubble UI Installation & Left-Side Integration
+- **Prompt used**: `# LUMINCA — BUBBLE UI INSTALLATION AND FULL LEFT-SIDE INTEGRATION`
+- **Goal**: Install official `soap-bubble.json` registry (`html-to-image`) and apply one shared `SoapBubbleMaterial` context across left-side navigation, brand header, storage panel, and left-column triggers while leaving central cards intact.
+- **Files changed**: `BUILD_LOG.md`, `design.md`, `package.json`, `package-lock.json`, `src/lib/bubble-material.ts`, `src/components/soap-bubble/*` (9 files), `src/components/layout/AppShell.tsx`, `src/components/views/DashboardView.tsx`, `src/components/views/SubjectsView.tsx`, `src/__tests__/bubble-material.test.ts`
+- **What worked**: All 15 material props & 15 lighting props preserved including intentional `0`/`false` values; shared `pageRef` backdrop across desktop/tablet/mobile navigation.
+- **What broke**: `index.html` only had `class="dark"` (without `data-theme="dark"`), which would cause `SoapBubbleMaterial`'s `useColorScheme` and dark CSS fallback rules to fall back to OS color scheme instead of LUMINCA's dark theme.
+- **How the issue was fixed**: Added `data-theme="dark"` onto `AppShell`'s root `<div ref={pageRef}>` element so `auto` lighting (`studio`) and `[data-theme='dark']` fallbacks always match LUMINCA consistently.
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
+- **Actual result**: `22/22` tests passed (`93.19ms`); `0` TS errors; `vite build` succeeded (`933ms`). Live Chrome check blocked (`DevToolsActivePort` `ENOENT`).
+- **Git commit hash**: `4827dd0`
+
+### Session 10 — Final Visual Refinement & Animation Consistency (`2026-12-04`)
+- **Milestone**: Visual & Motion Consistency Polish
+- **Prompt used**: `# LUMINCA — FINAL VISUAL REFINEMENT AND ANIMATION CONSISTENCY`
+- **Goal**: Unify typography, spacing, glass card borders/shadows, restrained `180–300ms` transitions, directional navigation slides, and responsive ergonomics across Desktop (`1440px`), Tablet (`768px`), and Mobile (`390px`).
+- **Files changed**: `BUILD_LOG.md`, `src/index.css`, `src/components/ui/card.tsx`, `src/components/ui/button.tsx`, `src/App.tsx`, `src/components/layout/AppShell.tsx`, `src/components/views/DashboardView.tsx`, `src/components/views/SubjectsView.tsx`, `src/components/views/TasksView.tsx`, `src/components/views/DailyPlanView.tsx`
+- **What worked**: `.luminca-glass-card`, `.luminca-input`, directional `220ms` `.luminca-view-enter`, equalized workflow card heights, and `44px` quick-preset/CTA baseline alignment.
+- **What broke**: Identified two layout bugs during inspection: (1) `md:grid-cols-3` in `TasksView` squeezed `"Assignment | Quiz | Study Task"` at `768px`, and (2) `Card` `gap-6` stacked on `pb-4 + pt-2` creating `48px` header-to-body gaps.
+- **How the issue was fixed**: Switched `TasksView` task-type row to `md:grid-cols-2 lg:grid-cols-3` with `md:col-span-2 lg:col-span-1`, and normalized `Card` gap (`gap-4 py-5`) + removed redundant `pt-2` on `CardContent`.
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
+- **Actual result**: `22/22` tests passed (`88.59ms`); `0` TS errors; `vite build` succeeded (`861ms`). Chrome DevTools blocked (`DevToolsActivePort` `ENOENT`).
+- **Git commit hash**: `65fab28`
+
+### Session 11 — Final MVP Testing, Deployment Prep & Submission Docs (`2026-12-04`)
+- **Milestone**: Final MVP QA & Deployment Readiness
+- **Prompt used**: `# LUMINCA — FINAL MVP TESTING AND DEPLOYMENT`
+- **Goal**: Verify the full 17-step user journey + Part 2 validation rules, audit secrets/dependencies, configure Vercel/Netlify SPA deployment, prepare Hallway Test & 2-min demo outline, and update all 7 docs.
+- **Files changed**: `BUILD_LOG.md`, `FEATURE_CHECKLIST.md`, `IMPLEMENTATION_PLAN.md`, `PRODUCT_BRIEF.md`, `README.md`, `design.md`, `flow.md`, `netlify.toml`, `vercel.json`, `src/__tests__/qa-user-journey.test.ts`
+- **What worked**: Full 17-step QA suite, dependency audit (`npm ls --depth=0`), zero `.env`/secret/microphone exposure verification, clean `dist/` asset build (`index.html`, `logo.svg`, JS/CSS).
+- **What broke**: Initial `vercel.json` draft used broad `/(.*)` rewrite before restricting it to non-asset routes; sandbox network isolation blocked loopback `curl` (`exit 7`); `DevToolsActivePort` `ENOENT` and missing `vercel`/`netlify` CLIs prevented live browser capture and cloud publishing.
+- **How the issue was fixed**: Updated `vercel.json` rewrite pattern to `/((?!assets/|logo\.svg).*)` so static JS/CSS/SVG assets are never rewritten to `index.html`; verified `dist/` outputs directly on disk and recorded pending manual browser/deploy/hallway checks transparently.
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`, `npm ls --depth=0`, env/secret `grep` scan
+- **Actual result**: `24/24` tests passed (`89.83ms`); `0` TS errors; `vite build` succeeded (`878ms`).
+- **Git commit hash**: `83958ca`

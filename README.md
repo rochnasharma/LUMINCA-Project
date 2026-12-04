@@ -14,7 +14,9 @@
 
 ---
 
-## Core Architecture & Features
+## Core Architecture, Tech Stack & Features
+- **Authoritative User Journey**: `Logo Intro (once per tab) → Dashboard → Subjects & Topics (add subjects, topics & confidence) → Academic Tasks (due date, duration & importance) → Daily Plan (available minutes → prioritised sequence)`
+- **Technology Used**: Vite (`6.4.6`), React (`19.1.0`), TypeScript (`5.8.3`), Tailwind CSS (`4.3.5` / `@tailwindcss/vite`), `lucide-react`, minimal `shadcn/ui` primitives, `ReactDrops` (`LiquidGlassLogo`, `LiquidGlassOrb`, `SoapBubbleMaterial`, `ChromaticButton`, `TopographicFlow`), and browser `localStorage` + `sessionStorage`.
 - **Must-Have 1 — Subjects, Topics & Confidence**: Add and edit subjects, group topics under subjects, and rate confidence (`Low`, `Medium`, `High`).
 - **Must-Have 2 — Academic Tasks**: Create, edit, and delete `Assignment`, `Quiz`, and `Study Task` items linked directly to a subject (`subjectId`), with calendar due date, estimated minutes, and `Low` / `Medium` / `High` importance.
 - **Must-Have 3 — Daily Prioritisation Engine**: Deterministic `40/25/25/10` scoring across deadline urgency, importance, subject topic confidence, and duration fit, strictly guaranteeing `totalAllocatedMinutes <= availableMinutes`.
