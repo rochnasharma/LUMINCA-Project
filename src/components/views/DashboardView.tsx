@@ -7,6 +7,10 @@ import {
   ListOrdered,
 } from 'lucide-react';
 import { ChromaticButton } from '@/components/chromatic-button';
+import {
+  LiquidGlassOrb,
+  type LiquidGlassOrbState,
+} from '@/components/liquid-glass-orb';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,6 +27,7 @@ interface DashboardViewProps {
   tasks: AcademicTask[];
   topicCount: number;
   plan: DailyPlan;
+  orbState: LiquidGlassOrbState;
   onNavigate: (view: AppView) => void;
 }
 
@@ -31,6 +36,7 @@ export function DashboardView({
   tasks,
   topicCount,
   plan,
+  orbState,
   onNavigate,
 }: DashboardViewProps) {
   const subjectCount = subjects.length;
@@ -61,51 +67,94 @@ export function DashboardView({
   return (
     <div className="space-y-8">
       {/* Hero Banner */}
-      <section className="relative overflow-hidden rounded-2xl border border-slate-400/20 bg-gradient-to-br from-[#0F1D3D]/95 via-[#0B152D]/95 to-[#070E20]/98 p-6 shadow-[0_24px_60px_rgba(2,6,23,0.55)] backdrop-blur-md sm:p-8">
+      <section className="relative overflow-hidden rounded-2xl border border-slate-400/20 bg-gradient-to-br from-[#0F1D3D]/95 via-[#0B152D]/95 to-[#070E20]/98 p-5 shadow-[0_24px_60px_rgba(2,6,23,0.55)] backdrop-blur-md sm:p-6 md:p-7 lg:p-8">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/50 to-transparent" />
 
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="max-w-2xl space-y-3">
-            <Badge
-              variant="outline"
-              className="border-sky-400/30 bg-sky-500/10 px-3 py-1 text-xs font-medium text-sky-300"
-            >
-              Personalised Study Prioritisation
-            </Badge>
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-50 sm:text-3xl">
-              Decide what to study next, within the time you have today.
-            </h1>
-            <p className="text-sm leading-relaxed text-slate-300 sm:text-base">
-              Add your subjects and topic confidence, capture academic tasks with
-              due dates, and generate a prioritised daily plan that stays within
-              your available minutes.
-            </p>
+        <div className="flex flex-col items-center gap-6 md:flex-row md:items-center md:justify-between md:gap-6 lg:gap-10">
+          <div className="w-full min-w-0 flex-1 space-y-5">
+            <div className="space-y-3">
+              <Badge
+                variant="outline"
+                className="border-sky-400/30 bg-sky-500/10 px-3 py-1 text-xs font-medium text-sky-300"
+              >
+                Personalised Study Prioritisation
+              </Badge>
+              <h1 className="text-2xl font-semibold tracking-tight text-slate-50 sm:text-3xl">
+                Decide what to study next, within the time you have today.
+              </h1>
+              <p className="max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
+                Add your subjects and topic confidence, capture academic tasks
+                with due dates, and generate a prioritised daily plan that stays
+                within your available minutes.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <ChromaticButton
+                type="button"
+                onClick={() => onNavigate('plan')}
+                color="#1d4ed8"
+                color2="#38bdf8"
+                color3="#0ea5e9"
+                borderRadius={18}
+                intensity={1.05}
+                entrance="none"
+                className="h-11 min-h-[44px] px-5 text-sm font-medium"
+              >
+                <span>Open Daily Plan</span>
+                <ArrowRight className="size-4" />
+              </ChromaticButton>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onNavigate('subjects')}
+                className="h-11 border-slate-400/25 bg-[#0D1834] px-4 text-slate-100 hover:bg-[#16254A] hover:text-white"
+              >
+                Add Subjects
+              </Button>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <ChromaticButton
-              type="button"
-              onClick={() => onNavigate('plan')}
-              color="#1d4ed8"
-              color2="#38bdf8"
-              color3="#0ea5e9"
-              borderRadius={18}
-              intensity={1.05}
-              entrance="none"
-              className="h-11 min-h-[44px] px-5 text-sm font-medium"
-            >
-              <span>Open Daily Plan</span>
-              <ArrowRight className="size-4" />
-            </ChromaticButton>
-
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onNavigate('subjects')}
-              className="h-11 border-slate-400/25 bg-[#0D1834] px-4 text-slate-100 hover:bg-[#16254A] hover:text-white"
-            >
-              Add Subjects
-            </Button>
+          <div className="pointer-events-none flex shrink-0 select-none items-center justify-center">
+            <LiquidGlassOrb
+              baseColor="#ffffff"
+              colorA="#000000"
+              colorB="#4d4d4d"
+              colorC="#a9a9a9"
+              seed={145}
+              startTime={18}
+              speed={1.5}
+              distortion={0.8}
+              clusterCount={7.2}
+              clusterIntensity={3}
+              clusterSize={22.5}
+              scale={0.23}
+              spotSize={1.15}
+              rotation={0}
+              softness={0.31}
+              relief={2.94}
+              refraction={0.65}
+              roughness={0}
+              reflection={1.3}
+              caustics={0}
+              dispersion={1}
+              colorDistribution={0}
+              grain={0.3}
+              grainSize={1}
+              paused={false}
+              animateDistortion={true}
+              grainMode="fine"
+              flowType="drift"
+              state={orbState}
+              thinkingAnimation="ripples"
+              searchingAnimation="lens"
+              preserveWhites={true}
+              animateEntrance={true}
+              size={250}
+              audioLevel={0}
+              aria-label={`Study planner status: ${orbState}`}
+            />
           </div>
         </div>
       </section>

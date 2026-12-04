@@ -40,4 +40,6 @@ LUMINCA uses a **midnight-blue & deep-navy academic workspace** aesthetic design
 - **ReactDrops (`reactdrops.dev`)**: Selective, restrained visual depth only:
   - `TopographicFlow`: Low-opacity (`0.22`), `hover={0}`, `grain={0}` ambient contour backdrop behind `AppShell`, fading smoothly into `#050A18` so text and cards stay crisp.
   - `ChromaticButton`: Reserved selectively for primary plan triggers (`Open Daily Plan`, `Generate Daily Plan`) with midnight-azure tones and `entrance="none"`.
-  - **Excluded from UI**: `Bubble UI` (skipped; heavy DOM capture & low legibility) and `LiquidGlassOrb` (unmounted; AI-voice semantics conflict with no-fake-AI scope). `LiquidGlassLogo` remains unmounted in compact navigation (`min-height: 16rem`).
+  - `LiquidGlassLogo`: Full-screen pure-black (`#000000`) once-per-tab-session intro (`luminca.v1.introSeen` in `sessionStorage`) using custom LUMINCA brand SVG (`/logo.svg`), `ending="logo"`, native sphere-to-tile optical entrance (`1.75s` finish time), brief hold, and smooth dashboard transition (honouring `prefers-reduced-motion` and image fallback).
+  - `LiquidGlassOrb`: `250px` monochrome glass orb positioned on the right of the Dashboard hero (`md:flex-row` on desktop/tablet, stacked vertically on mobile, `pointer-events-none`, `audioLevel={0}`), reflecting real deterministic planner states (`idle`, `thinking` during generation, `success`, `error`) without simulating an AI assistant or requesting microphone access.
+  - **Excluded from UI**: `Bubble UI` (skipped; heavy DOM capture & low legibility).

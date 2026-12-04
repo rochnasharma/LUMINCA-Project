@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, X } from 'lucide-react';
+import { LogoIntroOverlay } from '@/components/intro/LogoIntroOverlay';
 import { AppShell } from '@/components/layout/AppShell';
+import type { LiquidGlassOrbState } from '@/components/liquid-glass-orb';
 import { DailyPlanView } from '@/components/views/DailyPlanView';
 import { DashboardView } from '@/components/views/DashboardView';
 import { SubjectsView } from '@/components/views/SubjectsView';
 import { TasksView } from '@/components/views/TasksView';
+import { hasSeenIntroInSession } from '@/lib/intro';
 import {
   loadDailyPlan,
   loadSubjects,
@@ -17,6 +20,9 @@ import {
 import type { AcademicTask, AppView, DailyPlan, Subject } from '@/types/study';
 
 export function App() {
+  const [showIntro, setShowIntro] = useState<boolean>(
+    () => !hasSeenIntroInSession(),
+  );
   const [activeView, setActiveView] = useState<AppView>('dashboard');
   const [subjects, setSubjects] = useState<Subject[]>(() => loadSubjects());
   const [tasks, setTasks] = useState<AcademicTask[]>(() => loadTasks());
@@ -24,20 +30,58 @@ export function App() {
     reconcilePlanWithTasks(loadDailyPlan(), loadTasks()),
   );
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
+  const [orbState, setOrbState] = useState<LiquidGlassOrbState>('idle');
+  const orbTimersRef = useRef<number[]>([]);
+
+  const clearOrbTimers = useCallback(() => {
+    for (const timerId of orbTimersRef.current) {
+      window.clearTimeout(timerId);
+    }
+    orbTimersRef.current = [];
+  }, []);
+
+  useEffect(() => clearOrbTimers, [clearOrbTimers]);
+
+  const handleIntroComplete = useCallback(() => {
+    setShowIntro(false);
+  }, []);
 
   const topicCount = useMemo(
     () => subjects.reduce((sum, subject) => sum + subject.topics.length, 0),
     [subjects],
   );
 
-  function recordPersistenceResult(saved: boolean) {
+  function recordPersistenceResult(saved: boolean): boolean {
     if (!saved) {
       setStorageWarning(
         'Browser localStorage could not save changes (storage quota or private-mode restriction). Changes remain active in this tab only.',
       );
+      return false;
     } else if (storageWarning) {
       setStorageWarning(null);
     }
+    return true;
+  }
+
+  function scheduleTemporaryOrbState(
+    nextState: 'success' | 'error',
+    delayBeforeMs = 0,
+    holdMs = 1800,
+  ) {
+    clearOrbTimers();
+    if (delayBeforeMs > 0) {
+      const enterTimer = window.setTimeout(() => {
+        setOrbState(nextState);
+        const resetTimer = window.setTimeout(() => setOrbState('idle'), holdMs);
+        orbTimersRef.current.push(resetTimer);
+      }, delayBeforeMs);
+      orbTimersRef.current.push(enterTimer);
+      return;
+    }
+
+    setOrbState(nextState);
+    const resetTimer = window.setTimeout(() => setOrbState('idle'), holdMs);
+    orbTimersRef.current.push(resetTimer);
   }
 
   function handleUpdateSubjects(nextSubjects: Subject[]) {
@@ -62,76 +106,97 @@ export function App() {
     recordPersistenceResult(savedTasks);
   }
 
+  function handlePlanGenerationStart() {
+    clearOrbTimers();
+    setOrbState('thinking');
+  }
+
+  function handlePlanGenerationError() {
+    scheduleTemporaryOrbState('error', 0, 2000);
+  }
+
   function handleUpdatePlan(nextPlan: DailyPlan) {
     setPlan(nextPlan);
-    recordPersistenceResult(saveDailyPlan(nextPlan));
+    const saved = recordPersistenceResult(saveDailyPlan(nextPlan));
+    if (!saved) {
+      scheduleTemporaryOrbState('error', 0, 2000);
+      return;
+    }
+    scheduleTemporaryOrbState('success', 320, 1800);
   }
 
   return (
-    <AppShell
-      activeView={activeView}
-      onNavigate={setActiveView}
-      counts={{
-        subjects: subjects.length,
-        topics: topicCount,
-        tasks: tasks.length,
-        allocatedMinutes: plan.totalAllocatedMinutes,
-      }}
-    >
-      {storageWarning && (
-        <div
-          role="alert"
-          className="mb-6 flex items-start justify-between gap-3 rounded-xl border border-amber-400/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200"
-        >
-          <div className="flex items-start gap-2">
-            <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-300" />
-            <span>{storageWarning}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setStorageWarning(null)}
-            aria-label="Dismiss storage warning"
-            className="rounded p-1 text-amber-200 hover:bg-amber-400/15"
-          >
-            <X className="size-3.5" />
-          </button>
-        </div>
-      )}
+    <>
+      {showIntro && <LogoIntroOverlay onComplete={handleIntroComplete} />}
 
-      {activeView === 'dashboard' && (
-        <DashboardView
-          subjects={subjects}
-          tasks={tasks}
-          topicCount={topicCount}
-          plan={plan}
-          onNavigate={setActiveView}
-        />
-      )}
-      {activeView === 'subjects' && (
-        <SubjectsView
-          subjects={subjects}
-          onUpdateSubjects={handleUpdateSubjects}
-          onNavigate={setActiveView}
-        />
-      )}
-      {activeView === 'tasks' && (
-        <TasksView
-          subjects={subjects}
-          tasks={tasks}
-          onUpdateTasks={handleUpdateTasks}
-          onNavigate={setActiveView}
-        />
-      )}
-      {activeView === 'plan' && (
-        <DailyPlanView
-          subjects={subjects}
-          tasks={tasks}
-          plan={plan}
-          onUpdatePlan={handleUpdatePlan}
-          onNavigate={setActiveView}
-        />
-      )}
-    </AppShell>
+      <AppShell
+        activeView={activeView}
+        onNavigate={setActiveView}
+        counts={{
+          subjects: subjects.length,
+          topics: topicCount,
+          tasks: tasks.length,
+          allocatedMinutes: plan.totalAllocatedMinutes,
+        }}
+      >
+        {storageWarning && (
+          <div
+            role="alert"
+            className="mb-6 flex items-start justify-between gap-3 rounded-xl border border-amber-400/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200"
+          >
+            <div className="flex items-start gap-2">
+              <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-300" />
+              <span>{storageWarning}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setStorageWarning(null)}
+              aria-label="Dismiss storage warning"
+              className="rounded p-1 text-amber-200 hover:bg-amber-400/15"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+        )}
+
+        {activeView === 'dashboard' && (
+          <DashboardView
+            subjects={subjects}
+            tasks={tasks}
+            topicCount={topicCount}
+            plan={plan}
+            orbState={orbState}
+            onNavigate={setActiveView}
+          />
+        )}
+        {activeView === 'subjects' && (
+          <SubjectsView
+            subjects={subjects}
+            onUpdateSubjects={handleUpdateSubjects}
+            onNavigate={setActiveView}
+          />
+        )}
+        {activeView === 'tasks' && (
+          <TasksView
+            subjects={subjects}
+            tasks={tasks}
+            onUpdateTasks={handleUpdateTasks}
+            onNavigate={setActiveView}
+          />
+        )}
+        {activeView === 'plan' && (
+          <DailyPlanView
+            subjects={subjects}
+            tasks={tasks}
+            plan={plan}
+            onUpdatePlan={handleUpdatePlan}
+            onPlanGenerationStart={handlePlanGenerationStart}
+            onPlanGenerationError={handlePlanGenerationError}
+            onNavigate={setActiveView}
+          />
+        )}
+      </AppShell>
+    </>
   );
 }
 

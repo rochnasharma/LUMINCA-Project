@@ -30,6 +30,8 @@ interface DailyPlanViewProps {
   tasks: AcademicTask[];
   plan: DailyPlan;
   onUpdatePlan: (nextPlan: DailyPlan) => void;
+  onPlanGenerationStart?: () => void;
+  onPlanGenerationError?: () => void;
   onNavigate: (view: AppView) => void;
 }
 
@@ -40,6 +42,8 @@ export function DailyPlanView({
   tasks,
   plan,
   onUpdatePlan,
+  onPlanGenerationStart,
+  onPlanGenerationError,
   onNavigate,
 }: DailyPlanViewProps) {
   const [minutesInput, setMinutesInput] = useState<string>(() =>
@@ -88,12 +92,17 @@ export function DailyPlanView({
       : 0;
 
   function runPlanGeneration(minutes: number) {
-    const nextPlan = generateDailyPlan({
-      subjects,
-      tasks,
-      availableMinutes: minutes,
-    });
-    onUpdatePlan(nextPlan);
+    onPlanGenerationStart?.();
+    try {
+      const nextPlan = generateDailyPlan({
+        subjects,
+        tasks,
+        availableMinutes: minutes,
+      });
+      onUpdatePlan(nextPlan);
+    } catch {
+      onPlanGenerationError?.();
+    }
   }
 
   function handleGenerateSubmit(event: FormEvent<HTMLFormElement>) {
@@ -101,6 +110,12 @@ export function DailyPlanView({
     const validation = validateAvailableMinutes(minutesInput);
     if (!validation.ok) {
       setInputError(validation.error);
+      onPlanGenerationError?.();
+      return;
+    }
+
+    if (tasks.length === 0) {
+      onPlanGenerationError?.();
       return;
     }
 

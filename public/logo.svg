@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <path
+    fill="#ffffff"
+    fill-rule="evenodd"
+    clip-rule="evenodd"
+    d="M64 10L78.5 49.5L118 64L78.5 78.5L64 118L49.5 78.5L10 64L49.5 49.5L64 10ZM64 38L55.5 55.5L38 64L55.5 72.5L64 90L72.5 72.5L90 64L72.5 55.5L64 38Z"
+  />
+  <circle cx="64" cy="64" r="7.5" fill="#ffffff" />
+</svg>
