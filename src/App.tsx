@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { AlertCircle, X } from 'lucide-react';
 import { LogoIntroOverlay } from '@/components/intro/LogoIntroOverlay';
 import { AppShell } from '@/components/layout/AppShell';
@@ -19,11 +26,22 @@ import {
 } from '@/lib/storage';
 import type { AcademicTask, AppView, DailyPlan, Subject } from '@/types/study';
 
+const VIEW_ORDER: readonly AppView[] = [
+  'dashboard',
+  'subjects',
+  'tasks',
+  'plan',
+];
+
 export function App() {
   const [showIntro, setShowIntro] = useState<boolean>(
     () => !hasSeenIntroInSession(),
   );
-  const [activeView, setActiveView] = useState<AppView>('dashboard');
+  const [navState, setNavState] = useState<{ view: AppView; shiftX: number }>({
+    view: 'dashboard',
+    shiftX: 0,
+  });
+  const activeView = navState.view;
   const [subjects, setSubjects] = useState<Subject[]>(() => loadSubjects());
   const [tasks, setTasks] = useState<AcademicTask[]>(() => loadTasks());
   const [plan, setPlan] = useState<DailyPlan>(() =>
@@ -44,6 +62,18 @@ export function App() {
 
   const handleIntroComplete = useCallback(() => {
     setShowIntro(false);
+  }, []);
+
+  const handleNavigate = useCallback((nextView: AppView) => {
+    setNavState((prev) => {
+      if (prev.view === nextView) {
+        return prev;
+      }
+      const prevIdx = VIEW_ORDER.indexOf(prev.view);
+      const nextIdx = VIEW_ORDER.indexOf(nextView);
+      const shiftX = nextIdx > prevIdx ? 8 : -8;
+      return { view: nextView, shiftX };
+    });
   }, []);
 
   const topicCount = useMemo(
@@ -131,7 +161,7 @@ export function App() {
 
       <AppShell
         activeView={activeView}
-        onNavigate={setActiveView}
+        onNavigate={handleNavigate}
         counts={{
           subjects: subjects.length,
           topics: topicCount,
@@ -142,7 +172,7 @@ export function App() {
         {storageWarning && (
           <div
             role="alert"
-            className="mb-6 flex items-start justify-between gap-3 rounded-xl border border-amber-400/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200"
+            className="luminca-reveal mb-6 flex items-start justify-between gap-3 rounded-xl border border-amber-400/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200"
           >
             <div className="flex items-start gap-2">
               <AlertCircle className="mt-0.5 size-4 shrink-0 text-amber-300" />
@@ -152,49 +182,57 @@ export function App() {
               type="button"
               onClick={() => setStorageWarning(null)}
               aria-label="Dismiss storage warning"
-              className="rounded p-1 text-amber-200 hover:bg-amber-400/15"
+              className="rounded p-1 text-amber-200 transition-colors duration-200 hover:bg-amber-400/15"
             >
               <X className="size-3.5" />
             </button>
           </div>
         )}
 
-        {activeView === 'dashboard' && (
-          <DashboardView
-            subjects={subjects}
-            tasks={tasks}
-            topicCount={topicCount}
-            plan={plan}
-            orbState={orbState}
-            onNavigate={setActiveView}
-          />
-        )}
-        {activeView === 'subjects' && (
-          <SubjectsView
-            subjects={subjects}
-            onUpdateSubjects={handleUpdateSubjects}
-            onNavigate={setActiveView}
-          />
-        )}
-        {activeView === 'tasks' && (
-          <TasksView
-            subjects={subjects}
-            tasks={tasks}
-            onUpdateTasks={handleUpdateTasks}
-            onNavigate={setActiveView}
-          />
-        )}
-        {activeView === 'plan' && (
-          <DailyPlanView
-            subjects={subjects}
-            tasks={tasks}
-            plan={plan}
-            onUpdatePlan={handleUpdatePlan}
-            onPlanGenerationStart={handlePlanGenerationStart}
-            onPlanGenerationError={handlePlanGenerationError}
-            onNavigate={setActiveView}
-          />
-        )}
+        <div
+          key={activeView}
+          style={
+            { '--view-shift-x': `${navState.shiftX}px` } as CSSProperties
+          }
+          className="luminca-view-enter"
+        >
+          {activeView === 'dashboard' && (
+            <DashboardView
+              subjects={subjects}
+              tasks={tasks}
+              topicCount={topicCount}
+              plan={plan}
+              orbState={orbState}
+              onNavigate={handleNavigate}
+            />
+          )}
+          {activeView === 'subjects' && (
+            <SubjectsView
+              subjects={subjects}
+              onUpdateSubjects={handleUpdateSubjects}
+              onNavigate={handleNavigate}
+            />
+          )}
+          {activeView === 'tasks' && (
+            <TasksView
+              subjects={subjects}
+              tasks={tasks}
+              onUpdateTasks={handleUpdateTasks}
+              onNavigate={handleNavigate}
+            />
+          )}
+          {activeView === 'plan' && (
+            <DailyPlanView
+              subjects={subjects}
+              tasks={tasks}
+              plan={plan}
+              onUpdatePlan={handleUpdatePlan}
+              onPlanGenerationStart={handlePlanGenerationStart}
+              onPlanGenerationError={handlePlanGenerationError}
+              onNavigate={handleNavigate}
+            />
+          )}
+        </div>
       </AppShell>
     </>
   );

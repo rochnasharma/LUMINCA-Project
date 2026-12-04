@@ -164,15 +164,24 @@ export function AppShell({
                       oilOpacity={isActive ? 1 : 0.45}
                       reflectivity={isActive ? 1.35 : 0.9}
                       className={cn(
-                        'w-full !min-h-[54px] !justify-start !px-3.5 !py-2.5 text-left transition-colors [&>.soap-bubble-button-content]:w-full [&>.soap-bubble-button-content]:!justify-start',
+                        'w-full !min-h-[54px] !justify-start !px-3.5 !py-2.5 text-left transition-all duration-200 [&>.soap-bubble-button-content]:w-full [&>.soap-bubble-button-content]:!justify-start',
                         isActive
-                          ? 'text-slate-50'
+                          ? 'text-slate-50 shadow-[0_0_24px_rgba(56,189,248,0.12)]'
                           : 'text-slate-300 hover:text-slate-100',
                       )}
                     >
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'h-5 w-0.5 shrink-0 rounded-full transition-all duration-200',
+                          isActive
+                            ? 'scale-y-100 bg-sky-300 opacity-100'
+                            : 'scale-y-50 bg-transparent opacity-0',
+                        )}
+                      />
                       <Icon
                         className={cn(
-                          'size-4 shrink-0',
+                          'size-4 shrink-0 transition-colors duration-200',
                           isActive ? 'text-sky-300' : 'text-slate-400',
                         )}
                       />
@@ -274,8 +283,10 @@ export function AppShell({
                       iridescence={isActive ? 2 : 0.65}
                       oilOpacity={isActive ? 1 : 0.45}
                       className={cn(
-                        '!min-h-[36px] !px-3 !py-1.5 text-xs font-medium',
-                        isActive ? 'text-sky-100' : 'text-slate-300',
+                        '!min-h-[38px] !px-3 !py-1.5 text-xs font-medium transition-all duration-200',
+                        isActive
+                          ? 'text-sky-100 shadow-[0_0_18px_rgba(56,189,248,0.12)]'
+                          : 'text-slate-300 hover:text-slate-100',
                       )}
                     >
                       <Icon className="size-3.5" />
@@ -323,7 +334,7 @@ export function AppShell({
                   iridescence={isActive ? 2 : 0.55}
                   oilOpacity={isActive ? 1 : 0.4}
                   className={cn(
-                    'min-w-0 !min-h-[46px] w-full !px-1 !py-1 text-[11px] font-medium [&>.soap-bubble-button-content]:flex-col [&>.soap-bubble-button-content]:gap-0.5',
+                    'min-w-0 !min-h-[48px] w-full !px-1 !py-1.5 text-[11px] font-medium transition-all duration-200 [&>.soap-bubble-button-content]:flex-col [&>.soap-bubble-button-content]:gap-0.5',
                     isActive ? 'text-sky-200' : 'text-slate-400',
                   )}
                 >

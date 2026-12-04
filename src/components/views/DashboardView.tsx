@@ -80,17 +80,17 @@ export function DashboardView({
               >
                 Personalised Study Prioritisation
               </Badge>
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-50 sm:text-3xl">
+              <h1 className="max-w-xl text-2xl leading-tight font-semibold tracking-tight text-slate-50 sm:text-3xl lg:text-[2rem] lg:leading-[1.18]">
                 Decide what to study next, within the time you have today.
               </h1>
-              <p className="max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
+              <p className="max-w-xl text-sm leading-relaxed text-slate-300 sm:text-[15px]">
                 Add your subjects and topic confidence, capture academic tasks
                 with due dates, and generate a prioritised daily plan that stays
                 within your available minutes.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <ChromaticButton
                 type="button"
                 onClick={() => onNavigate('plan')}
@@ -100,7 +100,7 @@ export function DashboardView({
                 borderRadius={18}
                 intensity={1.05}
                 entrance="none"
-                className="h-11 min-h-[44px] px-5 text-sm font-medium"
+                className="h-11 min-h-[44px] cursor-pointer px-5 text-sm font-medium transition-transform duration-200 motion-safe:active:scale-[0.985]"
               >
                 <span>Open Daily Plan</span>
                 <ArrowRight className="size-4" />
@@ -114,7 +114,7 @@ export function DashboardView({
                 iridescence={1.2}
                 oilOpacity={0.7}
                 onClick={() => onNavigate('subjects')}
-                className="h-11 !min-h-[44px] !px-4 text-sm font-medium text-slate-100"
+                className="h-11 !min-h-[44px] !px-5 text-sm font-medium text-slate-100 transition-transform duration-200 motion-safe:active:scale-[0.985]"
               >
                 Add Subjects
               </SoapBubbleButton>
@@ -184,9 +184,9 @@ export function DashboardView({
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <Card className="border-slate-400/15 bg-[#0C162E]/90 py-5 backdrop-blur-md transition-colors hover:border-sky-400/30">
+          <Card className="luminca-glass-card luminca-glass-card-interactive h-full justify-between py-5">
             <CardHeader className="gap-2 px-5">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex size-9 items-center justify-center rounded-lg border border-sky-400/25 bg-sky-500/10 text-sky-300">
                   <BookOpen className="size-4" />
                 </span>
@@ -211,7 +211,7 @@ export function DashboardView({
                 variant="secondary"
                 size="sm"
                 onClick={() => onNavigate('subjects')}
-                className="w-full justify-between bg-[#142244] text-slate-100 hover:bg-[#1C305E]"
+                className="h-9 w-full justify-between bg-[#142244] text-slate-100 hover:bg-[#1C305E]"
               >
                 <span>Manage Subjects</span>
                 <ArrowRight className="size-3.5 text-sky-300" />
@@ -219,9 +219,9 @@ export function DashboardView({
             </CardContent>
           </Card>
 
-          <Card className="border-slate-400/15 bg-[#0C162E]/90 py-5 backdrop-blur-md transition-colors hover:border-sky-400/30">
+          <Card className="luminca-glass-card luminca-glass-card-interactive h-full justify-between py-5">
             <CardHeader className="gap-2 px-5">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex size-9 items-center justify-center rounded-lg border border-sky-400/25 bg-sky-500/10 text-sky-300">
                   <ClipboardList className="size-4" />
                 </span>
@@ -246,7 +246,7 @@ export function DashboardView({
                 variant="secondary"
                 size="sm"
                 onClick={() => onNavigate('tasks')}
-                className="w-full justify-between bg-[#142244] text-slate-100 hover:bg-[#1C305E]"
+                className="h-9 w-full justify-between bg-[#142244] text-slate-100 hover:bg-[#1C305E]"
               >
                 <span>Manage Tasks</span>
                 <ArrowRight className="size-3.5 text-sky-300" />
@@ -254,9 +254,9 @@ export function DashboardView({
             </CardContent>
           </Card>
 
-          <Card className="border-slate-400/15 bg-[#0C162E]/90 py-5 backdrop-blur-md transition-colors hover:border-sky-400/30">
+          <Card className="luminca-glass-card luminca-glass-card-interactive h-full justify-between py-5">
             <CardHeader className="gap-2 px-5">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex size-9 items-center justify-center rounded-lg border border-sky-400/25 bg-sky-500/10 text-sky-300">
                   <Clock className="size-4" />
                 </span>
@@ -283,7 +283,7 @@ export function DashboardView({
                 variant="secondary"
                 size="sm"
                 onClick={() => onNavigate('plan')}
-                className="w-full justify-between bg-[#142244] text-slate-100 hover:bg-[#1C305E]"
+                className="h-9 w-full justify-between bg-[#142244] text-slate-100 hover:bg-[#1C305E]"
               >
                 <span>Generate Plan</span>
                 <ArrowRight className="size-3.5 text-sky-300" />
@@ -295,7 +295,7 @@ export function DashboardView({
 
       {/* Today's Priority Overview */}
       <section aria-labelledby="queue-heading">
-        <Card className="border-slate-400/15 bg-[#0C162E]/90 backdrop-blur-md">
+        <Card className="luminca-glass-card">
           <CardHeader className="flex flex-col gap-3 border-b border-slate-400/15 pb-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
               <CardTitle className="flex items-center gap-2 text-base text-slate-100">
@@ -314,21 +314,21 @@ export function DashboardView({
               Available: {plan.availableMinutes} min
             </Badge>
           </CardHeader>
-          <CardContent className="space-y-4 pt-2">
+          <CardContent className="space-y-4">
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-slate-400/15 bg-[#081024]/85 px-4 py-3">
+              <div className="rounded-xl border border-slate-400/15 bg-[#081024]/85 px-4 py-3 transition-colors duration-200 hover:border-slate-400/25">
                 <dt className="text-xs text-slate-400">Subjects</dt>
                 <dd className="mt-1 font-mono text-lg font-semibold text-slate-100 tabular-nums">
                   {subjectCount}
                 </dd>
               </div>
-              <div className="rounded-xl border border-slate-400/15 bg-[#081024]/85 px-4 py-3">
+              <div className="rounded-xl border border-slate-400/15 bg-[#081024]/85 px-4 py-3 transition-colors duration-200 hover:border-slate-400/25">
                 <dt className="text-xs text-slate-400">Academic Tasks</dt>
                 <dd className="mt-1 font-mono text-lg font-semibold text-slate-100 tabular-nums">
                   {taskCount}
                 </dd>
               </div>
-              <div className="rounded-xl border border-slate-400/15 bg-[#081024]/85 px-4 py-3">
+              <div className="rounded-xl border border-slate-400/15 bg-[#081024]/85 px-4 py-3 transition-colors duration-200 hover:border-slate-400/25">
                 <dt className="text-xs text-slate-400">Available Time</dt>
                 <dd className="mt-1 font-mono text-lg font-semibold text-slate-100 tabular-nums">
                   {plan.availableMinutes} min
@@ -342,7 +342,7 @@ export function DashboardView({
                   {scheduledPreview.slice(0, 3).map(({ item, task }, index) => (
                     <li
                       key={item.taskId}
-                      className="flex flex-col gap-2 rounded-xl border border-slate-400/15 bg-[#081024]/85 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                      className="flex flex-col gap-2 rounded-xl border border-slate-400/15 bg-[#081024]/85 px-4 py-3 transition-colors duration-200 hover:border-sky-400/25 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-[#16254A] font-mono text-xs font-semibold text-sky-200 tabular-nums">

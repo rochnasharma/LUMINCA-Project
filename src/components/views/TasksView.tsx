@@ -127,7 +127,7 @@ function TaskFormFields({
             }
             placeholder="e.g. Complete Linear Algebra Problem Set 4"
             aria-invalid={Boolean(error)}
-            className="h-10 w-full rounded-lg border border-slate-400/20 bg-[#081024] px-3 text-sm text-slate-100 placeholder:text-slate-500 focus-visible:border-sky-400 focus-visible:outline-2 focus-visible:outline-sky-400/40"
+            className="luminca-input h-10 w-full rounded-lg px-3 text-sm placeholder:text-slate-500"
           />
         </div>
 
@@ -144,7 +144,7 @@ function TaskFormFields({
             onChange={(event) =>
               onChange({ ...draft, subjectId: event.target.value })
             }
-            className="h-10 w-full rounded-lg border border-slate-400/20 bg-[#081024] px-3 text-sm text-slate-100 focus-visible:border-sky-400 focus-visible:outline-2 focus-visible:outline-sky-400/40"
+            className="luminca-input h-10 w-full rounded-lg px-3 text-sm"
           >
             {subjects.map((subject) => (
               <option key={subject.id} value={subject.id}>
@@ -155,8 +155,8 @@ function TaskFormFields({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div className="space-y-1.5">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="space-y-1.5 md:col-span-2 lg:col-span-1">
           <span className="block text-xs font-medium text-slate-300">
             Task type
           </span>
@@ -174,7 +174,7 @@ function TaskFormFields({
                   aria-pressed={isSelected}
                   onClick={() => onChange({ ...draft, type: taskType })}
                   className={cn(
-                    'flex-1 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors',
+                    'min-h-[34px] flex-1 cursor-pointer rounded-md border px-2 py-1.5 text-xs font-medium transition-all duration-200',
                     isSelected
                       ? 'border-sky-400/45 bg-[#16254A] text-sky-200'
                       : 'border-transparent text-slate-400 hover:text-slate-200',
@@ -202,7 +202,7 @@ function TaskFormFields({
               onChange({ ...draft, dueDate: event.target.value })
             }
             aria-invalid={Boolean(error)}
-            className="h-10 w-full rounded-lg border border-slate-400/20 bg-[#081024] px-3 font-mono text-sm text-slate-100 focus-visible:border-sky-400 focus-visible:outline-2 focus-visible:outline-sky-400/40"
+            className="luminca-input h-10 w-full rounded-lg px-3 font-mono text-sm"
           />
         </div>
 
@@ -225,7 +225,7 @@ function TaskFormFields({
             }
             placeholder="45"
             aria-invalid={Boolean(error)}
-            className="h-10 w-full rounded-lg border border-slate-400/20 bg-[#081024] px-3 font-mono text-sm text-slate-100 tabular-nums placeholder:text-slate-500 focus-visible:border-sky-400 focus-visible:outline-2 focus-visible:outline-sky-400/40"
+            className="luminca-input h-10 w-full rounded-lg px-3 font-mono text-sm tabular-nums placeholder:text-slate-500"
           />
         </div>
       </div>
@@ -248,7 +248,7 @@ function TaskFormFields({
                 aria-pressed={isSelected}
                 onClick={() => onChange({ ...draft, importance: level })}
                 className={cn(
-                  'rounded-md border px-3.5 py-1.5 text-xs font-medium transition-colors',
+                  'min-h-[34px] cursor-pointer rounded-md border px-3.5 py-1.5 text-xs font-medium transition-all duration-200',
                   isSelected
                     ? IMPORTANCE_ACTIVE_STYLES[level]
                     : 'border-transparent text-slate-400 hover:text-slate-200',
@@ -262,7 +262,7 @@ function TaskFormFields({
       </div>
 
       {pastDueNotice && (
-        <p className="flex items-center gap-1.5 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+        <p className="luminca-reveal flex items-center gap-1.5 rounded-lg border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
           <AlertTriangle className="size-3.5 shrink-0" />
           <span>
             Selected due date is in the past — this task will be flagged as
@@ -274,7 +274,7 @@ function TaskFormFields({
       {error && (
         <p
           role="alert"
-          className="flex items-center gap-1.5 rounded-lg border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"
+          className="luminca-reveal flex items-center gap-1.5 rounded-lg border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"
         >
           <AlertCircle className="size-3.5 shrink-0" />
           <span>{error}</span>
@@ -415,7 +415,7 @@ export function TasksView({
             variant="outline"
             size="sm"
             onClick={() => onNavigate('subjects')}
-            className="border-slate-400/25 bg-[#0C162E] text-slate-200 hover:bg-[#16254A]"
+            className="h-9 border-slate-400/25 bg-[#0C162E] px-3.5 text-slate-200 hover:bg-[#16254A]"
           >
             <ArrowLeft className="size-3.5" />
             <span>Subjects</span>
@@ -424,7 +424,7 @@ export function TasksView({
             type="button"
             size="sm"
             onClick={() => onNavigate('plan')}
-            className="bg-[#16254A] text-slate-100 hover:bg-[#1F3466]"
+            className="h-9 bg-[#16254A] px-3.5 text-slate-100 hover:bg-[#1F3466]"
           >
             <span>Next: Daily Plan</span>
             <ArrowRight className="size-3.5 text-sky-300" />
@@ -434,8 +434,8 @@ export function TasksView({
 
       {/* Missing Subjects Guard */}
       {subjects.length === 0 ? (
-        <Card className="border-slate-400/15 bg-[#0C162E]/90 backdrop-blur-md">
-          <CardContent className="py-8">
+        <Card className="luminca-glass-card">
+          <CardContent className="py-4">
             <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-slate-400/20 bg-[#081024]/70 px-6 py-10 text-center">
               <div className="flex size-11 items-center justify-center rounded-xl border border-sky-400/25 bg-sky-500/10 text-sky-300">
                 <BookOpen className="size-5" />
@@ -453,7 +453,7 @@ export function TasksView({
               <Button
                 type="button"
                 onClick={() => onNavigate('subjects')}
-                className="bg-sky-400 font-medium text-slate-950 hover:bg-sky-300"
+                className="h-10 bg-sky-400 px-5 font-medium text-slate-950 hover:bg-sky-300"
               >
                 <span>Go to Subjects</span>
                 <ArrowRight className="size-4" />
@@ -464,7 +464,7 @@ export function TasksView({
       ) : (
         <>
           {/* Task Creation Form */}
-          <Card className="border-slate-400/15 bg-[#0C162E]/90 backdrop-blur-md">
+          <Card className="luminca-glass-card">
             <CardHeader className="border-b border-slate-400/15 pb-4">
               <CardTitle className="flex items-center gap-2 text-base text-slate-100">
                 <ClipboardList className="size-4 text-sky-300" />
@@ -475,7 +475,7 @@ export function TasksView({
                 minutes, and importance.
               </CardDescription>
             </CardHeader>
-            <CardContent className="pt-2">
+            <CardContent>
               <form
                 onSubmit={handleCreateTask}
                 noValidate
@@ -527,8 +527,8 @@ export function TasksView({
             </div>
 
             {sortedTasks.length === 0 ? (
-              <Card className="border-slate-400/15 bg-[#0C162E]/90 backdrop-blur-md">
-                <CardContent className="py-8">
+              <Card className="luminca-glass-card">
+                <CardContent className="py-4">
                   <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-400/20 bg-[#081024]/70 px-6 py-10 text-center">
                     <div className="flex size-11 items-center justify-center rounded-xl border border-sky-400/25 bg-sky-500/10 text-sky-300">
                       <ClipboardList className="size-5" />
@@ -558,7 +558,7 @@ export function TasksView({
                   return (
                     <Card
                       key={task.id}
-                      className="border-slate-400/15 bg-[#0C162E]/90 py-4 backdrop-blur-md"
+                      className="luminca-glass-card luminca-glass-card-interactive py-4"
                     >
                       <CardContent className="px-5">
                         {isEditing ? (
@@ -567,7 +567,7 @@ export function TasksView({
                               handleSaveTaskEdit(event, task.id)
                             }
                             noValidate
-                            className="space-y-4"
+                            className="luminca-reveal space-y-4"
                           >
                             <div className="flex items-center justify-between border-b border-slate-400/15 pb-2.5">
                               <span className="text-xs font-medium tracking-wide text-sky-300 uppercase">
@@ -673,7 +673,7 @@ export function TasksView({
 
                             <div className="flex shrink-0 flex-wrap items-center gap-2">
                               {isConfirmingDelete ? (
-                                <>
+                                <div className="luminca-reveal flex flex-wrap items-center gap-2">
                                   <Button
                                     type="button"
                                     size="xs"
@@ -691,7 +691,7 @@ export function TasksView({
                                   >
                                     Cancel
                                   </Button>
-                                </>
+                                </div>
                               ) : (
                                 <>
                                   <Button

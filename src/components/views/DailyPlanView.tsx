@@ -148,7 +148,7 @@ export function DailyPlanView({
           variant="outline"
           size="sm"
           onClick={() => onNavigate('tasks')}
-          className="w-fit border-slate-400/25 bg-[#0C162E] text-slate-200 hover:bg-[#16254A]"
+          className="h-9 w-fit border-slate-400/25 bg-[#0C162E] px-3.5 text-slate-200 hover:bg-[#16254A]"
         >
           <ArrowLeft className="size-3.5" />
           <span>Back to Tasks</span>
@@ -156,7 +156,7 @@ export function DailyPlanView({
       </div>
 
       {/* Time Budget & Generate Card */}
-      <Card className="border-slate-400/15 bg-[#0C162E]/90 backdrop-blur-md">
+      <Card className="luminca-glass-card">
         <CardHeader className="border-b border-slate-400/15 pb-4">
           <CardTitle className="flex items-center gap-2 text-base text-slate-100">
             <SlidersHorizontal className="size-4 text-sky-300" />
@@ -167,7 +167,7 @@ export function DailyPlanView({
             subject topic confidence, and 10% duration suitability.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4 pt-2">
+        <CardContent className="space-y-4">
           <form onSubmit={handleGenerateSubmit} noValidate className="space-y-4">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-end">
@@ -193,7 +193,7 @@ export function DailyPlanView({
                     }}
                     placeholder="120"
                     aria-invalid={Boolean(inputError)}
-                    className="h-11 w-full rounded-lg border border-slate-400/20 bg-[#081024] px-3.5 font-mono text-base text-slate-100 tabular-nums placeholder:text-slate-500 focus-visible:border-sky-400 focus-visible:outline-2 focus-visible:outline-sky-400/40"
+                    className="luminca-input h-11 w-full rounded-lg px-3.5 font-mono text-base tabular-nums placeholder:text-slate-500"
                   />
                 </div>
 
@@ -213,10 +213,10 @@ export function DailyPlanView({
                             setInputError(null);
                           }}
                           className={cn(
-                            'rounded-lg border px-3 py-2 font-mono text-xs font-medium tabular-nums transition-colors',
+                            'h-11 cursor-pointer rounded-lg border px-3.5 font-mono text-xs font-medium tabular-nums transition-all duration-200',
                             isActive
-                              ? 'border-sky-400/45 bg-[#16254A] text-sky-200'
-                              : 'border-slate-400/20 bg-[#081024] text-slate-300 hover:bg-[#122042] hover:text-white',
+                              ? 'border-sky-400/45 bg-[#16254A] text-sky-200 shadow-[0_0_16px_rgba(56,189,248,0.12)]'
+                              : 'border-slate-400/20 bg-[#081024] text-slate-300 hover:border-slate-400/35 hover:bg-[#122042] hover:text-white',
                           )}
                         >
                           {preset}m
@@ -236,7 +236,7 @@ export function DailyPlanView({
                 borderRadius={18}
                 intensity={1.08}
                 entrance="none"
-                className="h-11 min-h-[44px] w-full px-6 text-sm font-medium sm:w-auto"
+                className="h-11 min-h-[44px] w-full cursor-pointer px-6 text-sm font-medium transition-transform duration-200 motion-safe:active:scale-[0.985] sm:w-auto"
               >
                 <span>
                   {plan.generatedAt
@@ -250,7 +250,7 @@ export function DailyPlanView({
             {inputError && (
               <p
                 role="alert"
-                className="flex items-center gap-1.5 rounded-lg border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"
+                className="luminca-reveal flex items-center gap-1.5 rounded-lg border border-rose-400/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"
               >
                 <AlertCircle className="size-3.5 shrink-0" />
                 <span>{inputError}</span>
@@ -260,7 +260,7 @@ export function DailyPlanView({
 
           {/* Time Budget Summary Bar */}
           {plan.generatedAt && (
-            <div className="space-y-3 rounded-xl border border-slate-400/15 bg-[#081024]/85 p-4">
+            <div className="luminca-reveal space-y-3 rounded-xl border border-slate-400/15 bg-[#081024]/85 p-4">
               <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <dt className="text-xs text-slate-400">Total Available</dt>
@@ -305,8 +305,8 @@ export function DailyPlanView({
 
       {/* Missing Tasks Empty State */}
       {tasks.length === 0 ? (
-        <Card className="border-slate-400/15 bg-[#0C162E]/90 backdrop-blur-md">
-          <CardContent className="py-8">
+        <Card className="luminca-glass-card">
+          <CardContent className="py-4">
             <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-slate-400/20 bg-[#081024]/70 px-6 py-10 text-center">
               <div className="flex size-11 items-center justify-center rounded-xl border border-sky-400/25 bg-sky-500/10 text-sky-300">
                 <ClipboardList className="size-5" />
@@ -328,7 +328,7 @@ export function DailyPlanView({
                   <Button
                     type="button"
                     onClick={() => onNavigate('subjects')}
-                    className="bg-sky-400 font-medium text-slate-950 hover:bg-sky-300"
+                    className="h-10 bg-sky-400 px-5 font-medium text-slate-950 hover:bg-sky-300"
                   >
                     Go to Subjects
                   </Button>
@@ -336,7 +336,7 @@ export function DailyPlanView({
                   <Button
                     type="button"
                     onClick={() => onNavigate('tasks')}
-                    className="bg-sky-400 font-medium text-slate-950 hover:bg-sky-300"
+                    className="h-10 bg-sky-400 px-5 font-medium text-slate-950 hover:bg-sky-300"
                   >
                     Go to Academic Tasks
                   </Button>
@@ -346,8 +346,8 @@ export function DailyPlanView({
           </CardContent>
         </Card>
       ) : !plan.generatedAt ? (
-        <Card className="border-slate-400/15 bg-[#0C162E]/90 backdrop-blur-md">
-          <CardContent className="py-8">
+        <Card className="luminca-glass-card">
+          <CardContent className="py-4">
             <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-slate-400/20 bg-[#081024]/70 px-6 py-10 text-center">
               <div className="flex size-11 items-center justify-center rounded-xl border border-sky-400/25 bg-sky-500/10 text-sky-300">
                 <ListOrdered className="size-5" />
@@ -370,7 +370,7 @@ export function DailyPlanView({
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-6">
+        <div className="luminca-reveal space-y-6">
           {/* Ordered Study Plan */}
           <section aria-labelledby="ordered-plan-heading" className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -387,8 +387,8 @@ export function DailyPlanView({
             </div>
 
             {visibleItems.length === 0 ? (
-              <Card className="border-slate-400/15 bg-[#0C162E]/90 backdrop-blur-md">
-                <CardContent className="py-6">
+              <Card className="luminca-glass-card">
+                <CardContent className="py-3">
                   <div className="rounded-xl border border-dashed border-amber-400/30 bg-amber-500/10 p-5 text-xs leading-relaxed text-amber-200">
                     No saved tasks fit within your {plan.availableMinutes}-minute
                     budget without splitting work. Increase your available
@@ -410,10 +410,10 @@ export function DailyPlanView({
                     <li key={item.taskId}>
                       <Card
                         className={cn(
-                          'py-5 backdrop-blur-md transition-colors',
+                          'luminca-glass-card-interactive py-5 backdrop-blur-md',
                           isFirst
-                            ? 'border-sky-400/45 bg-gradient-to-br from-[#12244D]/95 via-[#0E1B3B]/95 to-[#0A1328]/95 shadow-[0_16px_44px_rgba(56,189,248,0.12)]'
-                            : 'border-slate-400/15 bg-[#0C162E]/90',
+                            ? 'border-sky-400/45 bg-gradient-to-br from-[#12244D]/95 via-[#0E1B3B]/95 to-[#0A1328]/95 shadow-[inset_0_1px_0_rgba(186,230,253,0.12),0_16px_44px_rgba(56,189,248,0.14)]'
+                            : 'luminca-glass-card',
                         )}
                       >
                         <CardContent className="space-y-3.5 px-5">
