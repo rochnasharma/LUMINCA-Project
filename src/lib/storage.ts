@@ -173,8 +173,20 @@ function normalizeTopic(item: unknown): Topic | null {
   return topic;
 }
 
-export function loadSubjects(): Subject[] {
-  const data = safeReadJson<unknown>(STORAGE_KEYS.subjects, []);
+export function getScopedStorageKey(
+  baseKey: string,
+  scopeUserId?: string | null,
+): string {
+  const cleanUser = scopeUserId?.trim();
+  if (!cleanUser) return baseKey;
+  return baseKey.replace('luminca.v1.', `luminca.v1.user.${cleanUser}.`);
+}
+
+export function loadSubjects(scopeUserId?: string | null): Subject[] {
+  const data = safeReadJson<unknown>(
+    getScopedStorageKey(STORAGE_KEYS.subjects, scopeUserId),
+    [],
+  );
   if (!Array.isArray(data)) {
     return [];
   }
@@ -210,12 +222,21 @@ export function loadSubjects(): Subject[] {
   return subjects;
 }
 
-export function saveSubjects(subjects: Subject[]): boolean {
-  return safeWriteJson(STORAGE_KEYS.subjects, subjects);
+export function saveSubjects(
+  subjects: Subject[],
+  scopeUserId?: string | null,
+): boolean {
+  return safeWriteJson(
+    getScopedStorageKey(STORAGE_KEYS.subjects, scopeUserId),
+    subjects,
+  );
 }
 
-export function loadTasks(): AcademicTask[] {
-  const data = safeReadJson<unknown>(STORAGE_KEYS.tasks, []);
+export function loadTasks(scopeUserId?: string | null): AcademicTask[] {
+  const data = safeReadJson<unknown>(
+    getScopedStorageKey(STORAGE_KEYS.tasks, scopeUserId),
+    [],
+  );
   if (!Array.isArray(data)) {
     return [];
   }
@@ -268,8 +289,14 @@ export function loadTasks(): AcademicTask[] {
   return tasks;
 }
 
-export function saveTasks(tasks: AcademicTask[]): boolean {
-  return safeWriteJson(STORAGE_KEYS.tasks, tasks);
+export function saveTasks(
+  tasks: AcademicTask[],
+  scopeUserId?: string | null,
+): boolean {
+  return safeWriteJson(
+    getScopedStorageKey(STORAGE_KEYS.tasks, scopeUserId),
+    tasks,
+  );
 }
 
 function isValidPlannedItem(item: unknown): item is PlannedStudyItem {
@@ -298,8 +325,11 @@ function isValidUnscheduledTask(item: unknown): item is UnscheduledTask {
   );
 }
 
-export function loadDailyPlan(): DailyPlan {
-  const data = safeReadJson<unknown>(STORAGE_KEYS.plan, EMPTY_PLAN_STATE);
+export function loadDailyPlan(scopeUserId?: string | null): DailyPlan {
+  const data = safeReadJson<unknown>(
+    getScopedStorageKey(STORAGE_KEYS.plan, scopeUserId),
+    EMPTY_PLAN_STATE,
+  );
   if (!isPlainRecord(data)) {
     return EMPTY_PLAN_STATE;
   }
@@ -332,8 +362,14 @@ export function loadDailyPlan(): DailyPlan {
   };
 }
 
-export function saveDailyPlan(plan: DailyPlan): boolean {
-  return safeWriteJson(STORAGE_KEYS.plan, plan);
+export function saveDailyPlan(
+  plan: DailyPlan,
+  scopeUserId?: string | null,
+): boolean {
+  return safeWriteJson(
+    getScopedStorageKey(STORAGE_KEYS.plan, scopeUserId),
+    plan,
+  );
 }
 
 export function reconcilePlanWithTasks(
@@ -364,8 +400,13 @@ export function reconcilePlanWithTasks(
   };
 }
 
-export function loadStudySessions(): StudySessionRecord[] {
-  const data = safeReadJson<unknown>(STORAGE_KEYS.sessions, []);
+export function loadStudySessions(
+  scopeUserId?: string | null,
+): StudySessionRecord[] {
+  const data = safeReadJson<unknown>(
+    getScopedStorageKey(STORAGE_KEYS.sessions, scopeUserId),
+    [],
+  );
   if (!Array.isArray(data)) {
     return [];
   }
@@ -390,12 +431,21 @@ export function loadStudySessions(): StudySessionRecord[] {
   });
 }
 
-export function saveStudySessions(sessions: StudySessionRecord[]): boolean {
-  return safeWriteJson(STORAGE_KEYS.sessions, sessions);
+export function saveStudySessions(
+  sessions: StudySessionRecord[],
+  scopeUserId?: string | null,
+): boolean {
+  return safeWriteJson(
+    getScopedStorageKey(STORAGE_KEYS.sessions, scopeUserId),
+    sessions,
+  );
 }
 
-export function loadRewardsState(): RewardsState {
-  const data = safeReadJson<unknown>(STORAGE_KEYS.rewards, INITIAL_REWARDS_STATE);
+export function loadRewardsState(scopeUserId?: string | null): RewardsState {
+  const data = safeReadJson<unknown>(
+    getScopedStorageKey(STORAGE_KEYS.rewards, scopeUserId),
+    INITIAL_REWARDS_STATE,
+  );
   if (!isPlainRecord(data)) {
     return INITIAL_REWARDS_STATE;
   }
@@ -448,8 +498,14 @@ export function loadRewardsState(): RewardsState {
   };
 }
 
-export function saveRewardsState(state: RewardsState): boolean {
-  return safeWriteJson(STORAGE_KEYS.rewards, state);
+export function saveRewardsState(
+  state: RewardsState,
+  scopeUserId?: string | null,
+): boolean {
+  return safeWriteJson(
+    getScopedStorageKey(STORAGE_KEYS.rewards, scopeUserId),
+    state,
+  );
 }
 
 export function loadSoundPreference(): SoundPreference {
@@ -477,8 +533,11 @@ export function saveSoundPreference(pref: SoundPreference): boolean {
   return safeWriteJson(STORAGE_KEYS.sound, pref);
 }
 
-export function loadStudyGoals(): StudyGoal[] {
-  const data = safeReadJson<unknown>(STORAGE_KEYS.goals, []);
+export function loadStudyGoals(scopeUserId?: string | null): StudyGoal[] {
+  const data = safeReadJson<unknown>(
+    getScopedStorageKey(STORAGE_KEYS.goals, scopeUserId),
+    [],
+  );
   if (!Array.isArray(data)) {
     return [];
   }
@@ -498,8 +557,14 @@ export function loadStudyGoals(): StudyGoal[] {
   });
 }
 
-export function saveStudyGoals(goals: StudyGoal[]): boolean {
-  return safeWriteJson(STORAGE_KEYS.goals, goals);
+export function saveStudyGoals(
+  goals: StudyGoal[],
+  scopeUserId?: string | null,
+): boolean {
+  return safeWriteJson(
+    getScopedStorageKey(STORAGE_KEYS.goals, scopeUserId),
+    goals,
+  );
 }
 
 export function loadThemePreference(): ThemeId {

@@ -232,4 +232,16 @@
 - **How the issue was fixed**: Added `.env.example`, clear UI messaging when unconfigured, and comprehensive mocked-fetch & validation test coverage in `src/__tests__/auth.test.ts`.
 - **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
 - **Actual result**: `41/41` tests passing, `0` TypeScript errors, `vite build` clean.
-- **Git commit hash**: Committed on `main` following `713e4f2`
+- **Git commit hash**: `60e6893`
+
+### Session 18 — Per-User Supabase Workspace Sync, Token Refresh & Storage Isolation (`2026-12-05`)
+- **Milestone**: Supabase Configuration, Persistent Sessions & Strict Per-User Isolation
+- **Prompt used**: Supabase configuration, per-user isolation, session persistence & error handling fix
+- **Goal**: Harden `vite.config.ts` (`VITE_` / `NEXT_PUBLIC_SUPABASE_` prefixes without exposing secrets), add `supabase/schema.sql` RLS table migration, isolate all `localStorage` data per `user.id`, add session refresh + remote workspace hydration on launch, debounced cloud sync on mutations, and friendly Supabase error mapping.
+- **Files changed**: `.env.example`, `vite.config.ts`, `supabase/schema.sql`, `src/types/study.ts`, `src/lib/storage.ts`, `src/lib/auth.ts`, `src/App.tsx`, `src/__tests__/auth.test.ts`, `FEATURE_CHECKLIST.md`, `BUILD_LOG.md`
+- **What worked**: Each registered user's subjects, tasks, daily plan, study sessions, rewards, and goals are isolated in scoped storage and synced cleanly to Supabase (`luminca_user_workspaces` RLS table + `user_metadata` fallback); returning sessions refresh JWT tokens automatically on startup; unconfigured placeholder env vars are explicitly rejected without faking success.
+- **What broke**: Local workspace has zero `.env*` files or Supabase CLI/Vercel env secrets on disk because GitHub-to-Supabase is configured remotely in the user's cloud dashboard.
+- **How the issue was fixed**: Wired `envPrefix: ['VITE_', 'NEXT_PUBLIC_SUPABASE_']`, placeholder guards, `.env.example` instructions, and `supabase/schema.sql` so setting `VITE_SUPABASE_URL` & `VITE_SUPABASE_ANON_KEY` in `.env.local` or Vercel activates live auth immediately.
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
+- **Actual result**: `44/44` tests passing (`275.85ms`), `0` TypeScript errors, `vite build` clean in `1.06s`.
+- **Git commit hash**: Committed on `main` following `60e6893`

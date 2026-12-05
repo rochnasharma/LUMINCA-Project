@@ -24,8 +24,10 @@ import { SubjectsView } from '@/components/views/SubjectsView';
 import { TasksView } from '@/components/views/TasksView';
 import { useGlobalButtonClickSound } from '@/hooks/useButtonClickSound';
 import {
+  fetchAccountWorkspace,
   loadAuthSession,
   mergeGuestWorkspaceIntoAccount,
+  refreshAuthSession,
   signOutFromSupabase,
   syncWorkspaceToSupabase,
 } from '@/lib/auth';
@@ -122,10 +124,12 @@ export function App() {
   const [authSession, setAuthSession] = useState<AuthSession | null>(() =>
     loadAuthSession(),
   );
+  const activeScopeUserId = authSession?.user.id ?? null;
   const [entryStage, setEntryStage] = useState<EntryStage>(() =>
     loadAuthSession() ? 'app' : 'landing',
   );
   const [pendingAccountMerge, setPendingAccountMerge] = useState<{
+    guestWorkspace: AuthWorkspaceSnapshot;
     accountWorkspace: AuthWorkspaceSnapshot | null;
   } | null>(null);
   const [migrationBannerStatus, setMigrationBannerStatus] = useState<string | null>(
@@ -146,16 +150,23 @@ export function App() {
     shiftX: 0,
   });
   const activeView = navState.view;
-  const [subjects, setSubjects] = useState<Subject[]>(() => loadSubjects());
-  const [tasks, setTasks] = useState<AcademicTask[]>(() => loadTasks());
+  const [subjects, setSubjects] = useState<Subject[]>(() =>
+    loadSubjects(activeScopeUserId),
+  );
+  const [tasks, setTasks] = useState<AcademicTask[]>(() =>
+    loadTasks(activeScopeUserId),
+  );
   const [plan, setPlan] = useState<DailyPlan>(() =>
-    reconcilePlanWithTasks(loadDailyPlan(), loadTasks()),
+    reconcilePlanWithTasks(
+      loadDailyPlan(activeScopeUserId),
+      loadTasks(activeScopeUserId),
+    ),
   );
   const [sessions, setSessions] = useState<StudySessionRecord[]>(() =>
-    loadStudySessions(),
+    loadStudySessions(activeScopeUserId),
   );
   const [rewards, setRewards] = useState<RewardsState>(() =>
-    loadRewardsState(),
+    loadRewardsState(activeScopeUserId),
   );
   const [soundPrefs, setSoundPrefs] = useState<SoundPreference>(() =>
     loadSoundPreference(),
@@ -167,7 +178,9 @@ export function App() {
   const [isInstalledApp, setIsInstalledApp] = useState(() =>
     isStandaloneDisplayMode(),
   );
-  const [goals, setGoals] = useState<StudyGoal[]>(() => loadStudyGoals());
+  const [goals, setGoals] = useState<StudyGoal[]>(() =>
+    loadStudyGoals(activeScopeUserId),
+  );
   const [soundBlocked, setSoundBlocked] = useState(false);
   const [badgeToast, setBadgeToast] = useState<{
     badge: AchievementDefinition;
@@ -176,6 +189,8 @@ export function App() {
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [orbState, setOrbState] = useState<LiquidGlassOrbState>('idle');
   const orbTimersRef = useRef<number[]>([]);
+  const lastSyncedSignatureRef = useRef<string | null>(null);
+  const skipNextCloudSyncRef = useRef(true);
 
   useEffect(() => {
     applyThemeToDocument(theme);
@@ -206,6 +221,154 @@ export function App() {
     }
     orbTimersRef.current = [];
   }, []);
+
+  function buildWorkspaceSignature(snapshot: Omit<AuthWorkspaceSnapshot, 'updatedAt'>): string {
+    return JSON.stringify({
+      subjects: snapshot.subjects,
+      tasks: snapshot.tasks,
+      plan: snapshot.plan,
+      sessions: snapshot.sessions,
+      rewards: snapshot.rewards,
+      goals: snapshot.goals,
+      theme: snapshot.theme,
+    });
+  }
+
+  function applyWorkspaceSnapshotToScope(
+    ws: AuthWorkspaceSnapshot,
+    scopeUserId: string | null,
+  ) {
+    const nextSubjects = ws.subjects ?? [];
+    const nextTasks = ws.tasks ?? [];
+    const nextPlan = reconcilePlanWithTasks(
+      ws.plan ?? loadDailyPlan(scopeUserId),
+      nextTasks,
+    );
+    const nextSessions = ws.sessions ?? [];
+    const nextRewards = ws.rewards ?? loadRewardsState(scopeUserId);
+    const nextGoals = ws.goals ?? [];
+
+    lastSyncedSignatureRef.current = buildWorkspaceSignature({
+      subjects: nextSubjects,
+      tasks: nextTasks,
+      plan: nextPlan,
+      sessions: nextSessions,
+      rewards: nextRewards,
+      goals: nextGoals,
+      theme: ws.theme,
+    });
+    skipNextCloudSyncRef.current = true;
+
+    setSubjects(nextSubjects);
+    saveSubjects(nextSubjects, scopeUserId);
+    setTasks(nextTasks);
+    saveTasks(nextTasks, scopeUserId);
+    setPlan(nextPlan);
+    saveDailyPlan(nextPlan, scopeUserId);
+    setSessions(nextSessions);
+    saveStudySessions(nextSessions, scopeUserId);
+    setRewards(nextRewards);
+    saveRewardsState(nextRewards, scopeUserId);
+    setGoals(nextGoals);
+    saveStudyGoals(nextGoals, scopeUserId);
+
+    if (ws.theme) {
+      applyThemeToDocument(ws.theme);
+      setTheme(ws.theme);
+      saveThemePreference(ws.theme);
+    }
+  }
+
+  function reloadStateFromScope(scopeUserId: string | null) {
+    const scopedSubjects = loadSubjects(scopeUserId);
+    const scopedTasks = loadTasks(scopeUserId);
+    const scopedPlan = reconcilePlanWithTasks(
+      loadDailyPlan(scopeUserId),
+      scopedTasks,
+    );
+    const scopedSessions = loadStudySessions(scopeUserId);
+    const scopedRewards = loadRewardsState(scopeUserId);
+    const scopedGoals = loadStudyGoals(scopeUserId);
+
+    skipNextCloudSyncRef.current = true;
+    setSubjects(scopedSubjects);
+    setTasks(scopedTasks);
+    setPlan(scopedPlan);
+    setSessions(scopedSessions);
+    setRewards(scopedRewards);
+    setGoals(scopedGoals);
+  }
+
+  useEffect(() => {
+    const initialSession = loadAuthSession();
+    if (!initialSession) return;
+
+    let cancelled = false;
+    void (async () => {
+      const validSession = await refreshAuthSession(initialSession);
+      if (cancelled) return;
+      if (!validSession) {
+        setAuthSession(null);
+        setPendingAccountMerge(null);
+        reloadStateFromScope(null);
+        setEntryStage('landing');
+        return;
+      }
+
+      setAuthSession(validSession);
+      const remoteWorkspace = await fetchAccountWorkspace(validSession);
+      if (cancelled || !remoteWorkspace) return;
+      applyWorkspaceSnapshotToScope(remoteWorkspace, validSession.user.id);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!authSession || pendingAccountMerge) return;
+
+    const currentSnapshot: AuthWorkspaceSnapshot = {
+      subjects,
+      tasks,
+      plan,
+      sessions,
+      rewards,
+      goals,
+      theme,
+      updatedAt: new Date().toISOString(),
+    };
+    const nextSignature = buildWorkspaceSignature(currentSnapshot);
+    if (skipNextCloudSyncRef.current) {
+      skipNextCloudSyncRef.current = false;
+      if (!lastSyncedSignatureRef.current) {
+        lastSyncedSignatureRef.current = nextSignature;
+      }
+      return;
+    }
+    if (nextSignature === lastSyncedSignatureRef.current) return;
+
+    const timerId = window.setTimeout(() => {
+      void syncWorkspaceToSupabase(authSession, currentSnapshot).then((ok) => {
+        if (ok) {
+          lastSyncedSignatureRef.current = nextSignature;
+        }
+      });
+    }, 900);
+
+    return () => window.clearTimeout(timerId);
+  }, [
+    authSession,
+    pendingAccountMerge,
+    subjects,
+    tasks,
+    plan,
+    sessions,
+    rewards,
+    goals,
+    theme,
+  ]);
 
   useEffect(() => clearOrbTimers, [clearOrbTimers]);
 
@@ -291,7 +454,9 @@ export function App() {
       sessions: nextSessions,
     });
     setRewards(evalResult.nextState);
-    recordPersistenceResult(saveRewardsState(evalResult.nextState));
+    recordPersistenceResult(
+      saveRewardsState(evalResult.nextState, activeScopeUserId),
+    );
 
     if (evalResult.newlyUnlocked.length > 0) {
       const latest =
@@ -379,33 +544,48 @@ export function App() {
     session: AuthSession;
     accountWorkspace: AuthWorkspaceSnapshot | null;
   }) {
-    setAuthSession(params.session);
+    const guestSubjects = loadSubjects(null);
+    const guestTasks = loadTasks(null);
+    const guestPlan = loadDailyPlan(null);
+    const guestSessions = loadStudySessions(null);
+    const guestRewards = loadRewardsState(null);
+    const guestGoals = loadStudyGoals(null);
+
     const hasGuestData =
-      subjects.length > 0 ||
-      tasks.length > 0 ||
-      sessions.length > 0 ||
-      goals.length > 0 ||
-      rewards.totalXp > 0;
+      guestSubjects.length > 0 ||
+      guestTasks.length > 0 ||
+      guestSessions.length > 0 ||
+      guestGoals.length > 0 ||
+      guestRewards.totalXp > 0;
+
+    setAuthSession(params.session);
+    lastSyncedSignatureRef.current = null;
+
+    if (params.accountWorkspace) {
+      applyWorkspaceSnapshotToScope(
+        params.accountWorkspace,
+        params.session.user.id,
+      );
+    } else {
+      reloadStateFromScope(params.session.user.id);
+    }
 
     if (hasGuestData) {
-      setPendingAccountMerge({ accountWorkspace: params.accountWorkspace });
-    } else if (params.accountWorkspace) {
-      const ws = params.accountWorkspace;
-      setSubjects(ws.subjects ?? []);
-      saveSubjects(ws.subjects ?? []);
-      setTasks(ws.tasks ?? []);
-      saveTasks(ws.tasks ?? []);
-      const reconciled = reconcilePlanWithTasks(plan, ws.tasks ?? []);
-      setPlan(reconciled);
-      saveDailyPlan(reconciled);
-      setSessions(ws.sessions ?? []);
-      saveStudySessions(ws.sessions ?? []);
-      if (ws.rewards) {
-        setRewards(ws.rewards);
-        saveRewardsState(ws.rewards);
-      }
-      setGoals(ws.goals ?? []);
-      saveStudyGoals(ws.goals ?? []);
+      setPendingAccountMerge({
+        guestWorkspace: {
+          subjects: guestSubjects,
+          tasks: guestTasks,
+          plan: guestPlan,
+          sessions: guestSessions,
+          rewards: guestRewards,
+          goals: guestGoals,
+          theme,
+          updatedAt: new Date().toISOString(),
+        },
+        accountWorkspace: params.accountWorkspace,
+      });
+    } else {
+      setPendingAccountMerge(null);
     }
 
     setNavState({ view: 'dashboard', shiftX: 0 });
@@ -414,38 +594,30 @@ export function App() {
 
   async function handleMergeGuestDataToAccount() {
     if (!authSession || !pendingAccountMerge) return;
-    const merged = mergeGuestWorkspaceIntoAccount({
-      guest: {
+    const currentAccountSnapshot: AuthWorkspaceSnapshot =
+      pendingAccountMerge.accountWorkspace ?? {
         subjects,
         tasks,
+        plan,
         sessions,
         rewards,
         goals,
+        theme,
         updatedAt: new Date().toISOString(),
-      },
-      account: pendingAccountMerge.accountWorkspace,
+      };
+    const merged = mergeGuestWorkspaceIntoAccount({
+      guest: pendingAccountMerge.guestWorkspace,
+      account: currentAccountSnapshot,
     });
 
-    setSubjects(merged.subjects);
-    saveSubjects(merged.subjects);
-    setTasks(merged.tasks);
-    saveTasks(merged.tasks);
-    const reconciled = reconcilePlanWithTasks(plan, merged.tasks);
-    setPlan(reconciled);
-    saveDailyPlan(reconciled);
-    setSessions(merged.sessions);
-    saveStudySessions(merged.sessions);
-    setRewards(merged.rewards);
-    saveRewardsState(merged.rewards);
-    setGoals(merged.goals);
-    saveStudyGoals(merged.goals);
+    applyWorkspaceSnapshotToScope(merged, authSession.user.id);
 
     const synced = await syncWorkspaceToSupabase(authSession, merged);
     setPendingAccountMerge(null);
     setMigrationBannerStatus(
       synced
         ? 'Guest study data safely merged and synced to your account without duplicates.'
-        : 'Guest data merged locally (cloud metadata sync failed—retry when online).',
+        : 'Guest data merged locally (cloud sync failed—retry when online).',
     );
   }
 
@@ -454,6 +626,8 @@ export function App() {
     setAuthSession(null);
     setPendingAccountMerge(null);
     setMigrationBannerStatus(null);
+    lastSyncedSignatureRef.current = null;
+    reloadStateFromScope(null);
     void signOutFromSupabase(active);
     setEntryStage('landing');
   }
@@ -470,7 +644,7 @@ export function App() {
 
   function handleUpdateSubjects(nextSubjects: Subject[]) {
     setSubjects(nextSubjects);
-    recordPersistenceResult(saveSubjects(nextSubjects));
+    recordPersistenceResult(saveSubjects(nextSubjects, activeScopeUserId));
     runRewardsEvaluation(nextSubjects, tasks, sessions);
   }
 
@@ -478,7 +652,7 @@ export function App() {
     const res = toggleTopicCompleted(subjects, subjectId, topicId);
     if (!res.ok) return;
     setSubjects(res.subjects);
-    recordPersistenceResult(saveSubjects(res.subjects));
+    recordPersistenceResult(saveSubjects(res.subjects, activeScopeUserId));
 
     const updatedTopic = res.subjects
       .find((s) => s.id === subjectId)
@@ -504,7 +678,7 @@ export function App() {
     );
     if (!res.ok) return;
     setSubjects(res.subjects);
-    recordPersistenceResult(saveSubjects(res.subjects));
+    recordPersistenceResult(saveSubjects(res.subjects, activeScopeUserId));
 
     const topicName =
       res.subjects
@@ -522,7 +696,9 @@ export function App() {
     };
     const nextSessions = [revisionSession, ...sessions];
     setSessions(nextSessions);
-    recordPersistenceResult(saveStudySessions(nextSessions));
+    recordPersistenceResult(
+      saveStudySessions(nextSessions, activeScopeUserId),
+    );
 
     runRewardsEvaluation(res.subjects, tasks, nextSessions, [
       {
@@ -534,7 +710,7 @@ export function App() {
 
   function handleUpdateTasks(nextTasks: AcademicTask[]) {
     setTasks(nextTasks);
-    const savedTasks = saveTasks(nextTasks);
+    const savedTasks = saveTasks(nextTasks, activeScopeUserId);
     const reconciled = reconcilePlanWithTasks(plan, nextTasks);
     if (
       reconciled.items.length !== plan.items.length ||
@@ -542,7 +718,7 @@ export function App() {
       reconciled.totalAllocatedMinutes !== plan.totalAllocatedMinutes
     ) {
       setPlan(reconciled);
-      const savedPlan = saveDailyPlan(reconciled);
+      const savedPlan = saveDailyPlan(reconciled, activeScopeUserId);
       recordPersistenceResult(savedTasks && savedPlan);
     } else {
       recordPersistenceResult(savedTasks);
@@ -561,10 +737,10 @@ export function App() {
         : [];
 
     setTasks(res.tasks);
-    const savedTasks = saveTasks(res.tasks);
+    const savedTasks = saveTasks(res.tasks, activeScopeUserId);
     const reconciled = reconcilePlanWithTasks(plan, res.tasks);
     setPlan(reconciled);
-    const savedPlan = saveDailyPlan(reconciled);
+    const savedPlan = saveDailyPlan(reconciled, activeScopeUserId);
     recordPersistenceResult(savedTasks && savedPlan);
 
     runRewardsEvaluation(
@@ -607,7 +783,9 @@ export function App() {
 
     const nextSessions = [newSession, ...sessions];
     setSessions(nextSessions);
-    recordPersistenceResult(saveStudySessions(nextSessions));
+    recordPersistenceResult(
+      saveStudySessions(nextSessions, activeScopeUserId),
+    );
 
     let nextTasks = tasks;
     let activePlan = plan;
@@ -620,11 +798,11 @@ export function App() {
         if (res.ok) {
           nextTasks = res.tasks;
           setTasks(nextTasks);
-          saveTasks(nextTasks);
+          saveTasks(nextTasks, activeScopeUserId);
           const reconciled = reconcilePlanWithTasks(plan, nextTasks);
           activePlan = reconciled;
           setPlan(reconciled);
-          saveDailyPlan(reconciled);
+          saveDailyPlan(reconciled, activeScopeUserId);
           pendingEvents.push(
             buildTaskCompletionEvent(targetTask, newSession.dateIso),
           );
@@ -666,7 +844,7 @@ export function App() {
     };
     const nextGoals = [newGoal, ...goals];
     setGoals(nextGoals);
-    recordPersistenceResult(saveStudyGoals(nextGoals));
+    recordPersistenceResult(saveStudyGoals(nextGoals, activeScopeUserId));
   }
 
   function handleUpdateGoalStatus(goalId: string, status: StudyGoalStatus) {
@@ -674,7 +852,7 @@ export function App() {
       g.id === goalId ? { ...g, status } : g,
     );
     setGoals(nextGoals);
-    recordPersistenceResult(saveStudyGoals(nextGoals));
+    recordPersistenceResult(saveStudyGoals(nextGoals, activeScopeUserId));
   }
 
   function handlePlanGenerationStart() {
@@ -688,7 +866,9 @@ export function App() {
 
   function handleUpdatePlan(nextPlan: DailyPlan) {
     setPlan(nextPlan);
-    const saved = recordPersistenceResult(saveDailyPlan(nextPlan));
+    const saved = recordPersistenceResult(
+      saveDailyPlan(nextPlan, activeScopeUserId),
+    );
     if (!saved) {
       scheduleTemporaryOrbState('error', 0, 2000);
       return;

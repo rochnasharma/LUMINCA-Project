@@ -3,20 +3,31 @@ import test from 'node:test';
 import {
   AUTH_STORAGE_KEY,
   clearAuthSession,
+  fetchAccountWorkspace,
   isSupabaseConfigured,
   loadAuthSession,
   mergeGuestWorkspaceIntoAccount,
+  refreshAuthSession,
   registerWithSupabase,
   requestPasswordRecovery,
   saveAuthSession,
   signInWithSupabase,
   signOutFromSupabase,
+  syncWorkspaceToSupabase,
   validateRegisterInput,
   validateSignInInput,
 } from '../lib/auth.ts';
 import {
+  loadDailyPlan,
+  loadRewardsState,
+  loadStudyGoals,
+  loadStudySessions,
   loadSubjects,
   loadTasks,
+  saveDailyPlan,
+  saveRewardsState,
+  saveStudyGoals,
+  saveStudySessions,
   saveSubjects,
   saveTasks,
 } from '../lib/storage.ts';
@@ -362,4 +373,246 @@ test('mergeGuestWorkspaceIntoAccount merges guest data safely with zero duplicat
   assert.equal(merged.rewards.rewardedEventIds.length, 2);
   assert.equal(merged.rewards.weeklyGoalMinutes, 240);
   assert.equal(merged.rewards.completedDailyPlansCount, 1);
+});
+
+test('isSupabaseConfigured rejects placeholder template credentials', () => {
+  assert.equal(
+    isSupabaseConfigured({
+      url: 'https://your-project-id.supabase.co',
+      anonKey: 'your-public-anon-key',
+    }),
+    false,
+  );
+  assert.equal(
+    isSupabaseConfigured({
+      url: 'https://realproj.supabase.co',
+      anonKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.valid',
+    }),
+    true,
+  );
+});
+
+test('Per-user localStorage scoping isolates subjects, tasks, schedules, sessions, rewards, and goals', async () => {
+  await withMockWebEnv(async () => {
+    saveSubjects([{ id: 's-guest', name: 'Guest Subject', topics: [] }], null);
+    saveSubjects([{ id: 's-a', name: 'User A Physics', topics: [] }], 'user-a');
+    saveSubjects([{ id: 's-b', name: 'User B History', topics: [] }], 'user-b');
+
+    saveTasks(
+      [
+        {
+          id: 't-a',
+          title: 'Lab A',
+          subjectId: 's-a',
+          type: 'Assignment',
+          dueDate: '2026-12-10',
+          estimatedMinutes: 60,
+          importance: 'High',
+        },
+      ],
+      'user-a',
+    );
+    saveDailyPlan(
+      {
+        availableMinutes: 180,
+        generatedAt: '2026-12-05T08:00:00.000Z',
+        items: [
+          {
+            taskId: 't-a',
+            rank: 1,
+            allocatedMinutes: 60,
+            priorityScore: 95,
+            breakdown: {
+              urgency: 38,
+              importance: 25,
+              confidence: 22,
+              durationFit: 10,
+            },
+            reasons: ['Due soon'],
+          },
+        ],
+        unscheduledTasks: [],
+        totalAllocatedMinutes: 60,
+      },
+      'user-a',
+    );
+    saveStudySessions(
+      [
+        {
+          id: 'sess-a',
+          subjectId: 's-a',
+          title: 'Focus A',
+          minutes: 30,
+          kind: 'study',
+          completedAt: '2026-12-05T09:00:00.000Z',
+          dateIso: '2026-12-05',
+        },
+      ],
+      'user-a',
+    );
+    saveRewardsState(
+      {
+        totalXp: 150,
+        level: 2,
+        rewardedEventIds: ['ev-a'],
+        unlockedBadges: [],
+        weeklyGoalMinutes: 300,
+        completedDailyPlansCount: 1,
+      },
+      'user-a',
+    );
+    saveStudyGoals(
+      [
+        {
+          id: 'goal-a',
+          title: 'Finish Physics Ch 1',
+          targetDate: '2026-12-20',
+          status: 'planned',
+          createdAt: '2026-12-05T08:00:00.000Z',
+        },
+      ],
+      'user-a',
+    );
+
+    // User A sees only User A data
+    assert.equal(loadSubjects('user-a')[0]?.name, 'User A Physics');
+    assert.equal(loadTasks('user-a').length, 1);
+    assert.equal(loadDailyPlan('user-a').totalAllocatedMinutes, 60);
+    assert.equal(loadStudySessions('user-a').length, 1);
+    assert.equal(loadRewardsState('user-a').totalXp, 150);
+    assert.equal(loadStudyGoals('user-a').length, 1);
+
+    // User B and Guest are completely isolated from User A
+    assert.equal(loadSubjects('user-b')[0]?.name, 'User B History');
+    assert.equal(loadTasks('user-b').length, 0);
+    assert.equal(loadDailyPlan('user-b').totalAllocatedMinutes, 0);
+    assert.equal(loadStudySessions('user-b').length, 0);
+    assert.equal(loadRewardsState('user-b').totalXp, 0);
+    assert.equal(loadStudyGoals('user-b').length, 0);
+    assert.equal(loadSubjects(null)[0]?.name, 'Guest Subject');
+    assert.equal(loadTasks(null).length, 0);
+  });
+});
+
+test('refreshAuthSession, fetchAccountWorkspace, syncWorkspaceToSupabase, and friendly auth errors work end-to-end', async () => {
+  const prevFetch = globalThis.fetch;
+  const mockConfig = { url: 'https://demo.supabase.co', anonKey: 'public-anon-key' };
+
+  await withMockWebEnv(async () => {
+    try {
+      const syncedCalls: string[] = [];
+      globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        const u = String(input);
+        const method = init?.method ?? 'GET';
+        if (u.includes('/token?grant_type=password')) {
+          return new Response(
+            JSON.stringify({
+              error: 'invalid_grant',
+              error_description: 'Invalid login credentials',
+            }),
+            { status: 400 },
+          );
+        }
+        if (u.includes('/token?grant_type=refresh_token')) {
+          return new Response(
+            JSON.stringify({
+              access_token: 'refreshed-jwt',
+              refresh_token: 'refreshed-rt',
+              expires_in: 3600,
+              user: {
+                id: 'supa-user-99',
+                email: 'student@luminca.app',
+                user_metadata: { full_name: 'Student Nine' },
+              },
+            }),
+            { status: 200 },
+          );
+        }
+        if (u.includes('/rest/v1/luminca_user_workspaces') && method === 'POST') {
+          syncedCalls.push('table');
+          return new Response(JSON.stringify([{ user_id: 'supa-user-99' }]), {
+            status: 201,
+          });
+        }
+        if (u.includes('/rest/v1/luminca_user_workspaces') && method === 'GET') {
+          return new Response(
+            JSON.stringify([
+              {
+                workspace: {
+                  subjects: [{ id: 's-cloud', name: 'Cloud Math', topics: [] }],
+                  tasks: [],
+                  sessions: [],
+                  goals: [],
+                  updatedAt: '2026-12-05T12:00:00.000Z',
+                },
+              },
+            ]),
+            { status: 200 },
+          );
+        }
+        if (u.includes('/auth/v1/user') && method === 'PUT') {
+          syncedCalls.push('metadata');
+          return new Response(JSON.stringify({ id: 'supa-user-99' }), {
+            status: 200,
+          });
+        }
+        return new Response(JSON.stringify({}), { status: 200 });
+      }) as typeof fetch;
+
+      const badLogin = await signInWithSupabase(
+        { email: 'student@luminca.app', password: 'WrongPassword1', rememberMe: true },
+        mockConfig,
+      );
+      assert.equal(badLogin.ok, false);
+      if (!badLogin.ok) {
+        assert.match(badLogin.error, /Incorrect email or password/i);
+      }
+
+      const refreshed = await refreshAuthSession(
+        {
+          user: {
+            id: 'supa-user-99',
+            email: 'student@luminca.app',
+            fullName: 'Student Nine',
+          },
+          accessToken: 'old-jwt',
+          refreshToken: 'old-rt',
+          expiresAt: Date.now() - 10_000,
+          rememberMe: true,
+        },
+        mockConfig,
+      );
+      assert.ok(refreshed);
+      assert.equal(refreshed.accessToken, 'refreshed-jwt');
+      assert.equal(loadAuthSession()?.accessToken, 'refreshed-jwt');
+
+      const remoteWs = await fetchAccountWorkspace(refreshed, mockConfig);
+      assert.equal(remoteWs?.subjects?.[0]?.name, 'Cloud Math');
+
+      const syncedOk = await syncWorkspaceToSupabase(
+        refreshed,
+        {
+          subjects: [{ id: 's-cloud', name: 'Cloud Math', topics: [] }],
+          tasks: [],
+          sessions: [],
+          goals: [],
+          rewards: {
+            totalXp: 0,
+            level: 1,
+            rewardedEventIds: [],
+            unlockedBadges: [],
+            weeklyGoalMinutes: 180,
+            completedDailyPlansCount: 0,
+          },
+          updatedAt: '2026-12-05T12:05:00.000Z',
+        },
+        mockConfig,
+      );
+      assert.equal(syncedOk, true);
+      assert.ok(syncedCalls.includes('table'));
+      assert.ok(syncedCalls.includes('metadata'));
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
+  });
 });

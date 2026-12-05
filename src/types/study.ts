@@ -157,9 +157,11 @@ export interface AuthSession {
 export interface AuthWorkspaceSnapshot {
   subjects: Subject[];
   tasks: AcademicTask[];
+  plan?: DailyPlan;
   sessions: StudySessionRecord[];
   rewards: RewardsState;
   goals: StudyGoal[];
+  theme?: ThemeId;
   updatedAt: string;
 }
 

@@ -26,8 +26,18 @@ export function getSupabaseConfig(
       ? (import.meta as { env: Record<string, string | undefined> }).env
       : {};
 
-  const rawUrl = (override?.url ?? metaEnv.VITE_SUPABASE_URL ?? '').trim();
-  const rawAnon = (override?.anonKey ?? metaEnv.VITE_SUPABASE_ANON_KEY ?? '').trim();
+  const rawUrl = (
+    override?.url ??
+    metaEnv.VITE_SUPABASE_URL ??
+    metaEnv.NEXT_PUBLIC_SUPABASE_URL ??
+    ''
+  ).trim();
+  const rawAnon = (
+    override?.anonKey ??
+    metaEnv.VITE_SUPABASE_ANON_KEY ??
+    metaEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
+    ''
+  ).trim();
 
   return {
     url: rawUrl.replace(/\/+$/, ''),
@@ -40,6 +50,12 @@ export function isSupabaseConfigured(
 ): boolean {
   const { url, anonKey } = getSupabaseConfig(override);
   if (!url || !anonKey) return false;
+  if (
+    url.includes('your-project-id.supabase.co') ||
+    anonKey.includes('your-public-anon-key')
+  ) {
+    return false;
+  }
   return /^https?:\/\/.+/.test(url);
 }
 
@@ -239,11 +255,29 @@ export type AuthActionResult =
 function extractSupabaseError(body: unknown, fallback: string): string {
   if (body && typeof body === 'object') {
     const rec = body as Record<string, unknown>;
-    if (typeof rec.msg === 'string' && rec.msg) return rec.msg;
-    if (typeof rec.error_description === 'string' && rec.error_description) {
-      return rec.error_description;
+    const raw =
+      (typeof rec.msg === 'string' && rec.msg) ||
+      (typeof rec.error_description === 'string' && rec.error_description) ||
+      (typeof rec.message === 'string' && rec.message) ||
+      (typeof rec.error === 'string' && rec.error) ||
+      '';
+
+    if (raw) {
+      const lower = raw.toLowerCase();
+      if (lower.includes('invalid login credentials')) {
+        return 'Incorrect email or password. Please check your credentials and try again.';
+      }
+      if (lower.includes('email not confirmed')) {
+        return 'Please confirm your email address using the link in your inbox before signing in.';
+      }
+      if (lower.includes('user already registered')) {
+        return 'An account with this email already exists. Try signing in instead.';
+      }
+      if (lower.includes('email rate limit')) {
+        return 'Too many email requests. Please wait a few minutes before trying again.';
+      }
+      return raw;
     }
-    if (typeof rec.message === 'string' && rec.message) return rec.message;
   }
   return fallback;
 }
@@ -315,10 +349,14 @@ export async function signInWithSupabase(
     };
 
     saveAuthSession(session);
+    const tableWorkspace = await fetchWorkspaceFromTable(
+      session,
+      configOverride,
+    );
     return {
       ok: true,
       session,
-      accountWorkspace: mapped.workspace,
+      accountWorkspace: tableWorkspace ?? mapped.workspace,
       message: `Signed in as ${mapped.user.fullName}.`,
     };
   } catch {
@@ -498,6 +536,140 @@ export async function signOutFromSupabase(
   clearAuthSession();
 }
 
+export async function refreshAuthSession(
+  session: AuthSession,
+  configOverride?: Partial<SupabasePublicConfig>,
+): Promise<AuthSession | null> {
+  if (!isSupabaseConfigured(configOverride)) {
+    return session;
+  }
+
+  const { url, anonKey } = getSupabaseConfig(configOverride);
+  const needsRefresh =
+    typeof session.expiresAt === 'number' &&
+    session.expiresAt - Date.now() < 60_000;
+
+  if (needsRefresh && session.refreshToken) {
+    try {
+      const response = await fetch(
+        `${url}/auth/v1/token?grant_type=refresh_token`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: anonKey,
+          },
+          body: JSON.stringify({ refresh_token: session.refreshToken }),
+        },
+      );
+      const data = (await response.json().catch(() => null)) as Record<
+        string,
+        unknown
+      > | null;
+      if (response.ok && data && typeof data.access_token === 'string') {
+        const mapped = mapSupabaseUser(
+          data.user as Record<string, unknown> | undefined,
+        );
+        const refreshed: AuthSession = {
+          user: mapped?.user ?? session.user,
+          accessToken: data.access_token,
+          refreshToken:
+            typeof data.refresh_token === 'string'
+              ? data.refresh_token
+              : session.refreshToken,
+          expiresAt:
+            typeof data.expires_in === 'number'
+              ? Date.now() + data.expires_in * 1000
+              : undefined,
+          rememberMe: session.rememberMe,
+        };
+        saveAuthSession(refreshed);
+        return refreshed;
+      }
+      if (response.status === 400 || response.status === 401) {
+        clearAuthSession();
+        return null;
+      }
+    } catch {
+      return session;
+    }
+  }
+
+  // Verify access token still valid
+  try {
+    const userRes = await fetch(`${url}/auth/v1/user`, {
+      method: 'GET',
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${session.accessToken}`,
+      },
+    });
+    if (userRes.status === 401 || userRes.status === 403) {
+      clearAuthSession();
+      return null;
+    }
+    return session;
+  } catch {
+    return session;
+  }
+}
+
+async function fetchWorkspaceFromTable(
+  session: AuthSession,
+  configOverride?: Partial<SupabasePublicConfig>,
+): Promise<AuthWorkspaceSnapshot | null> {
+  if (!isSupabaseConfigured(configOverride)) return null;
+  const { url, anonKey } = getSupabaseConfig(configOverride);
+  try {
+    const response = await fetch(
+      `${url}/rest/v1/luminca_user_workspaces?user_id=eq.${encodeURIComponent(session.user.id)}&select=workspace`,
+      {
+        method: 'GET',
+        headers: {
+          apikey: anonKey,
+          Authorization: `Bearer ${session.accessToken}`,
+        },
+      },
+    );
+    if (!response.ok) return null;
+    const rows = (await response.json().catch(() => null)) as Array<{
+      workspace?: AuthWorkspaceSnapshot;
+    }> | null;
+    const ws = rows?.[0]?.workspace;
+    return ws && typeof ws === 'object' ? ws : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchAccountWorkspace(
+  session: AuthSession,
+  configOverride?: Partial<SupabasePublicConfig>,
+): Promise<AuthWorkspaceSnapshot | null> {
+  if (!isSupabaseConfigured(configOverride)) return null;
+  const fromTable = await fetchWorkspaceFromTable(session, configOverride);
+  if (fromTable) return fromTable;
+
+  const { url, anonKey } = getSupabaseConfig(configOverride);
+  try {
+    const userRes = await fetch(`${url}/auth/v1/user`, {
+      method: 'GET',
+      headers: {
+        apikey: anonKey,
+        Authorization: `Bearer ${session.accessToken}`,
+      },
+    });
+    if (!userRes.ok) return null;
+    const rawUser = (await userRes.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+    return mapSupabaseUser(rawUser ?? undefined)?.workspace ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function syncWorkspaceToSupabase(
   session: AuthSession,
   snapshot: AuthWorkspaceSnapshot,
@@ -505,6 +677,28 @@ export async function syncWorkspaceToSupabase(
 ): Promise<boolean> {
   if (!isSupabaseConfigured(configOverride)) return false;
   const { url, anonKey } = getSupabaseConfig(configOverride);
+  let syncedTable = false;
+
+  try {
+    const tableRes = await fetch(`${url}/rest/v1/luminca_user_workspaces`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: anonKey,
+        Authorization: `Bearer ${session.accessToken}`,
+        Prefer: 'resolution=merge-duplicates',
+      },
+      body: JSON.stringify({
+        user_id: session.user.id,
+        workspace: snapshot,
+        updated_at: snapshot.updatedAt,
+      }),
+    });
+    syncedTable = tableRes.ok;
+  } catch {
+    // Table optional; fallback metadata sync runs cleanly below
+  }
+
   try {
     const response = await fetch(`${url}/auth/v1/user`, {
       method: 'PUT',
@@ -517,9 +711,9 @@ export async function syncWorkspaceToSupabase(
         data: { luminca_workspace: snapshot },
       }),
     });
-    return response.ok;
+    return response.ok || syncedTable;
   } catch {
-    return false;
+    return syncedTable;
   }
 }
 
@@ -633,11 +827,18 @@ export function mergeGuestWorkspaceIntoAccount(params: {
   const totalXp = Math.max(acc.rewards?.totalXp ?? 0, params.guest.rewards?.totalXp ?? 0);
   const levelInfo = computeLevelProgress(totalXp);
 
+  const mergedPlan =
+    acc.plan && acc.plan.generatedAt
+      ? acc.plan
+      : params.guest.plan;
+
   return {
     subjects: Array.from(subjectsMap.values()),
     tasks: tasksOut,
+    plan: mergedPlan,
     sessions: sessionsOut,
     goals: goalsOut,
+    theme: acc.theme ?? params.guest.theme,
     rewards: {
       totalXp,
       level: levelInfo.level,
