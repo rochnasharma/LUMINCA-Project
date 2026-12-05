@@ -327,7 +327,7 @@ export function AnalyticsView({
                 </span>
               </div>
 
-              <div className="grid h-40 grid-cols-6 items-end gap-2 pt-3 sm:grid-cols-7">
+              <div className="luminca-no-scrollbar flex h-44 items-end gap-1.5 overflow-x-auto pt-3 sm:grid sm:grid-cols-7">
                 {activeSeries.map((pt) => {
                   const pct = Math.max(
                     pt.minutes > 0 ? 10 : 3,
@@ -341,7 +341,7 @@ export function AnalyticsView({
                       onMouseEnter={() => setHoveredPointKey(pt.key)}
                       onFocus={() => setHoveredPointKey(pt.key)}
                       onClick={() => setHoveredPointKey(pt.key)}
-                      className="group flex h-full cursor-pointer flex-col items-center justify-end gap-1.5"
+                      className="group flex h-full min-w-[44px] flex-1 cursor-pointer flex-col items-center justify-end gap-1.5"
                     >
                       <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
                         {pt.minutes > 0 ? `${pt.minutes}m` : ''}
@@ -885,13 +885,15 @@ export function AnalyticsView({
                           <span className="font-mono text-[10px] text-muted-foreground">
                             {day.minutes > 0 ? `${day.minutes}m` : ''}
                           </span>
-                          <div
-                            className={cn(
-                              'w-full max-w-[28px] rounded-t-md',
-                              day.minutes > 0 ? 'bg-[var(--chart-1)]' : 'bg-[var(--progress-track)]',
-                            )}
-                            style={{ height: `${pct}%` }}
-                          />
+                          <div className="flex w-full flex-1 items-end justify-center">
+                            <div
+                              className={cn(
+                                'w-full max-w-[28px] rounded-t-md',
+                                day.minutes > 0 ? 'bg-[var(--chart-1)]' : 'bg-[var(--progress-track)]',
+                              )}
+                              style={{ height: `${pct}%` }}
+                            />
+                          </div>
                           <span className="text-[10px] text-muted-foreground">
                             {day.label}
                           </span>

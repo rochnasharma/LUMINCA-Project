@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <radialGradient id="lumincaBg" cx="35%" cy="25%" r="85%">
+      <stop offset="0%" stop-color="#1E3A8A" />
+      <stop offset="55%" stop-color="#0C162E" />
+      <stop offset="100%" stop-color="#050A18" />
+    </radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#lumincaBg)" />
+  <rect
+    x="2"
+    y="2"
+    width="124"
+    height="124"
+    rx="26"
+    stroke="#38BDF8"
+    stroke-opacity="0.28"
+    stroke-width="2"
+  />
+  <path
+    fill="#F8FAFC"
+    fill-rule="evenodd"
+    clip-rule="evenodd"
+    d="M64 16L76.5 51.5L112 64L76.5 76.5L64 112L51.5 76.5L16 64L51.5 51.5L64 16ZM64 41L56.5 56.5L41 64L56.5 71.5L64 87L71.5 71.5L87 64L71.5 56.5L64 41Z"
+  />
+  <circle cx="64" cy="64" r="6.5" fill="#38BDF8" />
+</svg>

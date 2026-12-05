@@ -5,7 +5,9 @@ import type {
   ConfidenceLevel,
   DailyPlan,
   ImportanceLevel,
+  IntroPreference,
   PlannedStudyItem,
+  ReturningVisitMode,
   RewardsState,
   SoundPreference,
   StudyGoal,
@@ -29,6 +31,7 @@ export const STORAGE_KEYS = {
   sound: 'luminca.v1.sound',
   goals: 'luminca.v1.goals',
   theme: 'luminca.v1.theme',
+  intro: 'luminca.v1.intro',
 } as const;
 
 export const EMPTY_PLAN_STATE: DailyPlan = {
@@ -51,6 +54,11 @@ export const INITIAL_REWARDS_STATE: RewardsState = {
 export const INITIAL_SOUND_PREFERENCE: SoundPreference = {
   enabled: true,
   welcomeDisabled: false,
+};
+
+export const INITIAL_INTRO_PREFERENCE: IntroPreference = {
+  hasCompletedFirstIntro: false,
+  returningVisitMode: 'short',
 };
 
 const VALID_CONFIDENCE: readonly ConfidenceLevel[] = ['Low', 'Medium', 'High'];
@@ -517,4 +525,29 @@ export function saveThemePreference(theme: ThemeId): boolean {
   } catch {
     return false;
   }
+}
+
+export function loadIntroPreference(): IntroPreference {
+  const data = safeReadJson<unknown>(
+    STORAGE_KEYS.intro,
+    INITIAL_INTRO_PREFERENCE,
+  );
+  if (!isPlainRecord(data)) {
+    return INITIAL_INTRO_PREFERENCE;
+  }
+
+  const returningVisitMode: ReturningVisitMode =
+    data.returningVisitMode === 'skip' ? 'skip' : 'short';
+
+  return {
+    hasCompletedFirstIntro:
+      typeof data.hasCompletedFirstIntro === 'boolean'
+        ? data.hasCompletedFirstIntro
+        : INITIAL_INTRO_PREFERENCE.hasCompletedFirstIntro,
+    returningVisitMode,
+  };
+}
+
+export function saveIntroPreference(preference: IntroPreference): boolean {
+  return safeWriteJson(STORAGE_KEYS.intro, preference);
 }

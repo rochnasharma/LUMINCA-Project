@@ -1,10 +1,24 @@
 import { useEffect } from 'react';
-import { Palette, Volume2, VolumeX, X } from 'lucide-react';
+import {
+  Download,
+  Palette,
+  RotateCcw,
+  Smartphone,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
 import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
 import { Button } from '@/components/ui/button';
 import { resolveThemeDefinition } from '@/lib/theme';
 import { cn } from '@/lib/utils';
-import type { SoundPreference, ThemeId } from '@/types/study';
+import type {
+  IntroPreference,
+  ReturningVisitMode,
+  SoundPreference,
+  ThemeId,
+} from '@/types/study';
 
 interface SettingsModalProps {
   open: boolean;
@@ -16,6 +30,13 @@ interface SettingsModalProps {
   onToggleSoundEnabled: () => void;
   onToggleWelcomeDisabled: () => void;
   onEnableSoundPrompt?: () => void;
+  introPrefs?: IntroPreference;
+  onChangeReturningVisitMode?: (mode: ReturningVisitMode) => void;
+  onReplayIntro?: () => void;
+  canInstallApp?: boolean;
+  isInstalledApp?: boolean;
+  isIosSafari?: boolean;
+  onInstallApp?: () => void;
 }
 
 export function SettingsModal({
@@ -28,6 +49,13 @@ export function SettingsModal({
   onToggleSoundEnabled,
   onToggleWelcomeDisabled,
   onEnableSoundPrompt,
+  introPrefs,
+  onChangeReturningVisitMode,
+  onReplayIntro,
+  canInstallApp = false,
+  isInstalledApp = false,
+  isIosSafari = false,
+  onInstallApp,
 }: SettingsModalProps) {
   useEffect(() => {
     if (!open) return;
@@ -46,7 +74,7 @@ export function SettingsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-3 backdrop-blur-sm sm:p-4"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
@@ -57,7 +85,7 @@ export function SettingsModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="luminca-settings-title"
-        className="luminca-glass-card luminca-reveal max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border p-5 sm:p-6"
+        className="luminca-glass-card luminca-reveal max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-3xl border p-4 sm:p-6"
       >
         <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
           <div className="space-y-1">
@@ -69,7 +97,7 @@ export function SettingsModal({
               id="luminca-settings-title"
               className="text-lg font-semibold text-foreground sm:text-xl"
             >
-              Appearance &amp; Sound Settings
+              Appearance, Intro &amp; Sound Settings
             </h2>
             <p className="text-xs text-muted-foreground">
               Currently using <strong>{activeTheme.label}</strong> (
@@ -82,27 +110,25 @@ export function SettingsModal({
             size="sm"
             onClick={onClose}
             aria-label="Close settings"
-            className="size-8 rounded-full p-0 text-muted-foreground hover:text-foreground"
+            className="size-9 rounded-full p-0 text-muted-foreground hover:text-foreground"
           >
             <X className="size-4" />
           </Button>
         </div>
 
-        <div className="space-y-6 pt-5">
+        <div className="space-y-5 pt-5">
           {/* Website Theme Section */}
           <section aria-labelledby="theme-section-heading" className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3
-                  id="theme-section-heading"
-                  className="text-sm font-semibold text-foreground"
-                >
-                  Study Atmosphere Theme
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  Choose a pastel light mood or LUMINCA&apos;s original Midnight Glass Dark Mode.
-                </p>
-              </div>
+            <div>
+              <h3
+                id="theme-section-heading"
+                className="text-sm font-semibold text-foreground"
+              >
+                Study Atmosphere Theme
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Choose a pastel light mood or LUMINCA&apos;s original Midnight Glass Dark Mode.
+              </p>
             </div>
 
             <ThemeSwitcher
@@ -111,6 +137,91 @@ export function SettingsModal({
               variant="cards"
             />
           </section>
+
+          {/* Opening Intro Preferences & Replay */}
+          {(introPrefs || onReplayIntro) && (
+            <section
+              aria-labelledby="intro-section-heading"
+              className="space-y-3 rounded-2xl border border-border bg-muted/45 p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3
+                    id="intro-section-heading"
+                    className="flex items-center gap-1.5 text-sm font-semibold text-foreground"
+                  >
+                    <Sparkles className="size-3.5 text-[var(--tone-info-text)]" />
+                    <span>Opening Experience</span>
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Choose how LUMINCA greets you on returning browser visits.
+                  </p>
+                </div>
+
+                {onReplayIntro && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      onClose();
+                      onReplayIntro();
+                    }}
+                    className="h-9 gap-1.5 border-border bg-card px-3 text-xs text-foreground hover:bg-muted"
+                  >
+                    <RotateCcw className="size-3.5" />
+                    <span>Replay Intro</span>
+                  </Button>
+                )}
+              </div>
+
+              {introPrefs && onChangeReturningVisitMode && (
+                <div
+                  role="group"
+                  aria-label="Returning visit intro mode"
+                  className="grid grid-cols-1 gap-2 sm:grid-cols-2"
+                >
+                  {(
+                    [
+                      {
+                        id: 'short',
+                        label: 'Short welcome transition',
+                        hint: 'Quick ~1.5s fade before Dashboard',
+                      },
+                      {
+                        id: 'skip',
+                        label: 'Go directly to Dashboard',
+                        hint: 'Skip opening screen on return',
+                      },
+                    ] as const
+                  ).map((option) => {
+                    const active = introPrefs.returningVisitMode === option.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => onChangeReturningVisitMode(option.id)}
+                        className={cn(
+                          'cursor-pointer rounded-xl border px-3 py-2 text-left transition-all',
+                          active
+                            ? 'border-[var(--ring)] bg-card shadow-xs ring-1 ring-[var(--ring)]/40'
+                            : 'border-border bg-card/60 text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        <div className="text-xs font-semibold text-foreground">
+                          {option.label}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {option.hint}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
 
           {/* Audio Controls Section */}
           <section
@@ -135,7 +246,7 @@ export function SettingsModal({
                 onClick={onToggleSoundEnabled}
                 aria-pressed={soundPrefs.enabled}
                 className={cn(
-                  'inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors',
+                  'inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors',
                   soundPrefs.enabled
                     ? 'border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-[var(--tone-info-text)]'
                     : 'border-border bg-card text-muted-foreground hover:text-foreground',
@@ -161,7 +272,7 @@ export function SettingsModal({
                 variant="outline"
                 size="sm"
                 onClick={onEnableSoundPrompt}
-                className="h-8 border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-xs text-[var(--tone-info-text)]"
+                className="h-9 border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-xs text-[var(--tone-info-text)]"
               >
                 Enable Browser Audio &amp; Play Welcome Chime
               </Button>
@@ -172,10 +283,47 @@ export function SettingsModal({
                 type="checkbox"
                 checked={soundPrefs.welcomeDisabled}
                 onChange={onToggleWelcomeDisabled}
-                className="size-3.5 rounded accent-[var(--cta-bg)]"
+                className="size-4 rounded accent-[var(--cta-bg)]"
               />
               <span>Disable 2s welcome chime on app startup</span>
             </label>
+          </section>
+
+          {/* Install LUMINCA as Mobile / Desktop App */}
+          <section
+            aria-labelledby="pwa-section-heading"
+            className="space-y-2.5 rounded-2xl border border-border bg-muted/45 p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3
+                  id="pwa-section-heading"
+                  className="flex items-center gap-1.5 text-sm font-semibold text-foreground"
+                >
+                  <Smartphone className="size-3.5 text-[var(--tone-info-text)]" />
+                  <span>Install on Phone or Desktop</span>
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {isInstalledApp
+                    ? 'LUMINCA is running in installed standalone app mode.'
+                    : isIosSafari
+                      ? 'On iPhone/iPad Safari, tap Share and choose "Add to Home Screen".'
+                      : 'Install LUMINCA on your Home Screen for full-screen mobile study planning.'}
+                </p>
+              </div>
+
+              {canInstallApp && onInstallApp && !isInstalledApp && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={onInstallApp}
+                  className="h-9 gap-1.5 bg-[var(--cta-bg)] px-3.5 text-xs text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
+                >
+                  <Download className="size-3.5" />
+                  <span>Install LUMINCA</span>
+                </Button>
+              )}
+            </div>
           </section>
         </div>
 
@@ -183,7 +331,7 @@ export function SettingsModal({
           <Button
             type="button"
             onClick={onClose}
-            className="h-9 bg-[var(--cta-bg)] px-5 text-xs font-semibold text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
+            className="h-10 bg-[var(--cta-bg)] px-6 text-xs font-semibold text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
           >
             Done
           </Button>

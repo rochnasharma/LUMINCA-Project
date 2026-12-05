@@ -140,6 +140,13 @@ export interface RewardsState {
 
 export type ThemeId = 'yellow' | 'pink' | 'blue' | 'dark';
 
+export type ReturningVisitMode = 'short' | 'skip';
+
+export interface IntroPreference {
+  hasCompletedFirstIntro: boolean;
+  returningVisitMode: ReturningVisitMode;
+}
+
 export interface SoundPreference {
   enabled: boolean;
   welcomeDisabled: boolean;

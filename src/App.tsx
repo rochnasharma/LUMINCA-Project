@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import { AlertCircle, X } from 'lucide-react';
+import { LogoIntroOverlay } from '@/components/intro/LogoIntroOverlay';
 import { AppShell } from '@/components/layout/AppShell';
 import type { LiquidGlassOrbState } from '@/components/liquid-glass-orb';
 import { AchievementUnlockBanner } from '@/components/rewards/AchievementUnlockBanner';
@@ -20,6 +21,15 @@ import { SignInView } from '@/components/views/SignInView';
 import { SubjectsView } from '@/components/views/SubjectsView';
 import { TasksView } from '@/components/views/TasksView';
 import { useGlobalButtonClickSound } from '@/hooks/useButtonClickSound';
+import {
+  shouldShowIntroOnLaunch,
+  type IntroPlaybackMode,
+} from '@/lib/intro';
+import {
+  type BeforeInstallPromptEvent,
+  isIosSafariBrowser,
+  isStandaloneDisplayMode,
+} from '@/lib/pwa';
 import {
   buildSessionRewardEvent,
   buildTaskCompletionEvent,
@@ -35,6 +45,7 @@ import {
 } from '@/lib/sound';
 import {
   loadDailyPlan,
+  loadIntroPreference,
   loadRewardsState,
   loadSoundPreference,
   loadStudyGoals,
@@ -44,6 +55,7 @@ import {
   loadThemePreference,
   reconcilePlanWithTasks,
   saveDailyPlan,
+  saveIntroPreference,
   saveRewardsState,
   saveSoundPreference,
   saveStudyGoals,
@@ -63,6 +75,8 @@ import type {
   AcademicTask,
   AppView,
   DailyPlan,
+  IntroPreference,
+  ReturningVisitMode,
   RewardsState,
   SoundPreference,
   StudyGoal,
@@ -95,7 +109,17 @@ function createRecordId(prefix: string): string {
 }
 
 export function App() {
-  const [entryStage, setEntryStage] = useState<EntryStage>('landing');
+  const [entryStage, setEntryStage] = useState<EntryStage>('app');
+  const [introPrefs, setIntroPrefs] = useState<IntroPreference>(() =>
+    loadIntroPreference(),
+  );
+  const [introOverlay, setIntroOverlay] = useState<{
+    mode: Exclude<IntroPlaybackMode, 'none'>;
+    forceAudio?: boolean;
+  } | null>(() => {
+    const mode = shouldShowIntroOnLaunch(loadIntroPreference());
+    return mode === 'none' ? null : { mode };
+  });
   const [navState, setNavState] = useState<{ view: AppView; shiftX: number }>({
     view: 'dashboard',
     shiftX: 0,
@@ -117,6 +141,11 @@ export function App() {
   );
   const [theme, setTheme] = useState<ThemeId>(() => loadThemePreference());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [installPromptEvent, setInstallPromptEvent] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [isInstalledApp, setIsInstalledApp] = useState(() =>
+    isStandaloneDisplayMode(),
+  );
   const [goals, setGoals] = useState<StudyGoal[]>(() => loadStudyGoals());
   const [soundBlocked, setSoundBlocked] = useState(false);
   const [badgeToast, setBadgeToast] = useState<{
@@ -130,6 +159,23 @@ export function App() {
   useEffect(() => {
     applyThemeToDocument(theme);
   }, [theme]);
+
+  useEffect(() => {
+    function handleBeforeInstallPrompt(event: Event) {
+      event.preventDefault();
+      setInstallPromptEvent(event as BeforeInstallPromptEvent);
+    }
+    function handleAppInstalled() {
+      setInstallPromptEvent(null);
+      setIsInstalledApp(true);
+    }
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('appinstalled', handleAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+    };
+  }, []);
 
   useGlobalButtonClickSound(soundPrefs);
 
@@ -275,6 +321,41 @@ export function App() {
     applyThemeToDocument(nextTheme);
     setTheme(nextTheme);
     recordPersistenceResult(saveThemePreference(nextTheme));
+  }
+
+  const handleIntroComplete = useCallback(() => {
+    setIntroOverlay(null);
+    setEntryStage('app');
+    setNavState({ view: 'dashboard', shiftX: 0 });
+    setIntroPrefs((prev) => {
+      if (prev.hasCompletedFirstIntro) return prev;
+      const next: IntroPreference = { ...prev, hasCompletedFirstIntro: true };
+      saveIntroPreference(next);
+      return next;
+    });
+  }, []);
+
+  function handleChangeReturningVisitMode(returningVisitMode: ReturningVisitMode) {
+    const next: IntroPreference = { ...introPrefs, returningVisitMode };
+    setIntroPrefs(next);
+    recordPersistenceResult(saveIntroPreference(next));
+  }
+
+  function handleReplayIntro() {
+    setSettingsOpen(false);
+    setEntryStage('app');
+    setNavState({ view: 'dashboard', shiftX: 0 });
+    setIntroOverlay({ mode: 'full', forceAudio: true });
+  }
+
+  async function handleInstallApp() {
+    if (!installPromptEvent) return;
+    await installPromptEvent.prompt();
+    const choice = await installPromptEvent.userChoice.catch(() => null);
+    if (choice?.outcome === 'accepted') {
+      setInstallPromptEvent(null);
+      setIsInstalledApp(true);
+    }
   }
 
   function handleUpdateSubjects(nextSubjects: Subject[]) {
@@ -505,9 +586,20 @@ export function App() {
     scheduleTemporaryOrbState('success', 320, 1800);
   }
 
-  if (entryStage === 'landing') {
-    return (
-      <>
+  return (
+    <>
+      {introOverlay && (
+        <LogoIntroOverlay
+          themeId={theme}
+          soundPrefs={soundPrefs}
+          mode={introOverlay.mode}
+          forceWelcomeAudio={introOverlay.forceAudio}
+          onComplete={handleIntroComplete}
+          onSoundBlocked={() => setSoundBlocked(true)}
+        />
+      )}
+
+      {entryStage === 'landing' && (
         <LandingView
           counts={{ subjects: subjects.length, tasks: tasks.length }}
           themeId={theme}
@@ -518,24 +610,9 @@ export function App() {
             setEntryStage('signin');
           }}
         />
-        <SettingsModal
-          open={settingsOpen}
-          onClose={() => setSettingsOpen(false)}
-          theme={theme}
-          onSelectTheme={handleSelectTheme}
-          soundPrefs={soundPrefs}
-          soundBlocked={soundBlocked}
-          onToggleSoundEnabled={handleToggleSoundEnabled}
-          onToggleWelcomeDisabled={handleToggleWelcomeDisabled}
-          onEnableSoundPrompt={() => triggerWelcomeChimeOnce(soundPrefs, true)}
-        />
-      </>
-    );
-  }
+      )}
 
-  if (entryStage === 'signin') {
-    return (
-      <>
+      {entryStage === 'signin' && (
         <SignInView
           themeId={theme}
           onSelectTheme={handleSelectTheme}
@@ -546,155 +623,143 @@ export function App() {
             setEntryStage('app');
           }}
         />
-        <SettingsModal
-          open={settingsOpen}
-          onClose={() => setSettingsOpen(false)}
-          theme={theme}
+      )}
+
+      {entryStage === 'app' && (
+        <AppShell
+          activeView={activeView}
+          onNavigate={handleNavigate}
+          onOpenLanding={() => setEntryStage('landing')}
+          themeId={theme}
           onSelectTheme={handleSelectTheme}
+          onOpenSettings={() => setSettingsOpen(true)}
           soundPrefs={soundPrefs}
           soundBlocked={soundBlocked}
           onToggleSoundEnabled={handleToggleSoundEnabled}
           onToggleWelcomeDisabled={handleToggleWelcomeDisabled}
           onEnableSoundPrompt={() => triggerWelcomeChimeOnce(soundPrefs, true)}
-        />
-      </>
-    );
-  }
-
-  return (
-    <>
-      <AppShell
-        activeView={activeView}
-        onNavigate={handleNavigate}
-        onOpenLanding={() => setEntryStage('landing')}
-        themeId={theme}
-        onSelectTheme={handleSelectTheme}
-        onOpenSettings={() => setSettingsOpen(true)}
-        soundPrefs={soundPrefs}
-        soundBlocked={soundBlocked}
-        onToggleSoundEnabled={handleToggleSoundEnabled}
-        onToggleWelcomeDisabled={handleToggleWelcomeDisabled}
-        onEnableSoundPrompt={() => triggerWelcomeChimeOnce(soundPrefs, true)}
-        counts={{
-          subjects: subjects.length,
-          topics: topicCount,
-          tasks: tasks.length,
-          allocatedMinutes: plan.totalAllocatedMinutes,
-          level: rewards.level,
-          totalXp: rewards.totalXp,
-        }}
-      >
-        {badgeToast && (
-          <AchievementUnlockBanner
-            badge={badgeToast.badge}
-            xpAwarded={badgeToast.xpAwarded}
-            onViewRewards={() => {
-              setBadgeToast(null);
-              handleNavigate('rewards');
-            }}
-            onDismiss={() => setBadgeToast(null)}
-          />
-        )}
-
-        {storageWarning && (
-          <div
-            role="alert"
-            className="luminca-reveal mb-6 flex items-start justify-between gap-3 rounded-xl border border-[var(--tone-warning-border)] bg-[var(--tone-warning-bg)] px-4 py-3 text-xs text-[var(--tone-warning-text)]"
-          >
-            <div className="flex items-start gap-2">
-              <AlertCircle className="mt-0.5 size-4 shrink-0 text-[var(--tone-warning-text)]" />
-              <span>{storageWarning}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setStorageWarning(null)}
-              aria-label="Dismiss storage warning"
-              className="rounded p-1 text-[var(--tone-warning-text)] transition-colors duration-200 hover:bg-black/5"
-            >
-              <X className="size-3.5" />
-            </button>
-          </div>
-        )}
-
-        <div
-          key={activeView}
-          style={
-            { '--view-shift-x': `${navState.shiftX}px` } as CSSProperties
-          }
-          className="luminca-view-enter"
+          counts={{
+            subjects: subjects.length,
+            topics: topicCount,
+            tasks: tasks.length,
+            allocatedMinutes: plan.totalAllocatedMinutes,
+            level: rewards.level,
+            totalXp: rewards.totalXp,
+          }}
         >
-          {activeView === 'dashboard' && (
-            <DashboardView
-              subjects={subjects}
-              tasks={tasks}
-              topicCount={topicCount}
-              plan={plan}
-              sessions={sessions}
-              rewards={rewards}
-              themeId={theme}
-              orbState={orbState}
-              onNavigate={handleNavigate}
+          {badgeToast && (
+            <AchievementUnlockBanner
+              badge={badgeToast.badge}
+              xpAwarded={badgeToast.xpAwarded}
+              onViewRewards={() => {
+                setBadgeToast(null);
+                handleNavigate('rewards');
+              }}
+              onDismiss={() => setBadgeToast(null)}
             />
           )}
-          {activeView === 'subjects' && (
-            <SubjectsView
-              subjects={subjects}
-              onUpdateSubjects={handleUpdateSubjects}
-              onToggleTopicCompleted={handleToggleTopicCompleted}
-              onRecordTopicRevision={handleRecordTopicRevision}
-              onNavigate={handleNavigate}
-            />
+
+          {storageWarning && (
+            <div
+              role="alert"
+              className="luminca-reveal mb-6 flex items-start justify-between gap-3 rounded-xl border border-[var(--tone-warning-border)] bg-[var(--tone-warning-bg)] px-4 py-3 text-xs text-[var(--tone-warning-text)]"
+            >
+              <div className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 size-4 shrink-0 text-[var(--tone-warning-text)]" />
+                <span>{storageWarning}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setStorageWarning(null)}
+                aria-label="Dismiss storage warning"
+                className="rounded p-1 text-[var(--tone-warning-text)] transition-colors duration-200 hover:bg-black/5"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
           )}
-          {activeView === 'tasks' && (
-            <TasksView
-              subjects={subjects}
-              tasks={tasks}
-              onUpdateTasks={handleUpdateTasks}
-              onToggleTaskCompleted={handleToggleTaskCompleted}
-              onPostponeTask={handlePostponeTask}
-              onNavigate={handleNavigate}
-            />
-          )}
-          {activeView === 'plan' && (
-            <DailyPlanView
-              subjects={subjects}
-              tasks={tasks}
-              plan={plan}
-              sessions={sessions}
-              themeId={theme}
-              onUpdatePlan={handleUpdatePlan}
-              onLogSession={handleLogStudySession}
-              onPlanGenerationStart={handlePlanGenerationStart}
-              onPlanGenerationError={handlePlanGenerationError}
-              onNavigate={handleNavigate}
-            />
-          )}
-          {activeView === 'rewards' && (
-            <RewardsView
-              rewards={rewards}
-              subjects={subjects}
-              tasks={tasks}
-              sessions={sessions}
-              onUpdateWeeklyGoal={handleUpdateWeeklyGoal}
-              onNavigate={handleNavigate}
-            />
-          )}
-          {activeView === 'analytics' && (
-            <AnalyticsView
-              subjects={subjects}
-              tasks={tasks}
-              plan={plan}
-              sessions={sessions}
-              goals={goals}
-              rewards={rewards}
-              themeId={theme}
-              onAddGoal={handleAddGoal}
-              onUpdateGoalStatus={handleUpdateGoalStatus}
-              onNavigate={handleNavigate}
-            />
-          )}
-        </div>
-      </AppShell>
+
+          <div
+            key={activeView}
+            style={
+              { '--view-shift-x': `${navState.shiftX}px` } as CSSProperties
+            }
+            className="luminca-view-enter"
+          >
+            {activeView === 'dashboard' && (
+              <DashboardView
+                subjects={subjects}
+                tasks={tasks}
+                topicCount={topicCount}
+                plan={plan}
+                sessions={sessions}
+                rewards={rewards}
+                themeId={theme}
+                orbState={orbState}
+                onNavigate={handleNavigate}
+              />
+            )}
+            {activeView === 'subjects' && (
+              <SubjectsView
+                subjects={subjects}
+                onUpdateSubjects={handleUpdateSubjects}
+                onToggleTopicCompleted={handleToggleTopicCompleted}
+                onRecordTopicRevision={handleRecordTopicRevision}
+                onNavigate={handleNavigate}
+              />
+            )}
+            {activeView === 'tasks' && (
+              <TasksView
+                subjects={subjects}
+                tasks={tasks}
+                onUpdateTasks={handleUpdateTasks}
+                onToggleTaskCompleted={handleToggleTaskCompleted}
+                onPostponeTask={handlePostponeTask}
+                onNavigate={handleNavigate}
+              />
+            )}
+            {activeView === 'plan' && (
+              <DailyPlanView
+                subjects={subjects}
+                tasks={tasks}
+                plan={plan}
+                sessions={sessions}
+                themeId={theme}
+                onUpdatePlan={handleUpdatePlan}
+                onLogSession={handleLogStudySession}
+                onPlanGenerationStart={handlePlanGenerationStart}
+                onPlanGenerationError={handlePlanGenerationError}
+                onNavigate={handleNavigate}
+              />
+            )}
+            {activeView === 'rewards' && (
+              <RewardsView
+                rewards={rewards}
+                subjects={subjects}
+                tasks={tasks}
+                sessions={sessions}
+                onUpdateWeeklyGoal={handleUpdateWeeklyGoal}
+                onNavigate={handleNavigate}
+              />
+            )}
+            {activeView === 'analytics' && (
+              <AnalyticsView
+                subjects={subjects}
+                tasks={tasks}
+                plan={plan}
+                sessions={sessions}
+                goals={goals}
+                rewards={rewards}
+                themeId={theme}
+                onAddGoal={handleAddGoal}
+                onUpdateGoalStatus={handleUpdateGoalStatus}
+                onNavigate={handleNavigate}
+              />
+            )}
+          </div>
+        </AppShell>
+      )}
+
       <SettingsModal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
@@ -705,6 +770,13 @@ export function App() {
         onToggleSoundEnabled={handleToggleSoundEnabled}
         onToggleWelcomeDisabled={handleToggleWelcomeDisabled}
         onEnableSoundPrompt={() => triggerWelcomeChimeOnce(soundPrefs, true)}
+        introPrefs={introPrefs}
+        onChangeReturningVisitMode={handleChangeReturningVisitMode}
+        onReplayIntro={handleReplayIntro}
+        canInstallApp={Boolean(installPromptEvent)}
+        isInstalledApp={isInstalledApp}
+        isIosSafari={isIosSafariBrowser()}
+        onInstallApp={handleInstallApp}
       />
     </>
   );

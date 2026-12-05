@@ -131,7 +131,7 @@ export function AppShell({
       ref={pageRef}
       data-theme={themeDef.isDark ? 'dark' : 'light'}
       data-luminca-theme={themeDef.id}
-      className="relative min-h-screen overflow-x-clip bg-background text-foreground"
+      className="relative min-h-dvh overflow-x-clip bg-background text-foreground"
     >
       {/* Subtle ambient topographic backdrop synced to active theme */}
       <div
@@ -453,7 +453,7 @@ export function AppShell({
                   <button
                     type="button"
                     onClick={onEnableSoundPrompt}
-                    className="cursor-pointer rounded-full border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--tone-info-text)]"
+                    className="min-h-[36px] cursor-pointer rounded-full border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] px-2.5 py-1 text-[11px] font-medium text-[var(--tone-info-text)]"
                   >
                     Enable Sound
                   </button>
@@ -462,20 +462,20 @@ export function AppShell({
                   type="button"
                   onClick={onOpenSettings}
                   aria-label="Open theme and sound settings"
-                  className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground hover:text-foreground"
+                  className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground hover:text-foreground"
                 >
-                  <Settings className="size-3.5" />
+                  <Settings className="size-4" />
                 </button>
                 <button
                   type="button"
                   onClick={onToggleSoundEnabled}
                   aria-label={soundPrefs.enabled ? 'Mute sound' : 'Unmute sound'}
-                  className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground hover:text-foreground"
+                  className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground hover:text-foreground"
                 >
                   {soundPrefs.enabled ? (
-                    <Volume2 className="size-3.5 text-[var(--tone-info-text)]" />
+                    <Volume2 className="size-4 text-[var(--tone-info-text)]" />
                   ) : (
-                    <VolumeX className="size-3.5" />
+                    <VolumeX className="size-4" />
                   )}
                 </button>
               </div>
@@ -483,7 +483,7 @@ export function AppShell({
           </header>
 
           {/* Main Workspace Container */}
-          <main className="min-w-0 flex-1 pb-24 md:pb-12">
+          <main className="min-w-0 flex-1 pb-28 md:pb-12">
             <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 md:px-8 md:py-8 lg:px-10 lg:py-10">
               {children}
             </div>
@@ -492,7 +492,7 @@ export function AppShell({
           {/* Mobile Bottom Tab Bar (<768px / 390px) */}
           <nav
             aria-label="Mobile navigation"
-            className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 gap-0.5 border-t border-border bg-[var(--surface-secondary)]/95 px-1.5 py-1.5 backdrop-blur-xl md:hidden"
+            className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 gap-0.5 border-t border-border bg-[var(--surface-secondary)]/95 px-1.5 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-xl md:hidden"
           >
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -521,7 +521,7 @@ export function AppShell({
                   }
                   oilOpacity={isActive ? 1 : 0.4}
                   className={cn(
-                    'min-w-0 !min-h-[46px] w-full !px-0.5 !py-1 text-[10px] font-medium transition-all duration-200 [&>.soap-bubble-button-content]:flex-col [&>.soap-bubble-button-content]:gap-0.5',
+                    'min-w-0 !min-h-[48px] w-full !px-0.5 !py-1 text-[10px] leading-tight font-medium transition-all duration-200 [&>.soap-bubble-button-content]:flex-col [&>.soap-bubble-button-content]:gap-0.5',
                     isActive ? 'text-foreground' : 'text-muted-foreground',
                   )}
                 >

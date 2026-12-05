@@ -265,4 +265,12 @@ export function applyThemeToDocument(
   root.dataset.theme = def.isDark ? 'dark' : 'light';
   root.style.colorScheme = def.isDark ? 'dark' : 'light';
   root.classList.toggle('dark', def.isDark);
+
+  const metaThemeColor =
+    typeof doc.querySelector === 'function'
+      ? doc.querySelector('meta[name="theme-color"]')
+      : null;
+  if (metaThemeColor) {
+    metaThemeColor.setAttribute('content', def.preview.background);
+  }
 }

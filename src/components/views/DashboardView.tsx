@@ -166,7 +166,7 @@ export function DashboardView({
             </div>
           </div>
 
-          <div className="pointer-events-none flex shrink-0 select-none items-center justify-center">
+          <div className="pointer-events-none flex w-44 shrink-0 select-none items-center justify-center sm:w-56 md:w-auto">
             <LiquidGlassOrb
               baseColor={themeDef.orb.baseColor}
               colorA={themeDef.orb.colorA}

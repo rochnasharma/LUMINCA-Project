@@ -495,11 +495,80 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 25%, transparent);
 }
 
+@keyframes lumincaIntroBubbleFloat {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.86);
+  }
+  25% {
+    opacity: 0.72;
+  }
+  75% {
+    opacity: 0.52;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--bubble-drift-x, 12px), -54px, 0) scale(1.08);
+  }
+}
+
+@keyframes lumincaIntroLogoAppear {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes lumincaIntroSceneUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes lumincaIntroProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.luminca-intro-bubble {
+  animation: lumincaIntroBubbleFloat var(--bubble-duration, 5.2s) ease-in-out infinite;
+}
+
+.luminca-intro-logo-stage {
+  animation: lumincaIntroLogoAppear 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.luminca-intro-scene {
+  animation: lumincaIntroSceneUp 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.luminca-intro-progress-bar {
+  transform-origin: left center;
+  animation: lumincaIntroProgress var(--intro-duration, 4300ms) linear both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .luminca-view-enter,
   .luminca-reveal,
   .luminca-celebrate-enter,
-  .luminca-sparkle-dot {
+  .luminca-sparkle-dot,
+  .luminca-intro-bubble,
+  .luminca-intro-logo-stage,
+  .luminca-intro-scene,
+  .luminca-intro-progress-bar {
     animation: none;
   }
 

@@ -7,7 +7,14 @@ import {
   INTRO_SESSION_KEY,
   markIntroSeenInSession,
   prefersReducedMotion,
+  shouldShowIntroOnLaunch,
 } from '../lib/intro.ts';
+import {
+  INITIAL_INTRO_PREFERENCE,
+  loadIntroPreference,
+  saveIntroPreference,
+  STORAGE_KEYS,
+} from '../lib/storage.ts';
 
 test('Intro session tracking: first load shows intro, returning visits in same tab skip it', () => {
   const session = new Map<string, string>();
@@ -74,4 +81,95 @@ test('LUMINCA logo asset exists and application code requests zero microphone pe
     assert.equal(content.includes('getUserMedia'), false);
     assert.equal(content.includes('mediaDevices'), false);
   }
+});
+
+test('Opening intro launch modes, localStorage persistence, and same-tab guard', () => {
+  const local = new Map<string, string>();
+  const session = new Map<string, string>();
+  const previousWindow = (globalThis as { window?: unknown }).window;
+
+  (globalThis as { window: unknown }).window = {
+    localStorage: {
+      getItem: (key: string) => local.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        local.set(key, value);
+      },
+    },
+    sessionStorage: {
+      getItem: (key: string) => session.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        session.set(key, value);
+      },
+    },
+  };
+
+  try {
+    // First visit shows full 3-scene intro
+    assert.deepEqual(loadIntroPreference(), INITIAL_INTRO_PREFERENCE);
+    assert.equal(shouldShowIntroOnLaunch(loadIntroPreference()), 'full');
+
+    // Persists completed first intro and returning mode preferences cleanly
+    saveIntroPreference({
+      hasCompletedFirstIntro: true,
+      returningVisitMode: 'short',
+    });
+    assert.equal(shouldShowIntroOnLaunch(loadIntroPreference()), 'short');
+
+    saveIntroPreference({
+      hasCompletedFirstIntro: true,
+      returningVisitMode: 'skip',
+    });
+    assert.equal(shouldShowIntroOnLaunch(loadIntroPreference()), 'none');
+
+    // In-session flag always suppresses replay on page navigation
+    saveIntroPreference({
+      hasCompletedFirstIntro: false,
+      returningVisitMode: 'short',
+    });
+    markIntroSeenInSession();
+    assert.equal(shouldShowIntroOnLaunch(loadIntroPreference()), 'none');
+
+    // Corrupt JSON recovers safely
+    local.set(STORAGE_KEYS.intro, '{bad-json');
+    assert.deepEqual(loadIntroPreference(), INITIAL_INTRO_PREFERENCE);
+  } finally {
+    if (previousWindow === undefined) {
+      delete (globalThis as { window?: unknown }).window;
+    } else {
+      (globalThis as { window?: unknown }).window = previousWindow;
+    }
+  }
+});
+
+test('PWA manifest, service worker, icons, and Vercel SPA exclusions are valid', () => {
+  const manifestPath = path.resolve(process.cwd(), 'public/manifest.webmanifest');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  assert.equal(manifest.name, 'LUMINCA');
+  assert.equal(manifest.short_name, 'LUMINCA');
+  assert.equal(manifest.display, 'standalone');
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 3);
+
+  for (const icon of manifest.icons) {
+    const iconDiskPath = path.resolve(process.cwd(), 'public', icon.src.replace(/^\//, ''));
+    assert.ok(fs.existsSync(iconDiskPath), `Missing PWA icon on disk: ${icon.src}`);
+  }
+
+  for (const requiredFile of [
+    'public/sw.js',
+    'public/offline.html',
+    'public/icon.svg',
+    'public/icons/apple-touch-icon.png',
+  ]) {
+    assert.ok(fs.existsSync(path.resolve(process.cwd(), requiredFile)), `Missing ${requiredFile}`);
+  }
+
+  const vercelRaw = fs.readFileSync(path.resolve(process.cwd(), 'vercel.json'), 'utf8');
+  const vercelJson = JSON.parse(vercelRaw);
+  const rewritePattern = new RegExp(`^${vercelJson.rewrites[0].source}$`);
+  assert.equal(rewritePattern.test('/sw.js'), false);
+  assert.equal(rewritePattern.test('/manifest.webmanifest'), false);
+  assert.equal(rewritePattern.test('/offline.html'), false);
+  assert.equal(rewritePattern.test('/icons/icon-192.png'), false);
+  assert.equal(rewritePattern.test('/assets/app.js'), false);
+  assert.equal(rewritePattern.test('/dashboard'), true);
 });
