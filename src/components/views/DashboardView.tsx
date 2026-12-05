@@ -29,12 +29,14 @@ import {
   computeStudyStreaks,
   getIsoWeekKey,
 } from '@/lib/rewards';
-import { getTodayIsoDate } from '@/lib/tasks';
+import { getDeadlineInfo, getTodayIsoDate } from '@/lib/tasks';
 import { resolveThemeDefinition } from '@/lib/theme';
 import type {
   AcademicTask,
   AppView,
+  AssignmentRecord,
   DailyPlan,
+  ExamRecord,
   RewardsState,
   StudySessionRecord,
   Subject,
@@ -44,6 +46,8 @@ import type {
 interface DashboardViewProps {
   subjects: Subject[];
   tasks: AcademicTask[];
+  assignments?: AssignmentRecord[];
+  exams?: ExamRecord[];
   topicCount: number;
   plan: DailyPlan;
   sessions: StudySessionRecord[];
@@ -56,6 +60,8 @@ interface DashboardViewProps {
 export function DashboardView({
   subjects,
   tasks,
+  assignments = [],
+  exams = [],
   topicCount,
   plan,
   sessions,
@@ -501,6 +507,88 @@ export function DashboardView({
           </CardContent>
         </Card>
       </section>
+
+      {(assignments.length > 0 || exams.length > 0) && (
+        <section aria-labelledby="upcoming-assessments-heading">
+          <Card className="luminca-glass-card">
+            <CardHeader className="flex flex-col gap-2 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle
+                  id="upcoming-assessments-heading"
+                  className="text-base text-foreground"
+                >
+                  Upcoming Assignments &amp; Exams
+                </CardTitle>
+                <CardDescription className="text-xs text-muted-foreground">
+                  Synced coursework deadlines and exam schedules across your subjects.
+                </CardDescription>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onNavigate('tasks')}
+                className="h-8 text-xs"
+              >
+                Manage All
+              </Button>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 gap-2.5 pt-4 sm:grid-cols-2">
+              {assignments
+                .filter((a) => !a.completed)
+                .slice(0, 3)
+                .map((item) => {
+                  const info = getDeadlineInfo(item.deadline, todayIso);
+                  return (
+                    <div
+                      key={item.id}
+                      className="rounded-xl border border-border bg-muted/75 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-medium text-foreground">
+                          {item.title}
+                        </span>
+                        <Badge variant="outline" className="text-[10px]">
+                          Assignment
+                        </Badge>
+                      </div>
+                      <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                        {subjectMap.get(item.subjectId) ?? 'General'} · {info.label} (
+                        {item.deadline})
+                      </p>
+                    </div>
+                  );
+                })}
+              {exams
+                .filter((e) => !e.completed)
+                .slice(0, 3)
+                .map((exam) => {
+                  const info = getDeadlineInfo(exam.examDate, todayIso);
+                  return (
+                    <div
+                      key={exam.id}
+                      className="rounded-xl border border-[var(--tone-violet-border)] bg-[var(--tone-violet-bg)]/45 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-medium text-foreground">
+                          {exam.title}
+                        </span>
+                        <Badge variant="outline" className="text-[10px]">
+                          Exam
+                        </Badge>
+                      </div>
+                      <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                        {subjectMap.get(exam.subjectId) ?? 'General'} · {info.label} (
+                        {exam.examDate}
+                        {exam.startTime ? ` ${exam.startTime}` : ''})
+                      </p>
+                    </div>
+                  );
+                })}
+            </CardContent>
+          </Card>
+        </section>
+      )}
     </div>
   );
 }

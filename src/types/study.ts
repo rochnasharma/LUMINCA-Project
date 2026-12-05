@@ -34,12 +34,14 @@ export interface AcademicTask {
   title: string;
   subjectId: string;
   type: TaskType;
+  category?: string;
   dueDate: string;
   estimatedMinutes: number;
   importance: ImportanceLevel;
   completed?: boolean;
   completedAt?: string | null;
   postponedCount?: number;
+  createdAt?: string;
 }
 
 export interface PlannedStudyItem {
@@ -81,6 +83,53 @@ export interface StudySessionRecord {
   kind: StudySessionKind;
   completedAt: string;
   dateIso: string;
+  startTime?: string | null;
+  endTime?: string | null;
+  completed?: boolean;
+}
+
+export interface AssignmentRecord {
+  id: string;
+  subjectId: string;
+  title: string;
+  description: string;
+  deadline: string;
+  estimatedMinutes: number;
+  priority: ImportanceLevel;
+  completed: boolean;
+  completedAt?: string | null;
+  createdAt: string;
+}
+
+export interface ExamRecord {
+  id: string;
+  subjectId: string;
+  title: string;
+  description: string;
+  examDate: string;
+  startTime?: string | null;
+  location?: string;
+  completed: boolean;
+  completedAt?: string | null;
+  createdAt: string;
+}
+
+export interface UserProfile {
+  id: string;
+  fullName: string;
+  email: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserSettingsRecord {
+  theme: ThemeId;
+  soundEnabled: boolean;
+  welcomeDisabled: boolean;
+  returningVisitMode: ReturningVisitMode;
+  notificationEnabled: boolean;
+  weeklyGoalMinutes: number;
+  updatedAt?: string;
 }
 
 export type StudyGoalStatus = 'planned' | 'partial' | 'completed' | 'missed';
@@ -159,6 +208,8 @@ export interface AuthWorkspaceSnapshot {
   tasks: AcademicTask[];
   plan?: DailyPlan;
   sessions: StudySessionRecord[];
+  assignments?: AssignmentRecord[];
+  exams?: ExamRecord[];
   rewards: RewardsState;
   goals: StudyGoal[];
   theme?: ThemeId;

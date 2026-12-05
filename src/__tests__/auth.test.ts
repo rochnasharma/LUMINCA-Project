@@ -273,7 +273,7 @@ test('Mocked Supabase Auth handles sign-in, email-confirmation signup, and faile
       );
       assert.equal(failedRecover.ok, false);
       if (!failedRecover.ok) {
-        assert.equal(failedRecover.error, 'Rate limit exceeded');
+        assert.match(failedRecover.error, /Too many email requests/i);
       }
     } finally {
       globalThis.fetch = prevFetch;

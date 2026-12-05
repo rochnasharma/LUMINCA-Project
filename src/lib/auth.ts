@@ -1,63 +1,29 @@
 import { computeLevelProgress } from './rewards.ts';
+import {
+  getSupabaseClient,
+  getSupabaseConfig,
+  isSupabaseConfigured,
+  type SupabasePublicConfig,
+} from './supabase.ts';
+import { upsertUserProfileInDb } from './database.ts';
 import type {
   AcademicTask,
+  AssignmentRecord,
   AuthSession,
   AuthUser,
   AuthWorkspaceSnapshot,
+  ExamRecord,
   RewardsState,
   StudyGoal,
   StudySessionRecord,
   Subject,
+  UserProfile,
 } from '../types/study.ts';
 
 export const AUTH_STORAGE_KEY = 'luminca.v1.auth';
 
-export interface SupabasePublicConfig {
-  url: string;
-  anonKey: string;
-}
-
-export function getSupabaseConfig(
-  override?: Partial<SupabasePublicConfig>,
-): SupabasePublicConfig {
-  const metaEnv =
-    typeof import.meta !== 'undefined' &&
-    (import.meta as { env?: Record<string, string | undefined> }).env
-      ? (import.meta as { env: Record<string, string | undefined> }).env
-      : {};
-
-  const rawUrl = (
-    override?.url ??
-    metaEnv.VITE_SUPABASE_URL ??
-    metaEnv.NEXT_PUBLIC_SUPABASE_URL ??
-    ''
-  ).trim();
-  const rawAnon = (
-    override?.anonKey ??
-    metaEnv.VITE_SUPABASE_ANON_KEY ??
-    metaEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
-    ''
-  ).trim();
-
-  return {
-    url: rawUrl.replace(/\/+$/, ''),
-    anonKey: rawAnon,
-  };
-}
-
-export function isSupabaseConfigured(
-  override?: Partial<SupabasePublicConfig>,
-): boolean {
-  const { url, anonKey } = getSupabaseConfig(override);
-  if (!url || !anonKey) return false;
-  if (
-    url.includes('your-project-id.supabase.co') ||
-    anonKey.includes('your-public-anon-key')
-  ) {
-    return false;
-  }
-  return /^https?:\/\/.+/.test(url);
-}
+export { getSupabaseClient, getSupabaseConfig, isSupabaseConfigured };
+export type { SupabasePublicConfig };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -252,9 +218,9 @@ export type AuthActionResult =
       error: string;
     };
 
-function extractSupabaseError(body: unknown, fallback: string): string {
-  if (body && typeof body === 'object') {
-    const rec = body as Record<string, unknown>;
+function extractSupabaseError(err: unknown, fallback: string): string {
+  if (err && typeof err === 'object') {
+    const rec = err as Record<string, unknown>;
     const raw =
       (typeof rec.msg === 'string' && rec.msg) ||
       (typeof rec.error_description === 'string' && rec.error_description) ||
@@ -273,7 +239,7 @@ function extractSupabaseError(body: unknown, fallback: string): string {
       if (lower.includes('user already registered')) {
         return 'An account with this email already exists. Try signing in instead.';
       }
-      if (lower.includes('email rate limit')) {
+      if (lower.includes('email rate limit') || lower.includes('rate limit')) {
         return 'Too many email requests. Please wait a few minutes before trying again.';
       }
       return raw;
@@ -289,45 +255,36 @@ export async function signInWithSupabase(
   const validationError = validateSignInInput(params);
   if (validationError) return { ok: false, error: validationError };
 
-  if (!isSupabaseConfigured(configOverride)) {
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase) {
     return {
       ok: false,
       unconfigured: true,
       error:
-        'Supabase authentication is not configured yet (missing VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY). Add them to .env / Vercel or choose Continue as Guest.',
+        'Supabase authentication is not configured yet (missing VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY). Add them to .env.local / Vercel or choose Continue as Guest.',
     };
   }
 
-  const { url, anonKey } = getSupabaseConfig(configOverride);
   try {
-    const response = await fetch(`${url}/auth/v1/token?grant_type=password`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: anonKey,
-      },
-      body: JSON.stringify({
-        email: params.email.trim(),
-        password: params.password,
-      }),
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: params.email.trim(),
+      password: params.password,
     });
 
-    const data = (await response.json().catch(() => null)) as Record<
-      string,
-      unknown
-    > | null;
-    if (!response.ok || !data || typeof data.access_token !== 'string') {
+    if (error || !data?.session?.access_token) {
       return {
         ok: false,
         error: extractSupabaseError(
-          data,
+          error,
           'Invalid email or password. Please verify your credentials.',
         ),
       };
     }
 
     const mapped = mapSupabaseUser(
-      data.user as Record<string, unknown> | undefined,
+      (data.user ?? data.session.user) as unknown as
+        | Record<string, unknown>
+        | undefined,
     );
     if (!mapped) {
       return {
@@ -338,13 +295,14 @@ export async function signInWithSupabase(
 
     const session: AuthSession = {
       user: mapped.user,
-      accessToken: data.access_token,
-      refreshToken:
-        typeof data.refresh_token === 'string' ? data.refresh_token : undefined,
+      accessToken: data.session.access_token,
+      refreshToken: data.session.refresh_token,
       expiresAt:
-        typeof data.expires_in === 'number'
-          ? Date.now() + data.expires_in * 1000
-          : undefined,
+        typeof data.session.expires_at === 'number'
+          ? data.session.expires_at * 1000
+          : typeof data.session.expires_in === 'number'
+            ? Date.now() + data.session.expires_in * 1000
+            : undefined,
       rememberMe: params.rememberMe,
     };
 
@@ -381,58 +339,58 @@ export async function registerWithSupabase(
   const validationError = validateRegisterInput(params);
   if (validationError) return { ok: false, error: validationError };
 
-  if (!isSupabaseConfigured(configOverride)) {
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase) {
     return {
       ok: false,
       unconfigured: true,
       error:
-        'Supabase authentication is not configured yet (missing VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY). Add them to enable real registration, or choose Continue as Guest.',
+        'Supabase authentication is not configured yet (missing VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY). Add them to .env.local / Vercel or choose Continue as Guest.',
     };
   }
 
-  const { url, anonKey } = getSupabaseConfig(configOverride);
   try {
-    const response = await fetch(`${url}/auth/v1/signup`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: anonKey,
-      },
-      body: JSON.stringify({
-        email: params.email.trim(),
-        password: params.password,
+    const emailRedirectTo =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : undefined;
+
+    const { data, error } = await supabase.auth.signUp({
+      email: params.email.trim(),
+      password: params.password,
+      options: {
         data: { full_name: params.fullName.trim() },
-      }),
+        ...(emailRedirectTo ? { emailRedirectTo } : {}),
+      },
     });
 
-    const data = (await response.json().catch(() => null)) as Record<
-      string,
-      unknown
-    > | null;
-    if (!response.ok || !data) {
+    if (error) {
       return {
         ok: false,
         error: extractSupabaseError(
-          data,
+          error,
           'Could not create account. Please try again.',
         ),
       };
     }
 
-    if (typeof data.access_token === 'string') {
+    if (data?.session?.access_token) {
       const mapped = mapSupabaseUser(
-        data.user as Record<string, unknown> | undefined,
+        (data.user ?? data.session.user) as unknown as
+          | Record<string, unknown>
+          | undefined,
       );
       if (mapped) {
         const session: AuthSession = {
           user: mapped.user,
-          accessToken: data.access_token,
-          refreshToken:
-            typeof data.refresh_token === 'string' ? data.refresh_token : undefined,
+          accessToken: data.session.access_token,
+          refreshToken: data.session.refresh_token,
           expiresAt:
-            typeof data.expires_in === 'number'
-              ? Date.now() + data.expires_in * 1000
-              : undefined,
+            typeof data.session.expires_at === 'number'
+              ? data.session.expires_at * 1000
+              : typeof data.session.expires_in === 'number'
+                ? Date.now() + data.session.expires_in * 1000
+                : undefined,
           rememberMe: params.rememberMe ?? true,
         };
         saveAuthSession(session);
@@ -466,7 +424,8 @@ export async function requestPasswordRecovery(
   const emailErr = validateEmail(params.email);
   if (emailErr) return { ok: false, error: emailErr };
 
-  if (!isSupabaseConfigured(configOverride)) {
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase) {
     return {
       ok: false,
       unconfigured: true,
@@ -475,29 +434,17 @@ export async function requestPasswordRecovery(
     };
   }
 
-  const { url, anonKey } = getSupabaseConfig(configOverride);
   try {
-    const response = await fetch(`${url}/auth/v1/recover`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: anonKey,
-      },
-      body: JSON.stringify({
-        email: params.email.trim(),
-        ...(params.redirectTo ? { redirect_to: params.redirectTo } : {}),
-      }),
-    });
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      params.email.trim(),
+      params.redirectTo ? { redirectTo: params.redirectTo } : undefined,
+    );
 
-    const data = (await response.json().catch(() => null)) as Record<
-      string,
-      unknown
-    > | null;
-    if (!response.ok) {
+    if (error) {
       return {
         ok: false,
         error: extractSupabaseError(
-          data,
+          error,
           'Password reset request was rejected by the authentication provider.',
         ),
       };
@@ -515,20 +462,95 @@ export async function requestPasswordRecovery(
   }
 }
 
+export async function updatePasswordWithSupabase(
+  params: { newPassword: string; confirmPassword: string },
+  configOverride?: Partial<SupabasePublicConfig>,
+): Promise<AuthActionResult> {
+  const passErr = validatePasswordStrength(params.newPassword);
+  if (passErr) return { ok: false, error: passErr };
+  if (params.newPassword !== params.confirmPassword) {
+    return { ok: false, error: 'Passwords do not match.' };
+  }
+
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase) {
+    return {
+      ok: false,
+      unconfigured: true,
+      error: 'Supabase authentication is not configured yet.',
+    };
+  }
+
+  try {
+    const { error } = await supabase.auth.updateUser({
+      password: params.newPassword,
+    });
+    if (error) {
+      return {
+        ok: false,
+        error: extractSupabaseError(
+          error,
+          'Could not update password. Your recovery link may have expired.',
+        ),
+      };
+    }
+    return {
+      ok: true,
+      message: 'Password updated successfully. Your account is ready.',
+    };
+  } catch {
+    return {
+      ok: false,
+      error: 'Network error while updating your password.',
+    };
+  }
+}
+
+export async function updateProfileWithSupabase(
+  params: {
+    userId: string;
+    email: string;
+    fullName: string;
+  },
+  configOverride?: Partial<SupabasePublicConfig>,
+): Promise<{ ok: boolean; profile?: UserProfile; error?: string }> {
+  const trimmedName = params.fullName.trim();
+  if (trimmedName.length < 2) {
+    return {
+      ok: false,
+      error: 'Full name must be at least 2 characters long.',
+    };
+  }
+
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase) {
+    return { ok: false, error: 'Supabase is not configured.' };
+  }
+
+  const { error: authErr } = await supabase.auth.updateUser({
+    data: { full_name: trimmedName },
+  });
+  if (authErr) {
+    return {
+      ok: false,
+      error: extractSupabaseError(authErr, 'Could not update account profile.'),
+    };
+  }
+
+  return upsertUserProfileInDb(
+    { id: params.userId, email: params.email, fullName: trimmedName },
+    configOverride,
+  );
+}
+
 export async function signOutFromSupabase(
   session: AuthSession | null,
   configOverride?: Partial<SupabasePublicConfig>,
 ): Promise<void> {
-  if (session && isSupabaseConfigured(configOverride)) {
-    const { url, anonKey } = getSupabaseConfig(configOverride);
+  const supabase = getSupabaseClient(configOverride);
+  if (session && supabase) {
     try {
-      await fetch(`${url}/auth/v1/logout`, {
-        method: 'POST',
-        headers: {
-          apikey: anonKey,
-          Authorization: `Bearer ${session.accessToken}`,
-        },
-      });
+      await supabase.auth.signOut();
     } catch {
       // Clear local session regardless of network error
     }
@@ -540,53 +562,42 @@ export async function refreshAuthSession(
   session: AuthSession,
   configOverride?: Partial<SupabasePublicConfig>,
 ): Promise<AuthSession | null> {
-  if (!isSupabaseConfigured(configOverride)) {
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase) {
     return session;
   }
 
-  const { url, anonKey } = getSupabaseConfig(configOverride);
   const needsRefresh =
     typeof session.expiresAt === 'number' &&
     session.expiresAt - Date.now() < 60_000;
 
   if (needsRefresh && session.refreshToken) {
     try {
-      const response = await fetch(
-        `${url}/auth/v1/token?grant_type=refresh_token`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            apikey: anonKey,
-          },
-          body: JSON.stringify({ refresh_token: session.refreshToken }),
-        },
-      );
-      const data = (await response.json().catch(() => null)) as Record<
-        string,
-        unknown
-      > | null;
-      if (response.ok && data && typeof data.access_token === 'string') {
+      const { data, error } = await supabase.auth.refreshSession({
+        refresh_token: session.refreshToken,
+      });
+      if (!error && data?.session?.access_token) {
         const mapped = mapSupabaseUser(
-          data.user as Record<string, unknown> | undefined,
+          (data.user ?? data.session.user) as unknown as
+            | Record<string, unknown>
+            | undefined,
         );
         const refreshed: AuthSession = {
           user: mapped?.user ?? session.user,
-          accessToken: data.access_token,
-          refreshToken:
-            typeof data.refresh_token === 'string'
-              ? data.refresh_token
-              : session.refreshToken,
+          accessToken: data.session.access_token,
+          refreshToken: data.session.refresh_token || session.refreshToken,
           expiresAt:
-            typeof data.expires_in === 'number'
-              ? Date.now() + data.expires_in * 1000
-              : undefined,
+            typeof data.session.expires_at === 'number'
+              ? data.session.expires_at * 1000
+              : typeof data.session.expires_in === 'number'
+                ? Date.now() + data.session.expires_in * 1000
+                : undefined,
           rememberMe: session.rememberMe,
         };
         saveAuthSession(refreshed);
         return refreshed;
       }
-      if (response.status === 400 || response.status === 401) {
+      if (error && (error.status === 400 || error.status === 401)) {
         clearAuthSession();
         return null;
       }
@@ -597,16 +608,20 @@ export async function refreshAuthSession(
 
   // Verify access token still valid
   try {
-    const userRes = await fetch(`${url}/auth/v1/user`, {
-      method: 'GET',
-      headers: {
-        apikey: anonKey,
-        Authorization: `Bearer ${session.accessToken}`,
-      },
-    });
-    if (userRes.status === 401 || userRes.status === 403) {
+    const { data, error } = await supabase.auth.getUser(session.accessToken);
+    if (error && (error.status === 401 || error.status === 403)) {
       clearAuthSession();
       return null;
+    }
+    if (data?.user) {
+      const mapped = mapSupabaseUser(
+        data.user as unknown as Record<string, unknown>,
+      );
+      if (mapped && mapped.user.fullName !== session.user.fullName) {
+        const updated: AuthSession = { ...session, user: mapped.user };
+        saveAuthSession(updated);
+        return updated;
+      }
     }
     return session;
   } catch {
@@ -618,24 +633,22 @@ async function fetchWorkspaceFromTable(
   session: AuthSession,
   configOverride?: Partial<SupabasePublicConfig>,
 ): Promise<AuthWorkspaceSnapshot | null> {
-  if (!isSupabaseConfigured(configOverride)) return null;
-  const { url, anonKey } = getSupabaseConfig(configOverride);
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase) return null;
   try {
-    const response = await fetch(
-      `${url}/rest/v1/luminca_user_workspaces?user_id=eq.${encodeURIComponent(session.user.id)}&select=workspace`,
-      {
-        method: 'GET',
-        headers: {
-          apikey: anonKey,
-          Authorization: `Bearer ${session.accessToken}`,
-        },
-      },
-    );
-    if (!response.ok) return null;
-    const rows = (await response.json().catch(() => null)) as Array<{
-      workspace?: AuthWorkspaceSnapshot;
-    }> | null;
-    const ws = rows?.[0]?.workspace;
+    await supabase.auth
+      .setSession({
+        access_token: session.accessToken,
+        refresh_token: session.refreshToken ?? '',
+      })
+      .catch(() => null);
+    const { data, error } = await supabase
+      .from('luminca_user_workspaces')
+      .select('workspace')
+      .eq('user_id', session.user.id)
+      .maybeSingle();
+    if (error || !data) return null;
+    const ws = (data as { workspace?: AuthWorkspaceSnapshot }).workspace;
     return ws && typeof ws === 'object' ? ws : null;
   } catch {
     return null;
@@ -646,25 +659,18 @@ export async function fetchAccountWorkspace(
   session: AuthSession,
   configOverride?: Partial<SupabasePublicConfig>,
 ): Promise<AuthWorkspaceSnapshot | null> {
-  if (!isSupabaseConfigured(configOverride)) return null;
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase) return null;
   const fromTable = await fetchWorkspaceFromTable(session, configOverride);
   if (fromTable) return fromTable;
 
-  const { url, anonKey } = getSupabaseConfig(configOverride);
   try {
-    const userRes = await fetch(`${url}/auth/v1/user`, {
-      method: 'GET',
-      headers: {
-        apikey: anonKey,
-        Authorization: `Bearer ${session.accessToken}`,
-      },
-    });
-    if (!userRes.ok) return null;
-    const rawUser = (await userRes.json().catch(() => null)) as Record<
-      string,
-      unknown
-    > | null;
-    return mapSupabaseUser(rawUser ?? undefined)?.workspace ?? null;
+    const { data, error } = await supabase.auth.getUser(session.accessToken);
+    if (error || !data?.user) return null;
+    return (
+      mapSupabaseUser(data.user as unknown as Record<string, unknown>)
+        ?.workspace ?? null
+    );
   } catch {
     return null;
   }
@@ -675,43 +681,38 @@ export async function syncWorkspaceToSupabase(
   snapshot: AuthWorkspaceSnapshot,
   configOverride?: Partial<SupabasePublicConfig>,
 ): Promise<boolean> {
-  if (!isSupabaseConfigured(configOverride)) return false;
-  const { url, anonKey } = getSupabaseConfig(configOverride);
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase) return false;
   let syncedTable = false;
 
   try {
-    const tableRes = await fetch(`${url}/rest/v1/luminca_user_workspaces`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: anonKey,
-        Authorization: `Bearer ${session.accessToken}`,
-        Prefer: 'resolution=merge-duplicates',
-      },
-      body: JSON.stringify({
-        user_id: session.user.id,
-        workspace: snapshot,
-        updated_at: snapshot.updatedAt,
-      }),
-    });
-    syncedTable = tableRes.ok;
+    await supabase.auth
+      .setSession({
+        access_token: session.accessToken,
+        refresh_token: session.refreshToken ?? '',
+      })
+      .catch(() => null);
+
+    const { error: tableErr } = await supabase
+      .from('luminca_user_workspaces')
+      .upsert(
+        {
+          user_id: session.user.id,
+          workspace: snapshot,
+          updated_at: snapshot.updatedAt,
+        },
+        { onConflict: 'user_id' },
+      );
+    syncedTable = !tableErr;
   } catch {
     // Table optional; fallback metadata sync runs cleanly below
   }
 
   try {
-    const response = await fetch(`${url}/auth/v1/user`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: anonKey,
-        Authorization: `Bearer ${session.accessToken}`,
-      },
-      body: JSON.stringify({
-        data: { luminca_workspace: snapshot },
-      }),
+    const { error: metaErr } = await supabase.auth.updateUser({
+      data: { luminca_workspace: snapshot },
     });
-    return response.ok || syncedTable;
+    return !metaErr || syncedTable;
   } catch {
     return syncedTable;
   }
@@ -832,11 +833,39 @@ export function mergeGuestWorkspaceIntoAccount(params: {
       ? acc.plan
       : params.guest.plan;
 
+  const assignmentsOut: AssignmentRecord[] = [];
+  const seenAssignIds = new Set<string>();
+  const seenAssignSigs = new Set<string>();
+  const ingestAssignment = (a: AssignmentRecord) => {
+    const sig = `${a.subjectId}:${a.deadline}:${a.title.trim().toLowerCase()}`;
+    if (seenAssignIds.has(a.id) || seenAssignSigs.has(sig)) return;
+    seenAssignIds.add(a.id);
+    seenAssignSigs.add(sig);
+    assignmentsOut.push({ ...a });
+  };
+  for (const a of acc.assignments ?? []) ingestAssignment(a);
+  for (const a of params.guest.assignments ?? []) ingestAssignment(a);
+
+  const examsOut: ExamRecord[] = [];
+  const seenExamIds = new Set<string>();
+  const seenExamSigs = new Set<string>();
+  const ingestExam = (e: ExamRecord) => {
+    const sig = `${e.subjectId}:${e.examDate}:${e.title.trim().toLowerCase()}`;
+    if (seenExamIds.has(e.id) || seenExamSigs.has(sig)) return;
+    seenExamIds.add(e.id);
+    seenExamSigs.add(sig);
+    examsOut.push({ ...e });
+  };
+  for (const e of acc.exams ?? []) ingestExam(e);
+  for (const e of params.guest.exams ?? []) ingestExam(e);
+
   return {
     subjects: Array.from(subjectsMap.values()),
     tasks: tasksOut,
     plan: mergedPlan,
     sessions: sessionsOut,
+    assignments: assignmentsOut,
+    exams: examsOut,
     goals: goalsOut,
     theme: acc.theme ?? params.guest.theme,
     rewards: {

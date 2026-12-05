@@ -23,6 +23,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { generateDailyPlan, validateAvailableMinutes } from '@/lib/planner';
+import { getTodayIsoDate } from '@/lib/tasks';
 import { resolveThemeDefinition } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import type {
@@ -48,8 +49,13 @@ interface DailyPlanViewProps {
     title: string;
     minutes: number;
     kind: StudySessionKind;
+    dateIso?: string;
+    startTime?: string | null;
+    endTime?: string | null;
+    completed?: boolean;
     markTaskDone?: boolean;
   }) => void;
+  onUpdateSessions?: (nextSessions: StudySessionRecord[], removedId?: string) => void;
   onPlanGenerationStart?: () => void;
   onPlanGenerationError?: () => void;
   onNavigate: (view: AppView) => void;
@@ -65,6 +71,7 @@ export function DailyPlanView({
   themeId,
   onUpdatePlan,
   onLogSession,
+  onUpdateSessions,
   onPlanGenerationStart,
   onPlanGenerationError,
   onNavigate,
@@ -79,7 +86,12 @@ export function DailyPlanView({
   );
   const [logTitle, setLogTitle] = useState('');
   const [logMinutes, setLogMinutes] = useState('30');
+  const [logDate, setLogDate] = useState(() => getTodayIsoDate());
+  const [logStartTime, setLogStartTime] = useState('16:00');
+  const [logEndTime, setLogEndTime] = useState('16:30');
+  const [logCompleted, setLogCompleted] = useState(true);
   const [logKind, setLogKind] = useState<'study' | 'revision'>('study');
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [logError, setLogError] = useState<string | null>(null);
   const [loggedConfirm, setLoggedConfirm] = useState<string | null>(null);
 
@@ -163,7 +175,6 @@ export function DailyPlanView({
 
   function handleCustomSessionSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!onLogSession) return;
     if (!logSubjectId) {
       setLogError('Select a subject first.');
       return;
@@ -174,12 +185,45 @@ export function DailyPlanView({
       return;
     }
     const subjectName = subjectMap.get(logSubjectId) ?? 'Study';
-    const finalTitle = logTitle.trim() || `${subjectName} ${logKind === 'revision' ? 'Revision' : 'Study Session'}`;
+    const finalTitle =
+      logTitle.trim() ||
+      `${subjectName} ${logKind === 'revision' ? 'Revision' : 'Study Session'}`;
+
+    if (editingSessionId && onUpdateSessions) {
+      onUpdateSessions(
+        sessions.map((s) =>
+          s.id === editingSessionId
+            ? {
+                ...s,
+                subjectId: logSubjectId,
+                title: finalTitle,
+                minutes: mins,
+                kind: logKind,
+                dateIso: logDate || getTodayIsoDate(),
+                startTime: logStartTime || null,
+                endTime: logEndTime || null,
+                completed: logCompleted,
+              }
+            : s,
+        ),
+      );
+      setEditingSessionId(null);
+      setLogTitle('');
+      setLogError(null);
+      setLoggedConfirm(`Updated session "${finalTitle}".`);
+      return;
+    }
+
+    if (!onLogSession) return;
     onLogSession({
       subjectId: logSubjectId,
       title: finalTitle,
       minutes: mins,
       kind: logKind,
+      dateIso: logDate || getTodayIsoDate(),
+      startTime: logStartTime || null,
+      endTime: logEndTime || null,
+      completed: logCompleted,
     });
     setLogTitle('');
     setLogError(null);
@@ -725,6 +769,80 @@ export function DailyPlanView({
               </div>
 
               <div className="space-y-1 sm:col-span-3">
+                <label
+                  htmlFor="session-date-input"
+                  className="block text-xs font-medium text-foreground"
+                >
+                  Study date
+                </label>
+                <input
+                  id="session-date-input"
+                  type="date"
+                  value={logDate}
+                  onChange={(e) => setLogDate(e.target.value)}
+                  className="luminca-input h-9 w-full rounded-lg px-2.5 font-mono text-xs"
+                />
+              </div>
+
+              <div className="space-y-1 sm:col-span-3">
+                <label
+                  htmlFor="session-start-input"
+                  className="block text-xs font-medium text-foreground"
+                >
+                  Start time
+                </label>
+                <input
+                  id="session-start-input"
+                  type="time"
+                  value={logStartTime}
+                  onChange={(e) => setLogStartTime(e.target.value)}
+                  className="luminca-input h-9 w-full rounded-lg px-2.5 font-mono text-xs"
+                />
+              </div>
+
+              <div className="space-y-1 sm:col-span-3">
+                <label
+                  htmlFor="session-end-input"
+                  className="block text-xs font-medium text-foreground"
+                >
+                  End time
+                </label>
+                <input
+                  id="session-end-input"
+                  type="time"
+                  value={logEndTime}
+                  onChange={(e) => setLogEndTime(e.target.value)}
+                  className="luminca-input h-9 w-full rounded-lg px-2.5 font-mono text-xs"
+                />
+              </div>
+
+              <div className="flex items-center gap-2 sm:col-span-3">
+                <label className="flex cursor-pointer items-center gap-1.5 text-xs text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={logCompleted}
+                    onChange={(e) => setLogCompleted(e.target.checked)}
+                    className="size-4 rounded accent-[var(--cta-bg)]"
+                  />
+                  <span>Completed</span>
+                </label>
+                {editingSessionId && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setEditingSessionId(null);
+                      setLogTitle('');
+                    }}
+                    className="h-8 px-2.5 text-xs"
+                  >
+                    Cancel Edit
+                  </Button>
+                )}
+              </div>
+
+              <div className="space-y-1 sm:col-span-3">
                 <span className="block text-xs font-medium text-foreground">
                   Type &amp; Action
                 </span>
@@ -745,7 +863,7 @@ export function DailyPlanView({
                     size="sm"
                     className="h-9 flex-1 bg-[var(--cta-bg)] px-3 text-xs text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
                   >
-                    Log (+XP)
+                    {editingSessionId ? 'Save Edit' : 'Log (+XP)'}
                   </Button>
                 </div>
               </div>
@@ -763,26 +881,103 @@ export function DailyPlanView({
             {sessions.length > 0 && (
               <div className="space-y-2 border-t border-border pt-3">
                 <div className="text-xs font-medium text-muted-foreground">
-                  Recent completed sessions ({sessions.length} total)
+                  Study sessions ({sessions.length} total)
                 </div>
                 <ul className="space-y-1.5">
-                  {sessions.slice(0, 4).map((sess) => (
-                    <li
-                      key={sess.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-xs"
-                    >
-                      <span className="font-medium text-foreground">
-                        {sess.title}{' '}
-                        <span className="font-normal text-muted-foreground">
-                          · {subjectMap.get(sess.subjectId) ?? 'Subject'} (
-                          {sess.kind})
-                        </span>
-                      </span>
-                      <span className="font-mono text-[var(--tone-success-text)]">
-                        {sess.minutes}m · {sess.dateIso}
-                      </span>
-                    </li>
-                  ))}
+                  {sessions.slice(0, 8).map((sess) => {
+                    const isDone = sess.completed ?? true;
+                    return (
+                      <li
+                        key={sess.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <span
+                            className={cn(
+                              'font-medium',
+                              isDone
+                                ? 'text-foreground'
+                                : 'text-muted-foreground',
+                            )}
+                          >
+                            {sess.title}
+                          </span>{' '}
+                          <span className="font-normal text-muted-foreground">
+                            · {subjectMap.get(sess.subjectId) ?? 'Subject'} (
+                            {sess.kind})
+                            {sess.startTime && sess.endTime
+                              ? ` · ${sess.startTime}–${sess.endTime}`
+                              : ''}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-[var(--tone-success-text)]">
+                            {sess.minutes}m · {sess.dateIso}
+                          </span>
+                          {onUpdateSessions && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateSessions(
+                                    sessions.map((item) =>
+                                      item.id === sess.id
+                                        ? {
+                                            ...item,
+                                            completed: !(item.completed ?? true),
+                                          }
+                                        : item,
+                                    ),
+                                  )
+                                }
+                                className={cn(
+                                  'cursor-pointer rounded border px-1.5 py-0.5 text-[10px] font-medium',
+                                  isDone
+                                    ? 'border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-[var(--tone-success-text)]'
+                                    : 'border-border bg-card text-muted-foreground',
+                                )}
+                              >
+                                {isDone ? 'Done' : 'Planned'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingSessionId(sess.id);
+                                  setLogSubjectId(sess.subjectId);
+                                  setLogTitle(sess.title);
+                                  setLogMinutes(String(sess.minutes));
+                                  setLogDate(sess.dateIso);
+                                  setLogStartTime(sess.startTime ?? '16:00');
+                                  setLogEndTime(sess.endTime ?? '16:30');
+                                  setLogCompleted(sess.completed ?? true);
+                                  setLogKind(
+                                    sess.kind === 'revision'
+                                      ? 'revision'
+                                      : 'study',
+                                  );
+                                }}
+                                className="cursor-pointer rounded border border-border bg-card px-1.5 py-0.5 text-[10px] text-foreground hover:bg-accent"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onUpdateSessions(
+                                    sessions.filter((item) => item.id !== sess.id),
+                                    sess.id,
+                                  )
+                                }
+                                className="cursor-pointer rounded border border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] px-1.5 py-0.5 text-[10px] text-[var(--tone-danger-text)]"
+                              >
+                                Delete
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}

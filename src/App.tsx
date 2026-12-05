@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AlertCircle, X } from 'lucide-react';
+import { AlertCircle, Loader2, X } from 'lucide-react';
 import { LogoIntroOverlay } from '@/components/intro/LogoIntroOverlay';
 import { AppShell } from '@/components/layout/AppShell';
 import type { LiquidGlassOrbState } from '@/components/liquid-glass-orb';
@@ -18,19 +18,32 @@ import { DashboardView } from '@/components/views/DashboardView';
 import { ForgotPasswordView } from '@/components/views/ForgotPasswordView';
 import { LandingView } from '@/components/views/LandingView';
 import { RegisterView } from '@/components/views/RegisterView';
+import { ResetPasswordView } from '@/components/views/ResetPasswordView';
 import { RewardsView } from '@/components/views/RewardsView';
 import { SignInView } from '@/components/views/SignInView';
 import { SubjectsView } from '@/components/views/SubjectsView';
 import { TasksView } from '@/components/views/TasksView';
 import { useGlobalButtonClickSound } from '@/hooks/useButtonClickSound';
 import {
-  fetchAccountWorkspace,
   loadAuthSession,
   mergeGuestWorkspaceIntoAccount,
   refreshAuthSession,
+  saveAuthSession,
   signOutFromSupabase,
   syncWorkspaceToSupabase,
+  updateProfileWithSupabase,
 } from '@/lib/auth';
+import {
+  fetchCompleteUserData,
+  subscribeToUserWorkspaceChanges,
+  syncAssignmentsToDb,
+  syncExamsToDb,
+  syncStudySessionsToDb,
+  syncTasksToDb,
+  upsertUserSettingsInDb,
+  upsertWorkspaceEnvelopeInDb,
+} from '@/lib/database';
+import { getSupabaseClient } from '@/lib/supabase';
 import {
   shouldShowIntroOnLaunch,
   type IntroPlaybackMode,
@@ -54,8 +67,11 @@ import {
   shouldPlayWelcomeSound,
 } from '@/lib/sound';
 import {
+  loadAssignments,
   loadDailyPlan,
+  loadExams,
   loadIntroPreference,
+  loadNotificationEnabled,
   loadRewardsState,
   loadSoundPreference,
   loadStudyGoals,
@@ -64,8 +80,11 @@ import {
   loadTasks,
   loadThemePreference,
   reconcilePlanWithTasks,
+  saveAssignments,
   saveDailyPlan,
+  saveExams,
   saveIntroPreference,
+  saveNotificationEnabled,
   saveRewardsState,
   saveSoundPreference,
   saveStudyGoals,
@@ -84,9 +103,11 @@ import {
 import type {
   AcademicTask,
   AppView,
+  AssignmentRecord,
   AuthSession,
   AuthWorkspaceSnapshot,
   DailyPlan,
+  ExamRecord,
   IntroPreference,
   ReturningVisitMode,
   RewardsState,
@@ -97,9 +118,16 @@ import type {
   StudySessionRecord,
   Subject,
   ThemeId,
+  UserProfile,
 } from '@/types/study';
 
-type EntryStage = 'landing' | 'signin' | 'register' | 'forgot-password' | 'app';
+type EntryStage =
+  | 'landing'
+  | 'signin'
+  | 'register'
+  | 'forgot-password'
+  | 'reset-password'
+  | 'app';
 
 const VIEW_ORDER: readonly AppView[] = [
   'dashboard',
@@ -125,9 +153,13 @@ export function App() {
     loadAuthSession(),
   );
   const activeScopeUserId = authSession?.user.id ?? null;
+  const [guestModeActive, setGuestModeActive] = useState(false);
   const [entryStage, setEntryStage] = useState<EntryStage>(() =>
     loadAuthSession() ? 'app' : 'landing',
   );
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [dbLoading, setDbLoading] = useState(false);
+  const [dbSyncError, setDbSyncError] = useState<string | null>(null);
   const [pendingAccountMerge, setPendingAccountMerge] = useState<{
     guestWorkspace: AuthWorkspaceSnapshot;
     accountWorkspace: AuthWorkspaceSnapshot | null;
@@ -165,11 +197,20 @@ export function App() {
   const [sessions, setSessions] = useState<StudySessionRecord[]>(() =>
     loadStudySessions(activeScopeUserId),
   );
+  const [assignments, setAssignments] = useState<AssignmentRecord[]>(() =>
+    loadAssignments(activeScopeUserId),
+  );
+  const [exams, setExams] = useState<ExamRecord[]>(() =>
+    loadExams(activeScopeUserId),
+  );
   const [rewards, setRewards] = useState<RewardsState>(() =>
     loadRewardsState(activeScopeUserId),
   );
   const [soundPrefs, setSoundPrefs] = useState<SoundPreference>(() =>
     loadSoundPreference(),
+  );
+  const [notificationEnabled, setNotificationEnabled] = useState<boolean>(() =>
+    loadNotificationEnabled(activeScopeUserId),
   );
   const [theme, setTheme] = useState<ThemeId>(() => loadThemePreference());
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -222,12 +263,16 @@ export function App() {
     orbTimersRef.current = [];
   }, []);
 
-  function buildWorkspaceSignature(snapshot: Omit<AuthWorkspaceSnapshot, 'updatedAt'>): string {
+  function buildWorkspaceSignature(
+    snapshot: Omit<AuthWorkspaceSnapshot, 'updatedAt'>,
+  ): string {
     return JSON.stringify({
       subjects: snapshot.subjects,
       tasks: snapshot.tasks,
       plan: snapshot.plan,
       sessions: snapshot.sessions,
+      assignments: snapshot.assignments ?? [],
+      exams: snapshot.exams ?? [],
       rewards: snapshot.rewards,
       goals: snapshot.goals,
       theme: snapshot.theme,
@@ -245,6 +290,8 @@ export function App() {
       nextTasks,
     );
     const nextSessions = ws.sessions ?? [];
+    const nextAssignments = ws.assignments ?? [];
+    const nextExams = ws.exams ?? [];
     const nextRewards = ws.rewards ?? loadRewardsState(scopeUserId);
     const nextGoals = ws.goals ?? [];
 
@@ -253,6 +300,8 @@ export function App() {
       tasks: nextTasks,
       plan: nextPlan,
       sessions: nextSessions,
+      assignments: nextAssignments,
+      exams: nextExams,
       rewards: nextRewards,
       goals: nextGoals,
       theme: ws.theme,
@@ -267,6 +316,10 @@ export function App() {
     saveDailyPlan(nextPlan, scopeUserId);
     setSessions(nextSessions);
     saveStudySessions(nextSessions, scopeUserId);
+    setAssignments(nextAssignments);
+    saveAssignments(nextAssignments, scopeUserId);
+    setExams(nextExams);
+    saveExams(nextExams, scopeUserId);
     setRewards(nextRewards);
     saveRewardsState(nextRewards, scopeUserId);
     setGoals(nextGoals);
@@ -287,44 +340,229 @@ export function App() {
       scopedTasks,
     );
     const scopedSessions = loadStudySessions(scopeUserId);
+    const scopedAssignments = loadAssignments(scopeUserId);
+    const scopedExams = loadExams(scopeUserId);
     const scopedRewards = loadRewardsState(scopeUserId);
     const scopedGoals = loadStudyGoals(scopeUserId);
+    const scopedNotifications = loadNotificationEnabled(scopeUserId);
 
     skipNextCloudSyncRef.current = true;
     setSubjects(scopedSubjects);
     setTasks(scopedTasks);
     setPlan(scopedPlan);
     setSessions(scopedSessions);
+    setAssignments(scopedAssignments);
+    setExams(scopedExams);
     setRewards(scopedRewards);
     setGoals(scopedGoals);
+    setNotificationEnabled(scopedNotifications);
   }
 
-  useEffect(() => {
-    const initialSession = loadAuthSession();
-    if (!initialSession) return;
+  const hydrateFromDatabase = useCallback(async (session: AuthSession) => {
+    setDbLoading(true);
+    const dbRes = await fetchCompleteUserData(session.user, {
+      accessToken: session.accessToken,
+      refreshToken: session.refreshToken,
+    });
+    setDbLoading(false);
 
-    let cancelled = false;
-    void (async () => {
-      const validSession = await refreshAuthSession(initialSession);
-      if (cancelled) return;
-      if (!validSession) {
-        setAuthSession(null);
-        setPendingAccountMerge(null);
-        reloadStateFromScope(null);
-        setEntryStage('landing');
+    if (!dbRes.ok && dbRes.error) {
+      setDbSyncError(dbRes.error);
+    } else if (dbRes.ok) {
+      setDbSyncError(null);
+    }
+
+    if (dbRes.profile) {
+      setUserProfile(dbRes.profile);
+      if (dbRes.profile.fullName !== session.user.fullName) {
+        const syncedSession: AuthSession = {
+          ...session,
+          user: { ...session.user, fullName: dbRes.profile.fullName },
+        };
+        saveAuthSession(syncedSession);
+        setAuthSession(syncedSession);
+      }
+    }
+
+    if (dbRes.settings) {
+      applyThemeToDocument(dbRes.settings.theme);
+      setTheme(dbRes.settings.theme);
+      saveThemePreference(dbRes.settings.theme);
+
+      const nextSound: SoundPreference = {
+        enabled: dbRes.settings.soundEnabled,
+        welcomeDisabled: dbRes.settings.welcomeDisabled,
+      };
+      setSoundPrefs(nextSound);
+      saveSoundPreference(nextSound);
+
+      setNotificationEnabled(dbRes.settings.notificationEnabled);
+      saveNotificationEnabled(dbRes.settings.notificationEnabled, session.user.id);
+
+      setIntroPrefs((prev) => {
+        const nextIntro: IntroPreference = {
+          ...prev,
+          returningVisitMode: dbRes.settings!.returningVisitMode,
+        };
+        saveIntroPreference(nextIntro);
+        return nextIntro;
+      });
+    }
+
+    const baseWs = dbRes.workspace;
+    const resolvedTasks =
+      dbRes.tasks && dbRes.tasks.length > 0
+        ? dbRes.tasks
+        : (baseWs?.tasks ?? loadTasks(session.user.id));
+    const resolvedSessions =
+      dbRes.sessions && dbRes.sessions.length > 0
+        ? dbRes.sessions
+        : (baseWs?.sessions ?? loadStudySessions(session.user.id));
+    const resolvedAssignments =
+      dbRes.assignments && dbRes.assignments.length > 0
+        ? dbRes.assignments
+        : (baseWs?.assignments ?? loadAssignments(session.user.id));
+    const resolvedExams =
+      dbRes.exams && dbRes.exams.length > 0
+        ? dbRes.exams
+        : (baseWs?.exams ?? loadExams(session.user.id));
+
+    if (
+      baseWs ||
+      (dbRes.tasks && dbRes.tasks.length > 0) ||
+      (dbRes.sessions && dbRes.sessions.length > 0) ||
+      (dbRes.assignments && dbRes.assignments.length > 0) ||
+      (dbRes.exams && dbRes.exams.length > 0)
+    ) {
+      const mergedRemote: AuthWorkspaceSnapshot = {
+        subjects: baseWs?.subjects ?? loadSubjects(session.user.id),
+        tasks: resolvedTasks,
+        plan: baseWs?.plan ?? loadDailyPlan(session.user.id),
+        sessions: resolvedSessions,
+        assignments: resolvedAssignments,
+        exams: resolvedExams,
+        rewards: dbRes.settings
+          ? {
+              ...(baseWs?.rewards ?? loadRewardsState(session.user.id)),
+              weeklyGoalMinutes: dbRes.settings.weeklyGoalMinutes,
+            }
+          : (baseWs?.rewards ?? loadRewardsState(session.user.id)),
+        goals: baseWs?.goals ?? loadStudyGoals(session.user.id),
+        theme: dbRes.settings?.theme ?? baseWs?.theme,
+        updatedAt: baseWs?.updatedAt ?? new Date().toISOString(),
+      };
+      applyWorkspaceSnapshotToScope(mergedRemote, session.user.id);
+    }
+  }, []);
+
+  // Listen to Supabase Auth lifecycle (email confirmation redirect, token refresh, PASSWORD_RECOVERY, sign-out)
+  useEffect(() => {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    const { data } = supabase.auth.onAuthStateChange((event, supaSession) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setEntryStage('reset-password');
         return;
       }
 
-      setAuthSession(validSession);
-      const remoteWorkspace = await fetchAccountWorkspace(validSession);
-      if (cancelled || !remoteWorkspace) return;
-      applyWorkspaceSnapshotToScope(remoteWorkspace, validSession.user.id);
+      if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && supaSession?.user) {
+        const meta = supaSession.user.user_metadata as
+          | Record<string, unknown>
+          | undefined;
+        const fullName =
+          typeof meta?.full_name === 'string' && meta.full_name.trim()
+            ? meta.full_name.trim()
+            : supaSession.user.email?.split('@')[0] || 'Student';
+
+        const nextSession: AuthSession = {
+          user: {
+            id: supaSession.user.id,
+            email: supaSession.user.email ?? '',
+            fullName,
+          },
+          accessToken: supaSession.access_token,
+          refreshToken: supaSession.refresh_token,
+          expiresAt:
+            typeof supaSession.expires_at === 'number'
+              ? supaSession.expires_at * 1000
+              : undefined,
+          rememberMe: loadAuthSession()?.rememberMe ?? true,
+        };
+        saveAuthSession(nextSession);
+        setAuthSession(nextSession);
+        setGuestModeActive(false);
+        setEntryStage((prev) =>
+          prev === 'landing' || prev === 'signin' || prev === 'register'
+            ? 'app'
+            : prev,
+        );
+      }
+
+      if (event === 'SIGNED_OUT') {
+        setAuthSession(null);
+        setUserProfile(null);
+        setPendingAccountMerge(null);
+        reloadStateFromScope(null);
+        setEntryStage((prev) => (prev === 'app' ? 'landing' : prev));
+      }
+    });
+
+    return () => {
+      data.subscription.unsubscribe();
+    };
+  }, []);
+
+  // Hydrate full database state & subscribe to deduplicated Supabase Realtime changes per authenticated user
+  useEffect(() => {
+    const activeUserId = authSession?.user.id;
+    if (!activeUserId) return;
+
+    let cancelled = false;
+    let realtimeDebounce: number | undefined;
+
+    void (async () => {
+      const validSession = await refreshAuthSession(authSession);
+      if (cancelled) return;
+      if (!validSession) {
+        setAuthSession(null);
+        setUserProfile(null);
+        setPendingAccountMerge(null);
+        reloadStateFromScope(null);
+        setDbSyncError('Your session expired. Please sign in again.');
+        setEntryStage('signin');
+        return;
+      }
+
+      if (validSession.accessToken !== authSession.accessToken) {
+        setAuthSession(validSession);
+      }
+      await hydrateFromDatabase(validSession);
     })();
+
+    const unsubscribeRealtime = subscribeToUserWorkspaceChanges(
+      activeUserId,
+      () => {
+        if (realtimeDebounce) {
+          window.clearTimeout(realtimeDebounce);
+        }
+        realtimeDebounce = window.setTimeout(() => {
+          const latestSession = loadAuthSession();
+          if (!cancelled && latestSession?.user.id === activeUserId) {
+            void hydrateFromDatabase(latestSession);
+          }
+        }, 450);
+      },
+    );
 
     return () => {
       cancelled = true;
+      if (realtimeDebounce) {
+        window.clearTimeout(realtimeDebounce);
+      }
+      unsubscribeRealtime();
     };
-  }, []);
+  }, [authSession?.user.id, hydrateFromDatabase]);
 
   useEffect(() => {
     if (!authSession || pendingAccountMerge) return;
@@ -334,6 +572,8 @@ export function App() {
       tasks,
       plan,
       sessions,
+      assignments,
+      exams,
       rewards,
       goals,
       theme,
@@ -350,8 +590,11 @@ export function App() {
     if (nextSignature === lastSyncedSignatureRef.current) return;
 
     const timerId = window.setTimeout(() => {
-      void syncWorkspaceToSupabase(authSession, currentSnapshot).then((ok) => {
-        if (ok) {
+      void Promise.all([
+        syncWorkspaceToSupabase(authSession, currentSnapshot),
+        upsertWorkspaceEnvelopeInDb(authSession.user.id, currentSnapshot),
+      ]).then(([authSynced, dbRes]) => {
+        if (authSynced || dbRes.ok) {
           lastSyncedSignatureRef.current = nextSignature;
         }
       });
@@ -365,6 +608,8 @@ export function App() {
     tasks,
     plan,
     sessions,
+    assignments,
+    exams,
     rewards,
     goals,
     theme,
@@ -482,6 +727,31 @@ export function App() {
     });
   }
 
+  function persistSettingsToCloud(overrides?: {
+    theme?: ThemeId;
+    soundEnabled?: boolean;
+    welcomeDisabled?: boolean;
+    returningVisitMode?: ReturningVisitMode;
+    notificationEnabled?: boolean;
+    weeklyGoalMinutes?: number;
+  }) {
+    if (!authSession) return;
+    void upsertUserSettingsInDb(authSession.user.id, {
+      theme: overrides?.theme ?? theme,
+      soundEnabled: overrides?.soundEnabled ?? soundPrefs.enabled,
+      welcomeDisabled:
+        overrides?.welcomeDisabled ?? soundPrefs.welcomeDisabled,
+      returningVisitMode:
+        overrides?.returningVisitMode ?? introPrefs.returningVisitMode,
+      notificationEnabled:
+        overrides?.notificationEnabled ?? notificationEnabled,
+      weeklyGoalMinutes:
+        overrides?.weeklyGoalMinutes ?? rewards.weeklyGoalMinutes,
+    }).then((res) => {
+      if (!res.ok && res.error) setDbSyncError(res.error);
+    });
+  }
+
   function handleToggleSoundEnabled() {
     const nextPref: SoundPreference = {
       ...soundPrefs,
@@ -489,6 +759,7 @@ export function App() {
     };
     setSoundPrefs(nextPref);
     recordPersistenceResult(saveSoundPreference(nextPref));
+    persistSettingsToCloud({ soundEnabled: nextPref.enabled });
     if (nextPref.enabled && shouldPlayWelcomeSound(nextPref)) {
       triggerWelcomeChimeOnce(nextPref);
     }
@@ -501,12 +772,21 @@ export function App() {
     };
     setSoundPrefs(nextPref);
     recordPersistenceResult(saveSoundPreference(nextPref));
+    persistSettingsToCloud({ welcomeDisabled: nextPref.welcomeDisabled });
+  }
+
+  function handleToggleNotifications() {
+    const next = !notificationEnabled;
+    setNotificationEnabled(next);
+    recordPersistenceResult(saveNotificationEnabled(next, activeScopeUserId));
+    persistSettingsToCloud({ notificationEnabled: next });
   }
 
   function handleSelectTheme(nextTheme: ThemeId) {
     applyThemeToDocument(nextTheme);
     setTheme(nextTheme);
     recordPersistenceResult(saveThemePreference(nextTheme));
+    persistSettingsToCloud({ theme: nextTheme });
   }
 
   const handleIntroComplete = useCallback(() => {
@@ -523,6 +803,7 @@ export function App() {
     const next: IntroPreference = { ...introPrefs, returningVisitMode };
     setIntroPrefs(next);
     recordPersistenceResult(saveIntroPreference(next));
+    persistSettingsToCloud({ returningVisitMode });
   }
 
   function handleReplayIntro() {
@@ -536,8 +817,34 @@ export function App() {
 
   function handleContinueAsGuest() {
     triggerWelcomeChimeOnce();
+    setGuestModeActive(true);
     setNavState({ view: 'dashboard', shiftX: 0 });
     setEntryStage('app');
+  }
+
+  async function handleUpdateProfile(
+    fullName: string,
+  ): Promise<{ ok: boolean; error?: string }> {
+    if (!authSession) {
+      return { ok: false, error: 'You must be signed in to update your profile.' };
+    }
+    const res = await updateProfileWithSupabase({
+      userId: authSession.user.id,
+      email: authSession.user.email,
+      fullName,
+    });
+    if (res.ok) {
+      const updatedSession: AuthSession = {
+        ...authSession,
+        user: { ...authSession.user, fullName: fullName.trim() },
+      };
+      saveAuthSession(updatedSession);
+      setAuthSession(updatedSession);
+      if (res.profile) {
+        setUserProfile(res.profile);
+      }
+    }
+    return { ok: res.ok, error: res.error };
   }
 
   function handleAuthSuccess(params: {
@@ -548,6 +855,8 @@ export function App() {
     const guestTasks = loadTasks(null);
     const guestPlan = loadDailyPlan(null);
     const guestSessions = loadStudySessions(null);
+    const guestAssignments = loadAssignments(null);
+    const guestExams = loadExams(null);
     const guestRewards = loadRewardsState(null);
     const guestGoals = loadStudyGoals(null);
 
@@ -555,9 +864,13 @@ export function App() {
       guestSubjects.length > 0 ||
       guestTasks.length > 0 ||
       guestSessions.length > 0 ||
+      guestAssignments.length > 0 ||
+      guestExams.length > 0 ||
       guestGoals.length > 0 ||
       guestRewards.totalXp > 0;
 
+    setGuestModeActive(false);
+    setDbSyncError(null);
     setAuthSession(params.session);
     lastSyncedSignatureRef.current = null;
 
@@ -577,6 +890,8 @@ export function App() {
           tasks: guestTasks,
           plan: guestPlan,
           sessions: guestSessions,
+          assignments: guestAssignments,
+          exams: guestExams,
           rewards: guestRewards,
           goals: guestGoals,
           theme,
@@ -600,6 +915,8 @@ export function App() {
         tasks,
         plan,
         sessions,
+        assignments,
+        exams,
         rewards,
         goals,
         theme,
@@ -612,10 +929,23 @@ export function App() {
 
     applyWorkspaceSnapshotToScope(merged, authSession.user.id);
 
-    const synced = await syncWorkspaceToSupabase(authSession, merged);
+    const [synced, , tasksDb, sessDb, assignDb, examsDb] = await Promise.all([
+      syncWorkspaceToSupabase(authSession, merged),
+      upsertWorkspaceEnvelopeInDb(authSession.user.id, merged),
+      syncTasksToDb(authSession.user.id, merged.tasks, merged.subjects),
+      syncStudySessionsToDb(authSession.user.id, merged.sessions, merged.subjects),
+      syncAssignmentsToDb(
+        authSession.user.id,
+        merged.assignments ?? [],
+        merged.subjects,
+      ),
+      syncExamsToDb(authSession.user.id, merged.exams ?? [], merged.subjects),
+    ]);
+    const allOk =
+      synced || (tasksDb.ok && sessDb.ok && assignDb.ok && examsDb.ok);
     setPendingAccountMerge(null);
     setMigrationBannerStatus(
-      synced
+      allOk
         ? 'Guest study data safely merged and synced to your account without duplicates.'
         : 'Guest data merged locally (cloud sync failed—retry when online).',
     );
@@ -624,8 +954,11 @@ export function App() {
   function handleSignOut() {
     const active = authSession;
     setAuthSession(null);
+    setUserProfile(null);
+    setGuestModeActive(false);
     setPendingAccountMerge(null);
     setMigrationBannerStatus(null);
+    setDbSyncError(null);
     lastSyncedSignatureRef.current = null;
     reloadStateFromScope(null);
     void signOutFromSupabase(active);
@@ -699,6 +1032,13 @@ export function App() {
     recordPersistenceResult(
       saveStudySessions(nextSessions, activeScopeUserId),
     );
+    if (authSession) {
+      void syncStudySessionsToDb(authSession.user.id, nextSessions, res.subjects).then(
+        (syncRes) => {
+          if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
+        },
+      );
+    }
 
     runRewardsEvaluation(res.subjects, tasks, nextSessions, [
       {
@@ -709,6 +1049,9 @@ export function App() {
   }
 
   function handleUpdateTasks(nextTasks: AcademicTask[]) {
+    const nextIds = new Set(nextTasks.map((t) => t.id));
+    const removedIds = tasks.filter((t) => !nextIds.has(t.id)).map((t) => t.id);
+
     setTasks(nextTasks);
     const savedTasks = saveTasks(nextTasks, activeScopeUserId);
     const reconciled = reconcilePlanWithTasks(plan, nextTasks);
@@ -722,6 +1065,16 @@ export function App() {
       recordPersistenceResult(savedTasks && savedPlan);
     } else {
       recordPersistenceResult(savedTasks);
+    }
+    if (authSession) {
+      void syncTasksToDb(
+        authSession.user.id,
+        nextTasks,
+        subjects,
+        removedIds,
+      ).then((syncRes) => {
+        if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
+      });
     }
     runRewardsEvaluation(subjects, nextTasks, sessions);
   }
@@ -742,6 +1095,13 @@ export function App() {
     setPlan(reconciled);
     const savedPlan = saveDailyPlan(reconciled, activeScopeUserId);
     recordPersistenceResult(savedTasks && savedPlan);
+    if (authSession) {
+      void syncTasksToDb(authSession.user.id, res.tasks, subjects).then(
+        (syncRes) => {
+          if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
+        },
+      );
+    }
 
     runRewardsEvaluation(
       subjects,
@@ -766,6 +1126,10 @@ export function App() {
     title: string;
     minutes: number;
     kind: StudySessionKind;
+    dateIso?: string;
+    startTime?: string | null;
+    endTime?: string | null;
+    completed?: boolean;
     markTaskDone?: boolean;
   }) {
     const completedAt = new Date().toISOString();
@@ -778,7 +1142,10 @@ export function App() {
       minutes: Math.max(1, Math.round(input.minutes)),
       kind: input.kind,
       completedAt,
-      dateIso: getTodayIsoDate(),
+      dateIso: input.dateIso || getTodayIsoDate(),
+      startTime: input.startTime ?? null,
+      endTime: input.endTime ?? null,
+      completed: input.completed ?? true,
     };
 
     const nextSessions = [newSession, ...sessions];
@@ -786,6 +1153,13 @@ export function App() {
     recordPersistenceResult(
       saveStudySessions(nextSessions, activeScopeUserId),
     );
+    if (authSession) {
+      void syncStudySessionsToDb(authSession.user.id, nextSessions, subjects).then(
+        (syncRes) => {
+          if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
+        },
+      );
+    }
 
     let nextTasks = tasks;
     let activePlan = plan;
@@ -806,6 +1180,9 @@ export function App() {
           pendingEvents.push(
             buildTaskCompletionEvent(targetTask, newSession.dateIso),
           );
+          if (authSession) {
+            void syncTasksToDb(authSession.user.id, nextTasks, subjects);
+          }
         }
       }
     }
@@ -821,12 +1198,69 @@ export function App() {
     scheduleTemporaryOrbState('success', 120, 1800);
   }
 
+  function handleUpdateSessions(
+    nextSessions: StudySessionRecord[],
+    removedId?: string,
+  ) {
+    setSessions(nextSessions);
+    recordPersistenceResult(
+      saveStudySessions(nextSessions, activeScopeUserId),
+    );
+    if (authSession) {
+      void syncStudySessionsToDb(
+        authSession.user.id,
+        nextSessions,
+        subjects,
+        removedId ? [removedId] : [],
+      ).then((syncRes) => {
+        if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
+      });
+    }
+    runRewardsEvaluation(subjects, tasks, nextSessions);
+  }
+
+  function handleUpdateAssignments(
+    nextAssignments: AssignmentRecord[],
+    removedId?: string,
+  ) {
+    setAssignments(nextAssignments);
+    recordPersistenceResult(
+      saveAssignments(nextAssignments, activeScopeUserId),
+    );
+    if (authSession) {
+      void syncAssignmentsToDb(
+        authSession.user.id,
+        nextAssignments,
+        subjects,
+        removedId ? [removedId] : [],
+      ).then((syncRes) => {
+        if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
+      });
+    }
+  }
+
+  function handleUpdateExams(nextExams: ExamRecord[], removedId?: string) {
+    setExams(nextExams);
+    recordPersistenceResult(saveExams(nextExams, activeScopeUserId));
+    if (authSession) {
+      void syncExamsToDb(
+        authSession.user.id,
+        nextExams,
+        subjects,
+        removedId ? [removedId] : [],
+      ).then((syncRes) => {
+        if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
+      });
+    }
+  }
+
   function handleUpdateWeeklyGoal(minutes: number) {
     const updatedRewards: RewardsState = {
       ...rewards,
       weeklyGoalMinutes: minutes,
     };
     runRewardsEvaluation(subjects, tasks, sessions, [], updatedRewards);
+    persistSettingsToCloud({ weeklyGoalMinutes: minutes });
   }
 
   function handleAddGoal(input: {
@@ -933,7 +1367,28 @@ export function App() {
         />
       )}
 
-      {entryStage === 'app' && (
+      {entryStage === 'reset-password' && (
+        <ResetPasswordView
+          themeId={theme}
+          onSelectTheme={handleSelectTheme}
+          onSuccessContinue={() => setEntryStage(authSession ? 'app' : 'signin')}
+          onBackToSignIn={() => setEntryStage('signin')}
+        />
+      )}
+
+      {entryStage === 'app' && !authSession && !guestModeActive && (
+        <SignInView
+          themeId={theme}
+          onSelectTheme={handleSelectTheme}
+          onBack={() => setEntryStage('landing')}
+          onGoRegister={() => setEntryStage('register')}
+          onGoForgotPassword={() => setEntryStage('forgot-password')}
+          onSkipGuest={handleContinueAsGuest}
+          onAuthSuccess={handleAuthSuccess}
+        />
+      )}
+
+      {entryStage === 'app' && (Boolean(authSession) || guestModeActive) && (
         <AppShell
           activeView={activeView}
           onNavigate={handleNavigate}
@@ -956,6 +1411,35 @@ export function App() {
             totalXp: rewards.totalXp,
           }}
         >
+          {dbLoading && authSession && (
+            <div
+              role="status"
+              className="luminca-reveal mb-4 flex items-center gap-2 rounded-xl border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] px-4 py-2 text-xs text-[var(--tone-info-text)]"
+            >
+              <Loader2 className="size-3.5 animate-spin" />
+              <span>Loading your synced workspace from Supabase...</span>
+            </div>
+          )}
+
+          {dbSyncError && (
+            <div
+              role="alert"
+              className="luminca-reveal mb-5 flex items-start justify-between gap-3 rounded-xl border border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] px-4 py-3 text-xs text-[var(--tone-danger-text)]"
+            >
+              <div className="flex items-start gap-2">
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <span>{dbSyncError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDbSyncError(null)}
+                aria-label="Dismiss sync error"
+                className="cursor-pointer rounded p-1 hover:bg-black/5"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          )}
           {pendingAccountMerge && authSession && (
             <div
               role="status"
@@ -1048,6 +1532,8 @@ export function App() {
               <DashboardView
                 subjects={subjects}
                 tasks={tasks}
+                assignments={assignments}
+                exams={exams}
                 topicCount={topicCount}
                 plan={plan}
                 sessions={sessions}
@@ -1070,7 +1556,11 @@ export function App() {
               <TasksView
                 subjects={subjects}
                 tasks={tasks}
+                assignments={assignments}
+                exams={exams}
                 onUpdateTasks={handleUpdateTasks}
+                onUpdateAssignments={handleUpdateAssignments}
+                onUpdateExams={handleUpdateExams}
                 onToggleTaskCompleted={handleToggleTaskCompleted}
                 onPostponeTask={handlePostponeTask}
                 onNavigate={handleNavigate}
@@ -1085,6 +1575,7 @@ export function App() {
                 themeId={theme}
                 onUpdatePlan={handleUpdatePlan}
                 onLogSession={handleLogStudySession}
+                onUpdateSessions={handleUpdateSessions}
                 onPlanGenerationStart={handlePlanGenerationStart}
                 onPlanGenerationError={handlePlanGenerationError}
                 onNavigate={handleNavigate}
@@ -1128,10 +1619,14 @@ export function App() {
         onToggleSoundEnabled={handleToggleSoundEnabled}
         onToggleWelcomeDisabled={handleToggleWelcomeDisabled}
         onEnableSoundPrompt={() => triggerWelcomeChimeOnce(soundPrefs, true)}
+        notificationEnabled={notificationEnabled}
+        onToggleNotifications={handleToggleNotifications}
         introPrefs={introPrefs}
         onChangeReturningVisitMode={handleChangeReturningVisitMode}
         onReplayIntro={handleReplayIntro}
         authSession={authSession}
+        userProfile={userProfile}
+        onUpdateProfile={handleUpdateProfile}
         onOpenAuth={handleOpenAuthStage}
         onSignOut={handleSignOut}
         canInstallApp={Boolean(installPromptEvent)}

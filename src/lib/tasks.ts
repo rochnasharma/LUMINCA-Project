@@ -9,10 +9,20 @@ import { normalizeLabel } from './subjects.ts';
 export const TASK_TYPES: readonly TaskType[] = ['Assignment', 'Quiz', 'Study Task'];
 export const IMPORTANCE_LEVELS: readonly ImportanceLevel[] = ['Low', 'Medium', 'High'];
 
+export const TASK_CATEGORIES: readonly string[] = [
+  'General',
+  'Coursework',
+  'Project',
+  'Reading',
+  'Problem Set',
+  'Exam Prep',
+];
+
 export interface TaskInput {
   title: string;
   subjectId: string;
   type: string;
+  category?: string;
   dueDate: string;
   estimatedMinutes: number | string;
   importance: string;
@@ -146,12 +156,18 @@ function validateTaskInput(
     return { ok: false, error: 'Select a valid importance level.' };
   }
 
+  const category =
+    typeof input.category === 'string' && normalizeLabel(input.category)
+      ? normalizeLabel(input.category)
+      : undefined;
+
   return {
     ok: true,
     data: {
       title,
       subjectId: input.subjectId,
       type: input.type as TaskType,
+      ...(category ? { category } : {}),
       dueDate,
       estimatedMinutes: parsedMinutes,
       importance: input.importance as ImportanceLevel,
@@ -196,6 +212,7 @@ export function addTask(
   const nextTask: AcademicTask = {
     id: createId(),
     ...validated.data,
+    createdAt: new Date().toISOString(),
   };
 
   return { ok: true, tasks: [...tasks, nextTask] };
@@ -225,7 +242,7 @@ export function updateTask(
   }
 
   const nextTasks = tasks.map((task) =>
-    task.id === taskId ? { id: task.id, ...validated.data } : task,
+    task.id === taskId ? { ...task, ...validated.data } : task,
   );
 
   return { ok: true, tasks: nextTasks };

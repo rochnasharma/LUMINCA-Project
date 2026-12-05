@@ -41,13 +41,33 @@ npm run preview      # Preview production bundle locally
 
 ---
 
+## Supabase Backend Setup (Auth, PostgreSQL Tables, RLS & Realtime)
+
+1. **Create environment file (local)**:
+   - Copy [.env.example](file:///Users/rochnasharma/LUMINCA/.env.example) to `.env.local` (already git-ignored in [.gitignore](file:///Users/rochnasharma/LUMINCA/.gitignore)).
+   - Set **only public client values** from **Supabase Dashboard → Project Settings → API**:
+     ```bash
+     VITE_SUPABASE_URL=https://<your-project-ref>.supabase.co
+     VITE_SUPABASE_ANON_KEY=<your-anon-or-publishable-key>
+     ```
+   - Never expose `service_role` keys or database passwords in frontend files.
+2. **Run SQL Migration in Supabase**:
+   - Open **Supabase Dashboard → SQL Editor** and execute [supabase/migrations/20261205_001_luminca_backend.sql](file:///Users/rochnasharma/LUMINCA/supabase/migrations/20261205_001_luminca_backend.sql).
+   - This idempotently creates and enables Row-Level Security (`auth.uid()`) across `profiles`, `user_settings`, `luminca_user_workspaces`, `tasks`, `study_sessions`, `assignments`, and `exams`, attaches `updated_at` and signup-seeding triggers, and activates Supabase Realtime.
+3. **Configure Auth Redirect URLs**:
+   - Under **Supabase → Authentication → URL Configuration**, add your local origin (`http://127.0.0.1:5173`) and deployed Vercel origin so email verification and password reset links return directly to LUMINCA.
+4. **Vercel Deployment Env Vars**:
+   - Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` under **Vercel → Project Settings → Environment Variables** and redeploy.
+
+---
+
 ## Deployment Procedure (Vercel or Netlify)
 
 ### Option A — Deploy to Vercel
 1. Ensure repository is pushed on `main` (`https://github.com/rochnasharma/LUMINCA-Project`).
 2. Import the repository at `https://vercel.com/new` (or run `npx vercel --prod` locally when authenticated).
-3. [vercel.json](file:///Users/rochnasharma/LUMINCA/vercel.json) configures `framework: "vite"`, `buildCommand: "npm run build"`, `outputDirectory: "dist"`, and SPA rewrite fallback excluding `/assets/*` and `/logo.svg`.
-4. No environment variables or secrets are required (`localStorage` runs client-side on the deployed origin).
+3. [vercel.json](file:///Users/rochnasharma/LUMINCA/vercel.json) configures `framework: "vite"`, `buildCommand: "npm run build"`, `outputDirectory: "dist"`, and SPA rewrite fallback excluding `/assets/*`, `/icons/*`, `/manifest.webmanifest`, `/sw.js`, `/offline.html`, and `/logo.svg`.
+4. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel Project Settings (or use the Vercel-Supabase integration).
 
 ### Option B — Deploy to Netlify
 1. Connect the GitHub repository in Netlify (or run `npx netlify deploy --prod --dir=dist`).

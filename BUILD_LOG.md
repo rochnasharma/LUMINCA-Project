@@ -244,4 +244,16 @@
 - **How the issue was fixed**: Wired `envPrefix: ['VITE_', 'NEXT_PUBLIC_SUPABASE_']`, placeholder guards, `.env.example` instructions, and `supabase/schema.sql` so setting `VITE_SUPABASE_URL` & `VITE_SUPABASE_ANON_KEY` in `.env.local` or Vercel activates live auth immediately.
 - **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
 - **Actual result**: `44/44` tests passing (`275.85ms`), `0` TypeScript errors, `vite build` clean in `1.06s`.
-- **Git commit hash**: Committed on `main` following `60e6893`
+- **Git commit hash**: `561135f`
+
+### Session 19 — Complete Supabase Backend Integration (`@supabase/supabase-js`, Normalized Schema, RLS & Realtime) (`2026-12-05`)
+- **Milestone**: Complete PostgreSQL Schema, Official Supabase Client, Profiles, Assignments/Exams & Realtime Sync
+- **Prompt used**: `# LUMICA — COMPLETE BACKEND INTEGRATION`
+- **Goal**: Replace manual auth/REST fetch calls with the official `@supabase/supabase-js` SDK (`src/lib/supabase.ts`), build normalized Postgres tables (`profiles`, `user_settings`, `tasks`, `study_sessions`, `assignments`, `exams`, plus preserved `luminca_user_workspaces`) with `auth.uid()` RLS policies and triggers (`supabase/migrations/20261205_001_luminca_backend.sql`), wire full Auth + Password Recovery + Profile CRUD + Assignments/Exams + Study Session scheduling + Realtime subscriptions (`src/lib/database.ts`), and document setup in `README.md`.
+- **Files changed**: `package.json`, `package-lock.json`, `.env.example`, `README.md`, `supabase/schema.sql`, `supabase/migrations/20261205_001_luminca_backend.sql`, `src/types/study.ts`, `src/lib/supabase.ts`, `src/lib/tasks.ts`, `src/lib/storage.ts`, `src/lib/auth.ts`, `src/lib/database.ts`, `src/components/views/ResetPasswordView.tsx`, `src/components/views/AssignmentsExamsPanel.tsx`, `src/components/views/TasksView.tsx`, `src/components/views/DailyPlanView.tsx`, `src/components/views/DashboardView.tsx`, `src/components/theme/SettingsModal.tsx`, `src/App.tsx`, `src/__tests__/auth.test.ts`, `src/__tests__/database.test.ts`, `FEATURE_CHECKLIST.md`, `BUILD_LOG.md`
+- **What worked**: Official `@supabase/supabase-js` client handles signup, email verification, sign-in, password recovery (`PASSWORD_RECOVERY` event + `ResetPasswordView`), token refresh, logout, profile updates, settings sync, normalized CRUD across all 7 RLS-protected tables, and deduplicated Supabase Realtime channels cleanly while preserving all 5 pastel/dark themes and existing workflows.
+- **What broke**: Initial Node test run hung briefly on `@supabase/supabase-js` background `autoRefreshToken` / `realtime` timers inside `database.test.ts`.
+- **How the issue was fixed**: Added clean `stopAutoRefresh()` and `realtime.disconnect()` cleanup inside `resetSupabaseClientForTests()` and channel teardown in `subscribeToUserWorkspaceChanges()`.
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
+- **Actual result**: `49/49` tests passing, `0` TypeScript errors, `vite build` succeeded cleanly.
+- **Git commit hash**: Pending commit on `main`.

@@ -2,8 +2,10 @@ import type {
   AcademicTask,
   AchievementId,
   AchievementUnlock,
+  AssignmentRecord,
   ConfidenceLevel,
   DailyPlan,
+  ExamRecord,
   ImportanceLevel,
   IntroPreference,
   PlannedStudyItem,
@@ -27,8 +29,11 @@ export const STORAGE_KEYS = {
   tasks: 'luminca.v1.tasks',
   plan: 'luminca.v1.plan',
   sessions: 'luminca.v1.sessions',
+  assignments: 'luminca.v1.assignments',
+  exams: 'luminca.v1.exams',
   rewards: 'luminca.v1.rewards',
   sound: 'luminca.v1.sound',
+  notifications: 'luminca.v1.notifications',
   goals: 'luminca.v1.goals',
   theme: 'luminca.v1.theme',
   intro: 'luminca.v1.intro',
@@ -272,6 +277,12 @@ export function loadTasks(scopeUserId?: string | null): AcademicTask[] {
       estimatedMinutes: item.estimatedMinutes,
       importance: item.importance as ImportanceLevel,
     };
+    if (typeof item.category === 'string' && item.category.trim().length > 0) {
+      task.category = item.category;
+    }
+    if (typeof item.createdAt === 'string' && item.createdAt.trim().length > 0) {
+      task.createdAt = item.createdAt;
+    }
     if (typeof item.completed === 'boolean') task.completed = item.completed;
     if (typeof item.completedAt === 'string' || item.completedAt === null) {
       task.completedAt = item.completedAt;
@@ -616,4 +627,82 @@ export function loadIntroPreference(): IntroPreference {
 
 export function saveIntroPreference(preference: IntroPreference): boolean {
   return safeWriteJson(STORAGE_KEYS.intro, preference);
+}
+
+export function loadAssignments(
+  scopeUserId?: string | null,
+): AssignmentRecord[] {
+  const data = safeReadJson<unknown>(
+    getScopedStorageKey(STORAGE_KEYS.assignments, scopeUserId),
+    [],
+  );
+  if (!Array.isArray(data)) return [];
+  return data.filter((item): item is AssignmentRecord => {
+    if (!isPlainRecord(item)) return false;
+    return (
+      typeof item.id === 'string' &&
+      item.id.trim().length > 0 &&
+      typeof item.title === 'string' &&
+      item.title.trim().length > 0 &&
+      typeof item.deadline === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(item.deadline)
+    );
+  });
+}
+
+export function saveAssignments(
+  assignments: AssignmentRecord[],
+  scopeUserId?: string | null,
+): boolean {
+  return safeWriteJson(
+    getScopedStorageKey(STORAGE_KEYS.assignments, scopeUserId),
+    assignments,
+  );
+}
+
+export function loadExams(scopeUserId?: string | null): ExamRecord[] {
+  const data = safeReadJson<unknown>(
+    getScopedStorageKey(STORAGE_KEYS.exams, scopeUserId),
+    [],
+  );
+  if (!Array.isArray(data)) return [];
+  return data.filter((item): item is ExamRecord => {
+    if (!isPlainRecord(item)) return false;
+    return (
+      typeof item.id === 'string' &&
+      item.id.trim().length > 0 &&
+      typeof item.title === 'string' &&
+      item.title.trim().length > 0 &&
+      typeof item.examDate === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(item.examDate)
+    );
+  });
+}
+
+export function saveExams(
+  exams: ExamRecord[],
+  scopeUserId?: string | null,
+): boolean {
+  return safeWriteJson(
+    getScopedStorageKey(STORAGE_KEYS.exams, scopeUserId),
+    exams,
+  );
+}
+
+export function loadNotificationEnabled(scopeUserId?: string | null): boolean {
+  const data = safeReadJson<unknown>(
+    getScopedStorageKey(STORAGE_KEYS.notifications, scopeUserId),
+    true,
+  );
+  return typeof data === 'boolean' ? data : true;
+}
+
+export function saveNotificationEnabled(
+  enabled: boolean,
+  scopeUserId?: string | null,
+): boolean {
+  return safeWriteJson(
+    getScopedStorageKey(STORAGE_KEYS.notifications, scopeUserId),
+    enabled,
+  );
 }

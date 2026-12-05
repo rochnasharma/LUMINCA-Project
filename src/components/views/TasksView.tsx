@@ -17,6 +17,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { AssignmentsExamsPanel } from '@/components/views/AssignmentsExamsPanel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -36,6 +37,7 @@ import {
   isValidIsoDate,
   sortTasksByDeadline,
   summarizeTasks,
+  TASK_CATEGORIES,
   TASK_TYPES,
   type TaskImportanceFilter,
   type TaskInput,
@@ -45,6 +47,8 @@ import { cn } from '@/lib/utils';
 import type {
   AcademicTask,
   AppView,
+  AssignmentRecord,
+  ExamRecord,
   ImportanceLevel,
   Subject,
   TaskType,
@@ -53,7 +57,11 @@ import type {
 interface TasksViewProps {
   subjects: Subject[];
   tasks: AcademicTask[];
+  assignments?: AssignmentRecord[];
+  exams?: ExamRecord[];
   onUpdateTasks: (nextTasks: AcademicTask[]) => void;
+  onUpdateAssignments?: (next: AssignmentRecord[], removedId?: string) => void;
+  onUpdateExams?: (next: ExamRecord[], removedId?: string) => void;
   onToggleTaskCompleted?: (taskId: string) => void;
   onPostponeTask?: (taskId: string) => void;
   onNavigate: (view: AppView) => void;
@@ -110,6 +118,7 @@ function createEmptyDraft(defaultSubjectId: string): TaskInput {
     title: '',
     subjectId: defaultSubjectId,
     type: 'Assignment',
+    category: 'General',
     dueDate: getTodayIsoDate(),
     estimatedMinutes: '45',
     importance: 'Medium',
@@ -259,34 +268,59 @@ function TaskFormFields({
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <span className="block text-xs font-medium text-foreground">
-          Importance
-        </span>
-        <div
-          role="group"
-          aria-label="Task importance"
-          className="inline-flex rounded-lg border border-border bg-muted p-1"
-        >
-          {IMPORTANCE_LEVELS.map((level) => {
-            const isSelected = draft.importance === level;
-            return (
-              <button
-                key={level}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => onChange({ ...draft, importance: level })}
-                className={cn(
-                  'min-h-[34px] cursor-pointer rounded-md border px-3.5 py-1.5 text-xs font-medium transition-all duration-200',
-                  isSelected
-                    ? IMPORTANCE_ACTIVE_STYLES[level]
-                    : 'border-transparent text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {level}
-              </button>
-            );
-          })}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="space-y-1.5">
+          <span className="block text-xs font-medium text-foreground">
+            Importance
+          </span>
+          <div
+            role="group"
+            aria-label="Task importance"
+            className="inline-flex rounded-lg border border-border bg-muted p-1"
+          >
+            {IMPORTANCE_LEVELS.map((level) => {
+              const isSelected = draft.importance === level;
+              return (
+                <button
+                  key={level}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => onChange({ ...draft, importance: level })}
+                  className={cn(
+                    'min-h-[34px] cursor-pointer rounded-md border px-3.5 py-1.5 text-xs font-medium transition-all duration-200',
+                    isSelected
+                      ? IMPORTANCE_ACTIVE_STYLES[level]
+                      : 'border-transparent text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {level}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor={`${idPrefix}-category`}
+            className="block text-xs font-medium text-foreground"
+          >
+            Category
+          </label>
+          <select
+            id={`${idPrefix}-category`}
+            value={draft.category || 'General'}
+            onChange={(event) =>
+              onChange({ ...draft, category: event.target.value })
+            }
+            className="luminca-input h-10 w-full rounded-lg px-3 text-sm"
+          >
+            {TASK_CATEGORIES.map((category) => (
+              <option key={category} value={category}>
+                {category}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -316,12 +350,19 @@ function TaskFormFields({
 export function TasksView({
   subjects,
   tasks,
+  assignments = [],
+  exams = [],
   onUpdateTasks,
+  onUpdateAssignments,
+  onUpdateExams,
   onToggleTaskCompleted,
   onPostponeTask,
   onNavigate,
 }: TasksViewProps) {
   const todayIso = getTodayIsoDate();
+  const [activeSection, setActiveSection] = useState<'tasks' | 'assignments-exams'>(
+    'tasks',
+  );
   const [newTaskDraft, setNewTaskDraft] = useState<TaskInput>(() =>
     createEmptyDraft(subjects[0]?.id ?? ''),
   );
@@ -404,6 +445,7 @@ export function TasksView({
       title: task.title,
       subjectId: validSubjectId,
       type: task.type,
+      category: task.category || 'General',
       dueDate: task.dueDate,
       estimatedMinutes: String(task.estimatedMinutes),
       importance: task.importance,
@@ -528,7 +570,57 @@ export function TasksView({
         </div>
       </dl>
 
-      {/* Missing Subjects Guard */}
+      {/* Tasks vs Assignments & Exams View Toggle */}
+      {onUpdateAssignments && onUpdateExams && (
+        <div
+          role="tablist"
+          aria-label="Academic workspace section"
+          className="inline-flex rounded-xl border border-border bg-muted p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeSection === 'tasks'}
+            onClick={() => setActiveSection('tasks')}
+            className={cn(
+              'cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all',
+              activeSection === 'tasks'
+                ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)] shadow-xs'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            Academic Tasks ({tasks.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeSection === 'assignments-exams'}
+            onClick={() => setActiveSection('assignments-exams')}
+            className={cn(
+              'cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all',
+              activeSection === 'assignments-exams'
+                ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)] shadow-xs'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            Assignments &amp; Exams ({assignments.length + exams.length})
+          </button>
+        </div>
+      )}
+
+      {activeSection === 'assignments-exams' &&
+      onUpdateAssignments &&
+      onUpdateExams ? (
+        <AssignmentsExamsPanel
+          subjects={subjects}
+          assignments={assignments}
+          exams={exams}
+          onUpdateAssignments={onUpdateAssignments}
+          onUpdateExams={onUpdateExams}
+        />
+      ) : (
+        <>
+          {/* Missing Subjects Guard */}
       {subjects.length === 0 ? (
         <Card className="luminca-glass-card">
           <CardContent className="py-4">
@@ -900,6 +992,19 @@ export function TasksView({
                                     <Clock className="size-3.5 text-[var(--tone-info-text)]" />
                                     <span>{task.estimatedMinutes} min</span>
                                   </span>
+                                  {task.category && (
+                                    <Badge
+                                      variant="outline"
+                                      className="border-border bg-muted/60 text-[11px] font-medium text-muted-foreground"
+                                    >
+                                      {task.category}
+                                    </Badge>
+                                  )}
+                                  {task.createdAt && (
+                                    <span className="font-mono text-[11px] text-muted-foreground">
+                                      Added {task.createdAt.slice(0, 10)}
+                                    </span>
+                                  )}
                                 </div>
                               </div>
                             </div>
@@ -974,6 +1079,8 @@ export function TasksView({
               </div>
             )}
           </section>
+        </>
+      )}
         </>
       )}
     </div>

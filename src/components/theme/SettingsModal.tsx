@@ -1,6 +1,10 @@
-import { useEffect } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import {
+  Bell,
+  BellOff,
+  CheckCircle2,
   Download,
+  Loader2,
   LogIn,
   LogOut,
   Palette,
@@ -8,6 +12,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  UserCheck,
   Volume2,
   VolumeX,
   X,
@@ -23,6 +28,7 @@ import type {
   ReturningVisitMode,
   SoundPreference,
   ThemeId,
+  UserProfile,
 } from '@/types/study';
 
 interface SettingsModalProps {
@@ -35,10 +41,16 @@ interface SettingsModalProps {
   onToggleSoundEnabled: () => void;
   onToggleWelcomeDisabled: () => void;
   onEnableSoundPrompt?: () => void;
+  notificationEnabled?: boolean;
+  onToggleNotifications?: () => void;
   introPrefs?: IntroPreference;
   onChangeReturningVisitMode?: (mode: ReturningVisitMode) => void;
   onReplayIntro?: () => void;
   authSession?: AuthSession | null;
+  userProfile?: UserProfile | null;
+  onUpdateProfile?: (
+    fullName: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
   onOpenAuth?: (mode: 'landing' | 'signin' | 'register') => void;
   onSignOut?: () => void;
   canInstallApp?: boolean;
@@ -57,10 +69,14 @@ export function SettingsModal({
   onToggleSoundEnabled,
   onToggleWelcomeDisabled,
   onEnableSoundPrompt,
+  notificationEnabled = true,
+  onToggleNotifications,
   introPrefs,
   onChangeReturningVisitMode,
   onReplayIntro,
   authSession = null,
+  userProfile = null,
+  onUpdateProfile,
   onOpenAuth,
   onSignOut,
   canInstallApp = false,
@@ -68,6 +84,36 @@ export function SettingsModal({
   isIosSafari = false,
   onInstallApp,
 }: SettingsModalProps) {
+  const [profileNameDraft, setProfileNameDraft] = useState(
+    () => userProfile?.fullName ?? authSession?.user.fullName ?? '',
+  );
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileStatus, setProfileStatus] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+
+  useEffect(() => {
+    setProfileNameDraft(
+      userProfile?.fullName ?? authSession?.user.fullName ?? '',
+    );
+    setProfileStatus(null);
+  }, [userProfile?.fullName, authSession?.user.fullName, open]);
+
+  async function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!onUpdateProfile) return;
+    setSavingProfile(true);
+    setProfileStatus(null);
+    const res = await onUpdateProfile(profileNameDraft);
+    setSavingProfile(false);
+    setProfileStatus({
+      ok: res.ok,
+      message: res.ok
+        ? 'Profile updated and synced to your Supabase account.'
+        : res.error || 'Could not update profile.',
+    });
+  }
   useEffect(() => {
     if (!open) return;
     function handleKeyDown(event: KeyboardEvent) {
@@ -203,6 +249,66 @@ export function SettingsModal({
                 )
               )}
             </div>
+
+            {authSession && onUpdateProfile && (
+              <form
+                onSubmit={handleProfileSubmit}
+                className="space-y-2.5 border-t border-border pt-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                  <span className="flex items-center gap-1.5 font-medium text-foreground">
+                    <UserCheck className="size-3.5 text-[var(--tone-success-text)]" />
+                    Student Profile ({authSession.user.email})
+                  </span>
+                  {userProfile?.createdAt && (
+                    <span className="font-mono">
+                      Joined {userProfile.createdAt.slice(0, 10)}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    type="text"
+                    value={profileNameDraft}
+                    onChange={(e) => {
+                      setProfileNameDraft(e.target.value);
+                      if (profileStatus) setProfileStatus(null);
+                    }}
+                    aria-label="Full name"
+                    placeholder="Your full name"
+                    className="luminca-input h-9 flex-1 rounded-xl px-3 text-xs"
+                  />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={savingProfile}
+                    className="h-9 bg-[var(--cta-bg)] px-3.5 text-xs text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
+                  >
+                    {savingProfile ? (
+                      <>
+                        <Loader2 className="size-3.5 animate-spin" />
+                        <span>Saving...</span>
+                      </>
+                    ) : (
+                      <span>Update Profile</span>
+                    )}
+                  </Button>
+                </div>
+                {profileStatus && (
+                  <p
+                    className={cn(
+                      'flex items-center gap-1.5 text-[11px]',
+                      profileStatus.ok
+                        ? 'text-[var(--tone-success-text)]'
+                        : 'text-[var(--tone-danger-text)]',
+                    )}
+                  >
+                    {profileStatus.ok && <CheckCircle2 className="size-3.5" />}
+                    <span>{profileStatus.message}</span>
+                  </p>
+                )}
+              </form>
+            )}
           </section>
 
           {/* Opening Intro Preferences & Replay */}
@@ -354,6 +460,42 @@ export function SettingsModal({
               />
               <span>Disable 2s welcome chime on app startup</span>
             </label>
+
+            {onToggleNotifications && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+                <div>
+                  <p className="text-xs font-medium text-foreground">
+                    Deadline &amp; Study Notifications
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Show upcoming deadline alerts and milestone reminders.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onToggleNotifications}
+                  aria-pressed={notificationEnabled}
+                  className={cn(
+                    'inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-medium transition-colors',
+                    notificationEnabled
+                      ? 'border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-[var(--tone-success-text)]'
+                      : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {notificationEnabled ? (
+                    <>
+                      <Bell className="size-3.5" />
+                      <span>Reminders On</span>
+                    </>
+                  ) : (
+                    <>
+                      <BellOff className="size-3.5" />
+                      <span>Reminders Off</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
           </section>
 
           {/* Install LUMINCA as Mobile / Desktop App */}
