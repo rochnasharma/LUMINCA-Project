@@ -441,7 +441,7 @@ export function AppShell({
               {/* Tablet Horizontal Navigation (768px / md to lg) */}
               <nav
                 aria-label="Tablet navigation"
-                className="hidden items-center gap-1 md:flex"
+                className="hidden min-w-0 flex-1 flex-wrap items-center justify-center gap-1 md:flex"
               >
                 {NAV_ITEMS.map((item) => {
                   const Icon = item.icon;

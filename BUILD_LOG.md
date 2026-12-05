@@ -269,3 +269,12 @@
 - **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
 - **Actual result**: `59/59` tests passing, `0` TypeScript errors, `vite build` clean.
 - **Git commit hash**: Committed on `main` following `04fe5b2`.
+
+### Session 21 — Dev Server Network Diagnosis, Service Worker Hardening & Tablet Nav Fix (`2026-12-06`)
+- **Milestone**: Server & Mobile LAN Diagnosis, PWA Cache Hardening, and Vercel Deployment Readiness
+- **Goal**: Fix Vite dev/preview network host binding (`0.0.0.0`, port `5174` with `strictPort: false`), diagnose why phone access failed over local `Network` URL, harden service worker against caching `/auth/`, `/rest/`, or `Authorization`-bearing requests, fix tablet header nav wrapping (`md:flex`), and verify clean production build & Vercel CLI auth status.
+- **Files changed**: `vite.config.ts`, `public/sw.js`, `src/components/layout/AppShell.tsx`, `BUILD_LOG.md`
+- **What worked**: `vite --host 0.0.0.0` confirmed `Local: http://localhost:5175/` and `Network: http://192.0.0.2:5175/`, isolating the phone connection failure (`192.0.0.2` RFC 7335 CLAT46 translation address on IPv6-only cellular/NOARP macOS `en0`, not a LAN Wi-Fi router subnet). `npm test` (`59/59`), `npm run typecheck`, and `npm run build` (`dist/` built in `1.20s`) all succeeded.
+- **Blocked external gate**: Vercel CLI (`68.6.0`) reports `> Logged out.` (`~/.vercel` and `.env.local` absent on disk), so live Vercel deployment and production Supabase env configuration await user authorization and keys.
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
+- **Actual result**: `59/59` tests passing, `0` TypeScript errors, `vite build` clean in `1.20s`.

@@ -43,6 +43,13 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (
+    request.headers.has('authorization') ||
+    url.pathname.startsWith('/auth/') ||
+    url.pathname.startsWith('/rest/')
+  ) {
+    return;
+  }
 
   // Navigation requests use network-first so deployed updates always arrive promptly.
   if (request.mode === 'navigate') {
