@@ -6,8 +6,10 @@ import {
   Compass,
   HardDrive,
   ListOrdered,
+  LogIn,
   Settings,
   Sparkles,
+  UserPlus,
 } from 'lucide-react';
 import { LiquidGlassLogo } from '@/components/liquid-glass-logo';
 import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
@@ -20,7 +22,9 @@ import { resolveThemeDefinition } from '@/lib/theme';
 import type { ThemeId } from '@/types/study';
 
 interface LandingViewProps {
-  onGetStarted: () => void;
+  onSignIn: () => void;
+  onCreateAccount: () => void;
+  onContinueGuest: () => void;
   themeId: ThemeId;
   onSelectTheme: (theme: ThemeId) => void;
   onOpenSettings: () => void;
@@ -90,8 +94,16 @@ const WORKFLOW_STEPS = [
   },
 ] as const;
 
+const AMBIENT_BUBBLES = [
+  { id: 1, size: 84, left: '6%', top: '16%', delay: '0s', duration: '6.2s' },
+  { id: 2, size: 52, left: '88%', top: '22%', delay: '0.7s', duration: '5.5s' },
+  { id: 3, size: 66, left: '78%', top: '68%', delay: '1.1s', duration: '6.8s' },
+] as const;
+
 export function LandingView({
-  onGetStarted,
+  onSignIn,
+  onCreateAccount,
+  onContinueGuest,
   themeId,
   onSelectTheme,
   onOpenSettings,
@@ -112,11 +124,12 @@ export function LandingView({
     <div
       data-theme={themeDef.isDark ? 'dark' : 'light'}
       data-luminca-theme={themeDef.id}
-      className="relative min-h-screen overflow-x-clip bg-background text-foreground"
+      className="relative min-h-dvh overflow-x-clip bg-background text-foreground"
     >
+      {/* Topographic backdrop + subtle floating bubbles */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[440px] overflow-hidden opacity-45"
+        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[480px] overflow-hidden opacity-45"
       >
         <TopographicFlow
           key={themeDef.id}
@@ -133,15 +146,32 @@ export function LandingView({
           opacity={themeDef.topographic.opacity}
           grain={0}
           hover={0}
-          height={440}
+          height={480}
         />
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/70 to-background" />
+
+        {AMBIENT_BUBBLES.map((b) => (
+          <span
+            key={b.id}
+            className="luminca-intro-bubble absolute rounded-full backdrop-blur-md"
+            style={{
+              width: b.size,
+              height: b.size,
+              left: b.left,
+              top: b.top,
+              backgroundColor: `${themeDef.preview.secondaryAccent}44`,
+              border: `1px solid ${themeDef.preview.border}`,
+              animationDelay: b.delay,
+              animationDuration: b.duration,
+            }}
+          />
+        ))}
       </div>
 
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-2.5">
             <div className="flex size-9 items-center justify-center rounded-xl border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)]">
               <Compass className="size-4 text-[var(--tone-info-text)]" />
             </div>
@@ -176,80 +206,100 @@ export function LandingView({
               onClick={handleExplore}
               className="hidden h-9 text-xs text-muted-foreground hover:bg-muted hover:text-foreground md:inline-flex"
             >
-              Explore LUMINCA
+              Explore Features
             </Button>
             <Button
               type="button"
               size="sm"
-              data-click-sound="false"
-              onClick={onGetStarted}
-              className="h-9 bg-[var(--cta-bg)] px-4 text-xs font-medium text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
+              onClick={onSignIn}
+              className="h-9 bg-[var(--cta-bg)] px-3.5 text-xs font-medium text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
             >
-              <span>Get Started</span>
-              <ArrowRight className="size-3.5" />
+              <span>Sign In</span>
             </Button>
           </div>
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-6xl space-y-16 px-4 py-10 sm:px-6 md:py-14 lg:px-8">
-        {/* Hero Section */}
-        <section className="luminca-hero-surface rounded-3xl p-6 sm:p-8 lg:p-10">
+      <main className="relative z-10 mx-auto max-w-6xl space-y-14 px-4 py-8 sm:px-6 md:py-12 lg:px-8">
+        {/* Hero Authentication Welcome Card */}
+        <section className="luminca-hero-surface luminca-reveal rounded-3xl p-5 sm:p-8 lg:p-10">
           <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
             <div className="space-y-6 lg:col-span-7">
-              <div className="space-y-3.5">
+              <div className="space-y-3">
                 <Badge
                   variant="outline"
                   className="border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] px-3 py-1 text-xs font-medium text-[var(--tone-info-text)]"
                 >
                   <Sparkles className="size-3" />
-                  <span>Personalised Study Planner</span>
+                  <span>Your Goals. Your Growth. Your LUMINCA.</span>
                 </Badge>
-                <h1 className="text-3xl leading-[1.15] font-semibold tracking-tight text-foreground sm:text-4xl lg:text-[2.75rem]">
-                  Make every study session count.
+
+                <h1 className="text-3xl leading-[1.12] font-semibold tracking-tight text-foreground sm:text-4xl lg:text-[2.75rem]">
+                  LUMINCA
                 </h1>
-                <p className="max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                  Understand what needs your attention, organise your academic
-                  work and build a study plan around the time you actually have.
+
+                <p className="max-w-xl text-base leading-relaxed font-medium text-foreground/90 sm:text-lg">
+                  Your personal space to plan, focus, learn and grow.
+                </p>
+
+                <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
+                  Organise courses and topic confidence, stay ahead of assignments
+                  and deadlines, and follow a prioritised daily queue tailored to
+                  your exact available minutes.
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
-                <Button
-                  type="button"
-                  data-click-sound="false"
-                  onClick={onGetStarted}
-                  className="h-11 rounded-xl bg-[var(--cta-bg)] px-6 text-sm font-medium text-[var(--cta-fg)] shadow-sm hover:bg-[var(--cta-hover-bg)]"
-                >
-                  <span>Get Started</span>
-                  <ArrowRight className="size-4" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleExplore}
-                  className="h-11 rounded-xl border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] px-5 text-sm font-medium text-[var(--tone-info-text)] hover:opacity-90"
-                >
-                  Explore LUMINCA
-                </Button>
-              </div>
-
-              {(counts.subjects > 0 || counts.tasks > 0) && (
-                <div className="inline-flex items-center gap-2 rounded-xl border border-border bg-muted/70 px-3.5 py-2 text-xs text-muted-foreground">
-                  <HardDrive className="size-3.5 text-[var(--tone-info-text)]" />
-                  <span>
-                    Saved in this browser:{' '}
-                    <strong className="font-mono text-foreground tabular-nums">
-                      {counts.subjects}
-                    </strong>{' '}
-                    {counts.subjects === 1 ? 'subject' : 'subjects'},{' '}
-                    <strong className="font-mono text-foreground tabular-nums">
-                      {counts.tasks}
-                    </strong>{' '}
-                    {counts.tasks === 1 ? 'task' : 'tasks'}
-                  </span>
+              {/* Primary Auth Actions + Continue as Guest */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    type="button"
+                    onClick={onSignIn}
+                    className="h-11 min-h-[44px] flex-1 rounded-xl bg-[var(--cta-bg)] px-6 text-sm font-medium text-[var(--cta-fg)] shadow-sm hover:bg-[var(--cta-hover-bg)] sm:flex-none"
+                  >
+                    <LogIn className="size-4" />
+                    <span>Sign In</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={onCreateAccount}
+                    className="h-11 min-h-[44px] flex-1 rounded-xl border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] px-6 text-sm font-medium text-[var(--tone-info-text)] hover:opacity-90 sm:flex-none"
+                  >
+                    <UserPlus className="size-4" />
+                    <span>Create Account</span>
+                  </Button>
                 </div>
-              )}
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={onContinueGuest}
+                    data-click-sound="false"
+                    className="h-10 rounded-xl border border-border bg-card/75 px-4 text-xs font-medium text-foreground hover:bg-muted sm:text-sm"
+                  >
+                    <span>Continue as Guest</span>
+                    <ArrowRight className="size-3.5" />
+                  </Button>
+
+                  {(counts.subjects > 0 || counts.tasks > 0) && (
+                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <HardDrive className="size-3.5 text-[var(--tone-info-text)]" />
+                      <span>
+                        <strong className="font-mono text-foreground tabular-nums">
+                          {counts.subjects}
+                        </strong>{' '}
+                        subjects,{' '}
+                        <strong className="font-mono text-foreground tabular-nums">
+                          {counts.tasks}
+                        </strong>{' '}
+                        tasks saved locally
+                      </span>
+                    </span>
+                  )}
+                </div>
+              </div>
             </div>
 
             <div className="lg:col-span-5">
@@ -262,12 +312,12 @@ export function LandingView({
                   tileColor={themeDef.preview.card}
                   logoColor={themeDef.preview.text}
                   ending="logo"
-                  style={{ height: 280 }}
+                  style={{ height: 260 }}
                   aria-label="LUMINCA Liquid Glass Brand Mark"
                 />
                 <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground">
-                  <span>Deterministic daily priority workspace</span>
-                  <span className="font-mono text-foreground">Local-first</span>
+                  <span>Guest-ready &amp; Supabase account sync</span>
+                  <span className="font-mono text-foreground">v1.0</span>
                 </div>
               </div>
             </div>
@@ -367,39 +417,15 @@ export function LandingView({
             ))}
           </div>
         </section>
-
-        {/* Final Get Started CTA */}
-        <section className="luminca-banner-surface rounded-3xl p-6 sm:p-8 lg:p-10">
-          <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
-            <div className="max-w-xl space-y-2">
-              <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-                Ready to organise today&apos;s study session?
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Open your personal workspace directly in your browser. Start
-                immediately with local storage or preview the sign-in screen.
-              </p>
-            </div>
-            <Button
-              type="button"
-              data-click-sound="false"
-              onClick={onGetStarted}
-              className="h-11 shrink-0 rounded-xl bg-[var(--cta-bg)] px-6 text-sm font-medium text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
-            >
-              <span>Get Started</span>
-              <ArrowRight className="size-4" />
-            </Button>
-          </div>
-        </section>
       </main>
 
       <footer className="relative z-10 border-t border-border bg-[var(--surface-secondary)]/70">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:px-6 lg:px-8">
           <div className="flex items-center gap-2 font-medium text-foreground">
             <Compass className="size-3.5 text-[var(--tone-info-text)]" />
-            <span>LUMINCA · Personalised Study Planner</span>
+            <span>LUMINCA · Your Goals. Your Growth.</span>
           </div>
-          <span>All subjects, tasks, and daily plans stay in your browser.</span>
+          <span>Guest mode preserves all data in localStorage safely.</span>
         </div>
       </footer>
     </div>

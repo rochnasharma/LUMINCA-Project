@@ -3,11 +3,13 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  CheckCircle2,
   Compass,
   Eye,
   EyeOff,
   HardDrive,
   Info,
+  Loader2,
   Lock,
   Mail,
 } from 'lucide-react';
@@ -21,57 +23,89 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { isSupabaseConfigured, signInWithSupabase } from '@/lib/auth';
 import { resolveThemeDefinition } from '@/lib/theme';
-import type { ThemeId } from '@/types/study';
+import type {
+  AuthSession,
+  AuthWorkspaceSnapshot,
+  ThemeId,
+} from '@/types/study';
 
 interface SignInViewProps {
   onBack: () => void;
-  onSkip: () => void;
+  onGoRegister: () => void;
+  onGoForgotPassword: () => void;
+  onSkipGuest: () => void;
+  onAuthSuccess: (params: {
+    session: AuthSession;
+    accountWorkspace: AuthWorkspaceSnapshot | null;
+    message: string;
+  }) => void;
   themeId: ThemeId;
   onSelectTheme: (theme: ThemeId) => void;
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 export function SignInView({
   onBack,
-  onSkip,
+  onGoRegister,
+  onGoForgotPassword,
+  onSkipGuest,
+  onAuthSuccess,
   themeId,
   onSelectTheme,
 }: SignInViewProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [providerNotice, setProviderNotice] = useState(false);
+  const [unconfiguredNotice, setUnconfiguredNotice] = useState<string | null>(
+    null,
+  );
+  const [successNotice, setSuccessNotice] = useState<string | null>(null);
 
   const themeDef = resolveThemeDefinition(themeId);
+  const supabaseReady = isSupabaseConfigured();
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const trimmedEmail = email.trim();
-
-    if (!trimmedEmail || !EMAIL_PATTERN.test(trimmedEmail)) {
-      setProviderNotice(false);
-      setFormError('Enter a valid student email address.');
-      return;
-    }
-
-    if (password.length < 6) {
-      setProviderNotice(false);
-      setFormError('Password must be at least 6 characters.');
-      return;
-    }
-
     setFormError(null);
-    setProviderNotice(true);
+    setUnconfiguredNotice(null);
+    setSuccessNotice(null);
+    setLoading(true);
+
+    const result = await signInWithSupabase({
+      email,
+      password,
+      rememberMe,
+    });
+    setLoading(false);
+
+    if (!result.ok) {
+      if (result.unconfigured) {
+        setUnconfiguredNotice(result.error);
+      } else {
+        setFormError(result.error);
+      }
+      return;
+    }
+
+    if (result.session) {
+      setSuccessNotice(result.message);
+      onAuthSuccess({
+        session: result.session,
+        accountWorkspace: result.accountWorkspace ?? null,
+        message: result.message,
+      });
+    }
   }
 
   return (
     <div
       data-theme={themeDef.isDark ? 'dark' : 'light'}
       data-luminca-theme={themeDef.id}
-      className="relative flex min-h-screen flex-col bg-background text-foreground"
+      className="relative flex min-h-dvh flex-col bg-background text-foreground"
     >
       <div
         aria-hidden="true"
@@ -97,7 +131,7 @@ export function SignInView({
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/70 to-background" />
       </div>
 
-      <header className="relative z-10 mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-5 sm:px-6">
+      <header className="relative z-10 mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2.5 px-4 py-4 sm:px-6 sm:py-5">
         <Button
           type="button"
           variant="outline"
@@ -106,7 +140,7 @@ export function SignInView({
           className="h-9 border-border bg-card px-3.5 text-xs text-foreground hover:bg-muted"
         >
           <ArrowLeft className="size-3.5" />
-          <span>Back</span>
+          <span>Welcome</span>
         </Button>
 
         <ThemeSwitcher
@@ -125,25 +159,26 @@ export function SignInView({
         </div>
       </header>
 
-      <main className="relative z-10 flex flex-1 items-center justify-center px-4 pb-12 sm:px-6">
+      <main className="relative z-10 flex flex-1 items-center justify-center px-4 pb-10 sm:px-6">
         <div className="luminca-reveal w-full max-w-md space-y-5">
           <div className="space-y-1.5 text-center">
             <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-              Welcome to LUMINCA
+              Sign in to LUMINCA
             </h1>
             <p className="text-sm text-muted-foreground">
-              Your personalised study workspace starts here.
+              Continue your personalised study plan and synced progress.
             </p>
           </div>
 
           <Card className="luminca-glass-card">
             <CardHeader className="border-b border-border pb-4">
               <CardTitle className="text-base text-foreground">
-                Account Sign In (Optional)
+                Account Sign In
               </CardTitle>
               <CardDescription className="text-xs text-muted-foreground">
-                Sign in when cloud sync is connected, or skip straight into your
-                local workspace below.
+                {supabaseReady
+                  ? 'Sign in with your verified Supabase account credentials.'
+                  : 'Supabase Auth environment variables are not configured yet. Continue as Guest below to explore locally.'}
               </CardDescription>
             </CardHeader>
 
@@ -163,6 +198,7 @@ export function SignInView({
                       type="email"
                       autoComplete="email"
                       value={email}
+                      disabled={loading}
                       onChange={(event) => {
                         setEmail(event.target.value);
                         if (formError) setFormError(null);
@@ -175,12 +211,21 @@ export function SignInView({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label
-                    htmlFor="signin-password"
-                    className="block text-xs font-medium text-foreground"
-                  >
-                    Password
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="signin-password"
+                      className="block text-xs font-medium text-foreground"
+                    >
+                      Password
+                    </label>
+                    <button
+                      type="button"
+                      onClick={onGoForgotPassword}
+                      className="cursor-pointer text-xs font-medium text-[var(--tone-info-text)] hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
                   <div className="relative">
                     <Lock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                     <input
@@ -188,6 +233,7 @@ export function SignInView({
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="current-password"
                       value={password}
+                      disabled={loading}
                       onChange={(event) => {
                         setPassword(event.target.value);
                         if (formError) setFormError(null);
@@ -211,6 +257,16 @@ export function SignInView({
                   </div>
                 </div>
 
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(event) => setRememberMe(event.target.checked)}
+                    className="size-4 rounded accent-[var(--cta-bg)]"
+                  />
+                  <span>Remember me on this device</span>
+                </label>
+
                 {formError && (
                   <p
                     role="alert"
@@ -221,28 +277,46 @@ export function SignInView({
                   </p>
                 )}
 
-                {providerNotice && (
+                {unconfiguredNotice && (
                   <div
                     role="status"
-                    className="luminca-reveal flex items-start gap-2 rounded-lg border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] px-3 py-2.5 text-xs leading-relaxed text-[var(--tone-info-text)]"
+                    className="luminca-reveal flex items-start gap-2 rounded-lg border border-[var(--tone-warning-border)] bg-[var(--tone-warning-bg)] px-3 py-2.5 text-xs leading-relaxed text-[var(--tone-warning-text)]"
                   >
                     <Info className="mt-0.5 size-4 shrink-0" />
-                    <span>
-                      Cloud sign-in is not configured in this local browser
-                      build—no account session was faked. Click{' '}
-                      <strong>Skip for now</strong> below to continue using
-                      LUMINCA with your saved browser data.
-                    </span>
+                    <span>{unconfiguredNotice}</span>
+                  </div>
+                )}
+
+                {successNotice && (
+                  <div
+                    role="status"
+                    className="luminca-reveal flex items-center gap-2 rounded-lg border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] px-3 py-2 text-xs text-[var(--tone-success-text)]"
+                  >
+                    <CheckCircle2 className="size-4 shrink-0" />
+                    <span>{successNotice}</span>
                   </div>
                 )}
 
                 <Button
                   type="submit"
-                  className="h-10 w-full rounded-xl bg-[var(--cta-bg)] text-sm font-medium text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
+                  disabled={loading}
+                  className="h-11 w-full rounded-xl bg-[var(--cta-bg)] text-sm font-medium text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
                 >
-                  <span>Sign In</span>
+                  {loading && <Loader2 className="size-4 animate-spin" />}
+                  <span>{loading ? 'Signing in...' : 'Sign In'}</span>
                 </Button>
               </form>
+
+              <p className="text-center text-xs text-muted-foreground">
+                New to LUMINCA?{' '}
+                <button
+                  type="button"
+                  onClick={onGoRegister}
+                  className="cursor-pointer font-semibold text-foreground underline underline-offset-2 hover:text-[var(--tone-info-text)]"
+                >
+                  Create Account
+                </button>
+              </p>
 
               <div className="relative py-1">
                 <div className="absolute inset-0 flex items-center">
@@ -250,7 +324,7 @@ export function SignInView({
                 </div>
                 <div className="relative flex justify-center text-[11px] uppercase">
                   <span className="bg-card px-2.5 text-muted-foreground">
-                    Local MVP Access
+                    Guest Access
                   </span>
                 </div>
               </div>
@@ -259,18 +333,17 @@ export function SignInView({
                 type="button"
                 variant="outline"
                 data-click-sound="false"
-                onClick={onSkip}
+                onClick={onSkipGuest}
                 className="h-11 w-full rounded-xl border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-sm font-semibold text-[var(--tone-info-text)] hover:opacity-90"
               >
-                <span>Skip for now</span>
+                <span>Continue as Guest</span>
                 <ArrowRight className="size-4" />
               </Button>
 
               <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-muted-foreground">
                 <HardDrive className="size-3 text-[var(--tone-info-text)]" />
                 <span>
-                  All subjects, tasks, and daily plans are preserved locally in
-                  your browser.
+                  Guest study data stays safe locally and can migrate later.
                 </span>
               </p>
             </CardContent>

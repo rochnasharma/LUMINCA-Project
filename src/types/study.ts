@@ -138,7 +138,30 @@ export interface RewardsState {
   completedDailyPlansCount?: number;
 }
 
-export type ThemeId = 'yellow' | 'pink' | 'blue' | 'dark';
+export type ThemeId = 'yellow' | 'pink' | 'blue' | 'white' | 'dark';
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  fullName: string;
+}
+
+export interface AuthSession {
+  user: AuthUser;
+  accessToken: string;
+  refreshToken?: string;
+  expiresAt?: number;
+  rememberMe: boolean;
+}
+
+export interface AuthWorkspaceSnapshot {
+  subjects: Subject[];
+  tasks: AcademicTask[];
+  sessions: StudySessionRecord[];
+  rewards: RewardsState;
+  goals: StudyGoal[];
+  updatedAt: string;
+}
 
 export type ReturningVisitMode = 'short' | 'skip';
 

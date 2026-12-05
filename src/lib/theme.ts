@@ -21,6 +21,10 @@ export interface ThemeDefinition {
   subtitle: string;
   isDark: boolean;
   bubbleMode: BubbleThemeMode;
+  dot: {
+    fill: string;
+    border: string;
+  };
   preview: ThemePalettePreview;
   topographic: {
     preset?: 'paper' | 'midnight';
@@ -58,6 +62,10 @@ export const THEMES: readonly ThemeDefinition[] = [
     subtitle: 'Soft Buttercream',
     isDark: false,
     bubbleMode: 'light',
+    dot: {
+      fill: '#F2CC66',
+      border: '#D6A83A',
+    },
     preview: {
       background: '#FFFDF2',
       secondary: '#FFF8DF',
@@ -102,6 +110,10 @@ export const THEMES: readonly ThemeDefinition[] = [
     subtitle: 'Soft Blush',
     isDark: false,
     bubbleMode: 'light',
+    dot: {
+      fill: '#E9A5BD',
+      border: '#C97B97',
+    },
     preview: {
       background: '#FFF7FA',
       secondary: '#FCEEF3',
@@ -146,6 +158,10 @@ export const THEMES: readonly ThemeDefinition[] = [
     subtitle: 'Soft Cloud Blue',
     isDark: false,
     bubbleMode: 'light',
+    dot: {
+      fill: '#86B6E8',
+      border: '#5E93CC',
+    },
     preview: {
       background: '#F4F9FF',
       secondary: '#EAF3FF',
@@ -184,12 +200,64 @@ export const THEMES: readonly ThemeDefinition[] = [
     },
   },
   {
+    id: 'white',
+    name: 'White',
+    label: 'White Mode',
+    subtitle: 'Clean Studio White',
+    isDark: false,
+    bubbleMode: 'light',
+    dot: {
+      fill: '#FFFFFF',
+      border: '#CBD5E1',
+    },
+    preview: {
+      background: '#FFFFFF',
+      secondary: '#F8F9FC',
+      card: '#FFFFFF',
+      primaryAccent: '#64748B',
+      secondaryAccent: '#CBD5E1',
+      text: '#202938',
+      mutedText: '#8490A0',
+      border: '#E8ECF2',
+    },
+    topographic: {
+      preset: 'paper',
+      backgroundColor: '#ffffff',
+      lineColor: '#dbe2ec',
+      accentColor: '#64748b',
+      opacity: 0.24,
+    },
+    bubble: {
+      shellTint: 'rgba(248, 249, 252, 0.72)',
+      activeNavTint: 'rgba(226, 232, 240, 0.62)',
+      inactiveNavTint: 'rgba(255, 255, 255, 0.56)',
+      activeNavSoap: 'rgba(100, 116, 139, 0.24)',
+      surfaceTint: 'rgba(255, 255, 255, 0.84)',
+      surfaceSoap: 'rgba(148, 163, 184, 0.22)',
+      logoTint: 'rgba(248, 249, 252, 0.85)',
+      logoSoap: 'rgba(100, 116, 139, 0.26)',
+    },
+    orb: {
+      baseColor: '#f8f9fc',
+      colorA: '#64748b',
+      colorB: '#cbd5e1',
+      colorC: '#94a3b8',
+    },
+    charts: {
+      series: ['#475569', '#4D9F97', '#6366F1', '#D97706'],
+    },
+  },
+  {
     id: 'dark',
     name: 'Dark',
     label: 'Dark Mode',
     subtitle: 'Original Midnight Glass',
     isDark: true,
     bubbleMode: 'dark',
+    dot: {
+      fill: '#0C162E',
+      border: '#38BDF8',
+    },
     preview: {
       background: '#050A18',
       secondary: '#0A1328',
@@ -233,6 +301,7 @@ export const VALID_THEME_IDS: readonly ThemeId[] = [
   'yellow',
   'pink',
   'blue',
+  'white',
   'dark',
 ];
 
@@ -247,9 +316,9 @@ export function resolveThemeDefinition(
   themeId?: ThemeId | string | null,
 ): ThemeDefinition {
   if (isValidThemeId(themeId)) {
-    return THEMES.find((t) => t.id === themeId) ?? THEMES[3];
+    return THEMES.find((t) => t.id === themeId) ?? THEMES[4];
   }
-  return THEMES.find((t) => t.id === DEFAULT_THEME_ID) ?? THEMES[3];
+  return THEMES.find((t) => t.id === DEFAULT_THEME_ID) ?? THEMES[4];
 }
 
 export function applyThemeToDocument(

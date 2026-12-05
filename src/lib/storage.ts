@@ -32,6 +32,7 @@ export const STORAGE_KEYS = {
   goals: 'luminca.v1.goals',
   theme: 'luminca.v1.theme',
   intro: 'luminca.v1.intro',
+  auth: 'luminca.v1.auth',
 } as const;
 
 export const EMPTY_PLAN_STATE: DailyPlan = {

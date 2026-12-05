@@ -20,11 +20,8 @@ export function ThemeSwitcher({
     return (
       <div
         role="group"
-        aria-label="Theme selector"
-        className={cn(
-          'inline-flex items-center gap-1 rounded-full border border-border bg-card/85 p-1 backdrop-blur-md',
-          className,
-        )}
+        aria-label="Theme colour selector"
+        className={cn('inline-flex items-center gap-1.5', className)}
       >
         {THEMES.map((item) => {
           const isSelected = theme === item.id;
@@ -35,25 +32,29 @@ export function ThemeSwitcher({
               onClick={() => onSelectTheme(item.id)}
               aria-label={`Switch to ${item.label}`}
               aria-pressed={isSelected}
-              title={`${item.label} — ${item.subtitle}`}
-              className={cn(
-                'inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-medium transition-all duration-150',
-                isSelected
-                  ? 'bg-[var(--cta-bg)] text-[var(--cta-fg)] shadow-xs'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-              )}
+              title={item.label}
+              className="group relative inline-flex size-8 cursor-pointer items-center justify-center rounded-full transition-transform duration-200 hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] active:scale-95"
             >
               <span
                 aria-hidden="true"
-                className="size-3 shrink-0 rounded-full border shadow-2xs"
+                className={cn(
+                  'size-5 rounded-full border transition-all duration-200',
+                  isSelected
+                    ? 'scale-110 ring-2 ring-[var(--ring)] ring-offset-2 ring-offset-[var(--surface-secondary)] shadow-sm'
+                    : 'opacity-90 group-hover:opacity-100',
+                )}
                 style={{
-                  backgroundColor: item.preview.primaryAccent,
-                  borderColor: item.isDark
-                    ? 'rgba(125, 211, 252, 0.7)'
-                    : item.preview.text,
+                  backgroundColor: item.dot.fill,
+                  borderColor: item.dot.border,
                 }}
               />
-              <span className="hidden sm:inline">{item.name}</span>
+              {/* Hover & focus tooltip */}
+              <span
+                role="tooltip"
+                className="pointer-events-none absolute -top-8 left-1/2 z-50 -translate-x-1/2 rounded-md border border-border bg-popover px-2 py-0.5 text-[10px] font-medium whitespace-nowrap text-popover-foreground opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+              >
+                {item.name}
+              </span>
             </button>
           );
         })}
@@ -98,8 +99,11 @@ export function ThemeSwitcher({
                   style={{ backgroundColor: item.preview.text }}
                 />
                 <span
-                  className="size-2.5 rounded-full"
-                  style={{ backgroundColor: item.preview.primaryAccent }}
+                  className="size-2.5 rounded-full border"
+                  style={{
+                    backgroundColor: item.dot.fill,
+                    borderColor: item.dot.border,
+                  }}
                 />
               </div>
               <div
@@ -123,7 +127,7 @@ export function ThemeSwitcher({
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-semibold text-foreground">
-                  {item.name} Mode
+                  {item.label}
                 </span>
                 {isSelected ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[var(--cta-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--cta-fg)]">
@@ -152,7 +156,7 @@ export function ThemeSwitcher({
                   <span
                     key={`${item.id}-${idx}`}
                     aria-hidden="true"
-                    className="size-3 rounded-full border border-black/10"
+                    className="size-3 rounded-full border border-black/15"
                     style={{ backgroundColor: swatch }}
                   />
                 ))}

@@ -46,10 +46,10 @@ function withMockStorage(
   }
 }
 
-test('Four aesthetic themes exist with exact approved palettes and dark preservation', () => {
+test('Five aesthetic themes exist with exact approved palettes and dark preservation', () => {
   assert.deepEqual(
     THEMES.map((t) => t.id),
-    ['yellow', 'pink', 'blue', 'dark'],
+    ['yellow', 'pink', 'blue', 'white', 'dark'],
   );
 
   const yellow = resolveThemeDefinition('yellow');
@@ -76,6 +76,16 @@ test('Four aesthetic themes exist with exact approved palettes and dark preserva
   assert.equal(blue.preview.primaryAccent, '#86B6E8');
   assert.equal(blue.preview.text, '#354B65');
 
+  const white = resolveThemeDefinition('white');
+  assert.equal(white.isDark, false);
+  assert.equal(white.bubbleMode, 'light');
+  assert.equal(white.preview.background, '#FFFFFF');
+  assert.equal(white.preview.secondary, '#F8F9FC');
+  assert.equal(white.preview.card, '#FFFFFF');
+  assert.equal(white.preview.primaryAccent, '#64748B');
+  assert.equal(white.preview.text, '#202938');
+  assert.equal(white.dot.fill, '#FFFFFF');
+
   const dark = resolveThemeDefinition('dark');
   assert.equal(dark.isDark, true);
   assert.equal(dark.bubbleMode, 'dark');
@@ -88,6 +98,7 @@ test('Theme validation, localStorage persistence, and preservation of user data'
   assert.equal(isValidThemeId('yellow'), true);
   assert.equal(isValidThemeId('pink'), true);
   assert.equal(isValidThemeId('blue'), true);
+  assert.equal(isValidThemeId('white'), true);
   assert.equal(isValidThemeId('dark'), true);
   assert.equal(isValidThemeId('neon'), false);
   assert.equal(isValidThemeId(null), false);
@@ -112,14 +123,14 @@ test('Theme validation, localStorage persistence, and preservation of user data'
       },
     ]);
 
-    for (const themeId of ['yellow', 'pink', 'blue', 'dark'] as ThemeId[]) {
+    for (const themeId of ['yellow', 'pink', 'blue', 'white', 'dark'] as ThemeId[]) {
       assert.equal(saveThemePreference(themeId), true);
       assert.equal(loadThemePreference(), themeId);
     }
 
     // Handles JSON-quoted values defensively
-    storage.set(STORAGE_KEYS.theme, '"pink"');
-    assert.equal(loadThemePreference(), 'pink');
+    storage.set(STORAGE_KEYS.theme, '"white"');
+    assert.equal(loadThemePreference(), 'white');
 
     // Study data remains untouched across repeated theme switching
     assert.equal(loadSubjects().length, 1);
@@ -143,7 +154,7 @@ test('applyThemeToDocument updates root attributes, colorScheme, and dark class 
     },
   } as unknown as Document;
 
-  for (const themeId of ['yellow', 'pink', 'blue', 'dark'] as ThemeId[]) {
+  for (const themeId of ['yellow', 'pink', 'blue', 'white', 'dark'] as ThemeId[]) {
     applyThemeToDocument(themeId, mockDoc);
     assert.equal(mockDoc.documentElement.dataset.lumincaTheme, themeId);
     const expectDark = themeId === 'dark';

@@ -1,8 +1,11 @@
 import { useEffect } from 'react';
 import {
   Download,
+  LogIn,
+  LogOut,
   Palette,
   RotateCcw,
+  ShieldCheck,
   Smartphone,
   Sparkles,
   Volume2,
@@ -11,9 +14,11 @@ import {
 } from 'lucide-react';
 import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
 import { Button } from '@/components/ui/button';
+import { isSupabaseConfigured } from '@/lib/auth';
 import { resolveThemeDefinition } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import type {
+  AuthSession,
   IntroPreference,
   ReturningVisitMode,
   SoundPreference,
@@ -33,6 +38,9 @@ interface SettingsModalProps {
   introPrefs?: IntroPreference;
   onChangeReturningVisitMode?: (mode: ReturningVisitMode) => void;
   onReplayIntro?: () => void;
+  authSession?: AuthSession | null;
+  onOpenAuth?: (mode: 'landing' | 'signin' | 'register') => void;
+  onSignOut?: () => void;
   canInstallApp?: boolean;
   isInstalledApp?: boolean;
   isIosSafari?: boolean;
@@ -52,6 +60,9 @@ export function SettingsModal({
   introPrefs,
   onChangeReturningVisitMode,
   onReplayIntro,
+  authSession = null,
+  onOpenAuth,
+  onSignOut,
   canInstallApp = false,
   isInstalledApp = false,
   isIosSafari = false,
@@ -136,6 +147,62 @@ export function SettingsModal({
               onSelectTheme={onSelectTheme}
               variant="cards"
             />
+          </section>
+
+          {/* Account Status & Auth Controls */}
+          <section
+            aria-labelledby="account-section-heading"
+            className="space-y-3 rounded-2xl border border-border bg-muted/45 p-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3
+                  id="account-section-heading"
+                  className="flex items-center gap-1.5 text-sm font-semibold text-foreground"
+                >
+                  <ShieldCheck className="size-3.5 text-[var(--tone-info-text)]" />
+                  <span>Account &amp; Sync</span>
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  {authSession
+                    ? `Signed in as ${authSession.user.fullName} (${authSession.user.email}).`
+                    : isSupabaseConfigured()
+                      ? 'Currently using Guest Mode (data saved locally in your browser).'
+                      : 'Guest Mode active. Add VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY to enable cloud accounts.'}
+                </p>
+              </div>
+
+              {authSession && onSignOut ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    onClose();
+                    onSignOut();
+                  }}
+                  className="h-9 gap-1.5 border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] px-3 text-xs text-[var(--tone-danger-text)]"
+                >
+                  <LogOut className="size-3.5" />
+                  <span>Sign Out</span>
+                </Button>
+              ) : (
+                onOpenAuth && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      onClose();
+                      onOpenAuth('signin');
+                    }}
+                    className="h-9 gap-1.5 bg-[var(--cta-bg)] px-3 text-xs text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
+                  >
+                    <LogIn className="size-3.5" />
+                    <span>Sign In / Register</span>
+                  </Button>
+                )
+              )}
+            </div>
           </section>
 
           {/* Opening Intro Preferences & Replay */}

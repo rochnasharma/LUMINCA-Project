@@ -318,6 +318,78 @@
   --chart-4: #d19358;
 }
 
+/* ============================================================================
+ * 5. WHITE MODE — Clean Studio White
+ * ============================================================================ */
+:root[data-luminca-theme='white'] {
+  color-scheme: light;
+  --background: #ffffff;
+  --surface-secondary: #f8f9fc;
+  --card: #ffffff;
+  --card-foreground: #202938;
+  --popover: #ffffff;
+  --popover-foreground: #202938;
+  --primary: #64748b;
+  --primary-foreground: #ffffff;
+  --secondary: #cbd5e1;
+  --secondary-foreground: #202938;
+  --muted: #f3f5f9;
+  --muted-foreground: #8490a0;
+  --accent: #edf0f5;
+  --accent-foreground: #202938;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #e8ecf2;
+  --input: #d5dce6;
+  --ring: #64748b;
+  --radius: 0.9rem;
+
+  --selection-bg: rgba(203, 213, 225, 0.72);
+  --selection-text: #202938;
+
+  --cta-bg: #202938;
+  --cta-fg: #ffffff;
+  --cta-hover-bg: #334155;
+
+  --hero-gradient: linear-gradient(135deg, #ffffff 0%, #f8f9fc 60%, #f1f5f9 100%);
+  --banner-gradient: linear-gradient(90deg, #ffffff 0%, #f8f9fc 55%, #f1f5f9 100%);
+
+  --glass-card-bg: rgba(255, 255, 255, 0.96);
+  --glass-card-inset: rgba(255, 255, 255, 0.95);
+  --glass-card-inset-hover: rgba(255, 255, 255, 1);
+  --glass-card-border-hover: #cbd5e1;
+  --glass-card-shadow: 0 8px 24px rgba(32, 41, 56, 0.05);
+  --glass-card-shadow-hover: 0 14px 34px rgba(32, 41, 56, 0.085);
+  --surface-tint-bg: rgba(248, 249, 252, 0.92);
+  --input-bg: #f8f9fc;
+  --input-hover-bg: #ffffff;
+
+  --progress-track: #e8ecf2;
+  --tone-info-bg: #f1f5f9;
+  --tone-info-border: #cbd5e1;
+  --tone-info-text: #334155;
+  --tone-success-bg: #ecfdf5;
+  --tone-success-border: #bae6fd;
+  --tone-success-text: #166534;
+  --tone-warning-bg: #fff7ed;
+  --tone-warning-border: #fed7aa;
+  --tone-warning-text: #9a3412;
+  --tone-danger-bg: #fef2f2;
+  --tone-danger-border: #fecaca;
+  --tone-danger-text: #b91c1c;
+  --tone-gold-bg: #fefce8;
+  --tone-gold-border: #fde68a;
+  --tone-gold-text: #854d0e;
+  --tone-violet-bg: #f5f3ff;
+  --tone-violet-border: #ddd6fe;
+  --tone-violet-text: #5b21b6;
+
+  --chart-1: #475569;
+  --chart-2: #4d9f97;
+  --chart-3: #6366f1;
+  --chart-4: #d97706;
+}
+
 @layer base {
   * {
     border-color: var(--border);

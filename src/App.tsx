@@ -15,12 +15,20 @@ import { SettingsModal } from '@/components/theme/SettingsModal';
 import { AnalyticsView } from '@/components/views/AnalyticsView';
 import { DailyPlanView } from '@/components/views/DailyPlanView';
 import { DashboardView } from '@/components/views/DashboardView';
+import { ForgotPasswordView } from '@/components/views/ForgotPasswordView';
 import { LandingView } from '@/components/views/LandingView';
+import { RegisterView } from '@/components/views/RegisterView';
 import { RewardsView } from '@/components/views/RewardsView';
 import { SignInView } from '@/components/views/SignInView';
 import { SubjectsView } from '@/components/views/SubjectsView';
 import { TasksView } from '@/components/views/TasksView';
 import { useGlobalButtonClickSound } from '@/hooks/useButtonClickSound';
+import {
+  loadAuthSession,
+  mergeGuestWorkspaceIntoAccount,
+  signOutFromSupabase,
+  syncWorkspaceToSupabase,
+} from '@/lib/auth';
 import {
   shouldShowIntroOnLaunch,
   type IntroPlaybackMode,
@@ -74,6 +82,8 @@ import {
 import type {
   AcademicTask,
   AppView,
+  AuthSession,
+  AuthWorkspaceSnapshot,
   DailyPlan,
   IntroPreference,
   ReturningVisitMode,
@@ -87,7 +97,7 @@ import type {
   ThemeId,
 } from '@/types/study';
 
-type EntryStage = 'landing' | 'signin' | 'app';
+type EntryStage = 'landing' | 'signin' | 'register' | 'forgot-password' | 'app';
 
 const VIEW_ORDER: readonly AppView[] = [
   'dashboard',
@@ -109,7 +119,18 @@ function createRecordId(prefix: string): string {
 }
 
 export function App() {
-  const [entryStage, setEntryStage] = useState<EntryStage>('app');
+  const [authSession, setAuthSession] = useState<AuthSession | null>(() =>
+    loadAuthSession(),
+  );
+  const [entryStage, setEntryStage] = useState<EntryStage>(() =>
+    loadAuthSession() ? 'app' : 'landing',
+  );
+  const [pendingAccountMerge, setPendingAccountMerge] = useState<{
+    accountWorkspace: AuthWorkspaceSnapshot | null;
+  } | null>(null);
+  const [migrationBannerStatus, setMigrationBannerStatus] = useState<string | null>(
+    null,
+  );
   const [introPrefs, setIntroPrefs] = useState<IntroPreference>(() =>
     loadIntroPreference(),
   );
@@ -325,8 +346,6 @@ export function App() {
 
   const handleIntroComplete = useCallback(() => {
     setIntroOverlay(null);
-    setEntryStage('app');
-    setNavState({ view: 'dashboard', shiftX: 0 });
     setIntroPrefs((prev) => {
       if (prev.hasCompletedFirstIntro) return prev;
       const next: IntroPreference = { ...prev, hasCompletedFirstIntro: true };
@@ -343,9 +362,100 @@ export function App() {
 
   function handleReplayIntro() {
     setSettingsOpen(false);
-    setEntryStage('app');
-    setNavState({ view: 'dashboard', shiftX: 0 });
     setIntroOverlay({ mode: 'full', forceAudio: true });
+  }
+
+  function handleOpenAuthStage(mode: 'landing' | 'signin' | 'register' = 'signin') {
+    setEntryStage(mode);
+  }
+
+  function handleContinueAsGuest() {
+    triggerWelcomeChimeOnce();
+    setNavState({ view: 'dashboard', shiftX: 0 });
+    setEntryStage('app');
+  }
+
+  function handleAuthSuccess(params: {
+    session: AuthSession;
+    accountWorkspace: AuthWorkspaceSnapshot | null;
+  }) {
+    setAuthSession(params.session);
+    const hasGuestData =
+      subjects.length > 0 ||
+      tasks.length > 0 ||
+      sessions.length > 0 ||
+      goals.length > 0 ||
+      rewards.totalXp > 0;
+
+    if (hasGuestData) {
+      setPendingAccountMerge({ accountWorkspace: params.accountWorkspace });
+    } else if (params.accountWorkspace) {
+      const ws = params.accountWorkspace;
+      setSubjects(ws.subjects ?? []);
+      saveSubjects(ws.subjects ?? []);
+      setTasks(ws.tasks ?? []);
+      saveTasks(ws.tasks ?? []);
+      const reconciled = reconcilePlanWithTasks(plan, ws.tasks ?? []);
+      setPlan(reconciled);
+      saveDailyPlan(reconciled);
+      setSessions(ws.sessions ?? []);
+      saveStudySessions(ws.sessions ?? []);
+      if (ws.rewards) {
+        setRewards(ws.rewards);
+        saveRewardsState(ws.rewards);
+      }
+      setGoals(ws.goals ?? []);
+      saveStudyGoals(ws.goals ?? []);
+    }
+
+    setNavState({ view: 'dashboard', shiftX: 0 });
+    setEntryStage('app');
+  }
+
+  async function handleMergeGuestDataToAccount() {
+    if (!authSession || !pendingAccountMerge) return;
+    const merged = mergeGuestWorkspaceIntoAccount({
+      guest: {
+        subjects,
+        tasks,
+        sessions,
+        rewards,
+        goals,
+        updatedAt: new Date().toISOString(),
+      },
+      account: pendingAccountMerge.accountWorkspace,
+    });
+
+    setSubjects(merged.subjects);
+    saveSubjects(merged.subjects);
+    setTasks(merged.tasks);
+    saveTasks(merged.tasks);
+    const reconciled = reconcilePlanWithTasks(plan, merged.tasks);
+    setPlan(reconciled);
+    saveDailyPlan(reconciled);
+    setSessions(merged.sessions);
+    saveStudySessions(merged.sessions);
+    setRewards(merged.rewards);
+    saveRewardsState(merged.rewards);
+    setGoals(merged.goals);
+    saveStudyGoals(merged.goals);
+
+    const synced = await syncWorkspaceToSupabase(authSession, merged);
+    setPendingAccountMerge(null);
+    setMigrationBannerStatus(
+      synced
+        ? 'Guest study data safely merged and synced to your account without duplicates.'
+        : 'Guest data merged locally (cloud metadata sync failed—retry when online).',
+    );
+  }
+
+  function handleSignOut() {
+    const active = authSession;
+    setAuthSession(null);
+    setPendingAccountMerge(null);
+    setMigrationBannerStatus(null);
+    void signOutFromSupabase(active);
+    setEntryStage('landing');
   }
 
   async function handleInstallApp() {
@@ -605,10 +715,9 @@ export function App() {
           themeId={theme}
           onSelectTheme={handleSelectTheme}
           onOpenSettings={() => setSettingsOpen(true)}
-          onGetStarted={() => {
-            triggerWelcomeChimeOnce();
-            setEntryStage('signin');
-          }}
+          onSignIn={() => setEntryStage('signin')}
+          onCreateAccount={() => setEntryStage('register')}
+          onContinueGuest={handleContinueAsGuest}
         />
       )}
 
@@ -617,11 +726,30 @@ export function App() {
           themeId={theme}
           onSelectTheme={handleSelectTheme}
           onBack={() => setEntryStage('landing')}
-          onSkip={() => {
-            triggerWelcomeChimeOnce();
-            setNavState({ view: 'dashboard', shiftX: 0 });
-            setEntryStage('app');
-          }}
+          onGoRegister={() => setEntryStage('register')}
+          onGoForgotPassword={() => setEntryStage('forgot-password')}
+          onSkipGuest={handleContinueAsGuest}
+          onAuthSuccess={handleAuthSuccess}
+        />
+      )}
+
+      {entryStage === 'register' && (
+        <RegisterView
+          themeId={theme}
+          onSelectTheme={handleSelectTheme}
+          onBack={() => setEntryStage('landing')}
+          onGoSignIn={() => setEntryStage('signin')}
+          onContinueGuest={handleContinueAsGuest}
+          onAuthSuccess={handleAuthSuccess}
+        />
+      )}
+
+      {entryStage === 'forgot-password' && (
+        <ForgotPasswordView
+          themeId={theme}
+          onSelectTheme={handleSelectTheme}
+          onBackToSignIn={() => setEntryStage('signin')}
+          onBackHome={() => setEntryStage('landing')}
         />
       )}
 
@@ -629,14 +757,15 @@ export function App() {
         <AppShell
           activeView={activeView}
           onNavigate={handleNavigate}
-          onOpenLanding={() => setEntryStage('landing')}
+          authSession={authSession}
+          onOpenAuth={handleOpenAuthStage}
+          onSignOut={handleSignOut}
           themeId={theme}
           onSelectTheme={handleSelectTheme}
           onOpenSettings={() => setSettingsOpen(true)}
           soundPrefs={soundPrefs}
           soundBlocked={soundBlocked}
           onToggleSoundEnabled={handleToggleSoundEnabled}
-          onToggleWelcomeDisabled={handleToggleWelcomeDisabled}
           onEnableSoundPrompt={() => triggerWelcomeChimeOnce(soundPrefs, true)}
           counts={{
             subjects: subjects.length,
@@ -647,6 +776,55 @@ export function App() {
             totalXp: rewards.totalXp,
           }}
         >
+          {pendingAccountMerge && authSession && (
+            <div
+              role="status"
+              className="luminca-reveal mb-5 flex flex-col gap-3 rounded-2xl border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] p-4 text-xs text-[var(--tone-info-text)] sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div>
+                <p className="font-semibold text-foreground">
+                  Welcome, {authSession.user.fullName} — Local Guest Data Found
+                </p>
+                <p className="mt-0.5">
+                  Safely merge your local subjects, tasks, sessions, and rewards
+                  into your account without creating duplicates.
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleMergeGuestDataToAccount()}
+                  className="cursor-pointer rounded-lg bg-[var(--cta-bg)] px-3 py-1.5 font-medium text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
+                >
+                  Merge &amp; Sync Data
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingAccountMerge(null)}
+                  className="cursor-pointer rounded-lg border border-border bg-card px-2.5 py-1.5 text-muted-foreground hover:text-foreground"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
+
+          {migrationBannerStatus && (
+            <div
+              role="status"
+              className="luminca-reveal mb-5 flex items-center justify-between gap-3 rounded-xl border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] px-4 py-2.5 text-xs text-[var(--tone-success-text)]"
+            >
+              <span>{migrationBannerStatus}</span>
+              <button
+                type="button"
+                onClick={() => setMigrationBannerStatus(null)}
+                aria-label="Dismiss status"
+                className="cursor-pointer rounded p-1 hover:bg-black/5"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          )}
           {badgeToast && (
             <AchievementUnlockBanner
               badge={badgeToast.badge}
@@ -773,6 +951,9 @@ export function App() {
         introPrefs={introPrefs}
         onChangeReturningVisitMode={handleChangeReturningVisitMode}
         onReplayIntro={handleReplayIntro}
+        authSession={authSession}
+        onOpenAuth={handleOpenAuthStage}
+        onSignOut={handleSignOut}
         canInstallApp={Boolean(installPromptEvent)}
         isInstalledApp={isInstalledApp}
         isIosSafari={isIosSafariBrowser()}
