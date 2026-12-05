@@ -9,6 +9,8 @@ export type AppView =
   | 'subjects'
   | 'tasks'
   | 'plan'
+  | 'exams'
+  | 'grades'
   | 'rewards'
   | 'analytics';
 
@@ -101,17 +103,111 @@ export interface AssignmentRecord {
   createdAt: string;
 }
 
+export type ExamType =
+  | 'Mid-semester'
+  | 'End-semester'
+  | 'Internal assessment'
+  | 'Practical examination'
+  | 'Viva'
+  | 'Competitive examination'
+  | 'Other';
+
 export interface ExamRecord {
   id: string;
   subjectId: string;
+  subjectName?: string;
   title: string;
   description: string;
   examDate: string;
   startTime?: string | null;
   location?: string;
+  examType?: ExamType;
+  semester?: string;
+  priority?: ImportanceLevel;
+  manualProgress?: number;
   completed: boolean;
   completedAt?: string | null;
   createdAt: string;
+}
+
+export interface ExamTopicRecord {
+  id: string;
+  examId: string;
+  title: string;
+  completed: boolean;
+  sortOrder: number;
+  createdAt: string;
+}
+
+export interface RevisionTaskRecord {
+  id: string;
+  examId: string;
+  topic: string;
+  plannedDate: string;
+  completed: boolean;
+  notes: string;
+  createdAt: string;
+}
+
+export type AcademicSubjectType =
+  | 'Theory'
+  | 'Practical'
+  | 'Lab'
+  | 'Project'
+  | 'Other';
+
+export type SubjectGradeEntryMode = 'points' | 'scale' | 'marks';
+
+export interface AcademicSemesterRecord {
+  id: string;
+  name: string;
+  termOrder: number;
+  isCompleted: boolean;
+  includeInCgpa: boolean;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface AcademicSubjectRecord {
+  id: string;
+  semesterId: string;
+  name: string;
+  code?: string;
+  credits: number;
+  marksObtained?: number | null;
+  maxMarks?: number | null;
+  gradeLabel: string;
+  gradePoints: number | null;
+  subjectType: AcademicSubjectType;
+  isGraded: boolean;
+  includeInGpa: boolean;
+  createdAt: string;
+}
+
+export interface GradingScaleEntry {
+  label: string;
+  points: number;
+  minPercentage: number;
+}
+
+export interface GradingScaleRecord {
+  id: string;
+  name: string;
+  maxGpa: number;
+  passingMarks: number;
+  entries: GradingScaleEntry[];
+  percentageDivisor?: number | null;
+  percentageOffset?: number | null;
+  isDefault: boolean;
+  createdAt?: string;
+}
+
+export interface AcademicPreferencesRecord {
+  targetCgpa: number | null;
+  activeScaleId?: string | null;
+  examRemindersEnabled: boolean;
+  browserNotificationsEnabled: boolean;
+  updatedAt?: string;
 }
 
 export interface UserProfile {
@@ -210,6 +306,12 @@ export interface AuthWorkspaceSnapshot {
   sessions: StudySessionRecord[];
   assignments?: AssignmentRecord[];
   exams?: ExamRecord[];
+  examTopics?: ExamTopicRecord[];
+  revisionTasks?: RevisionTaskRecord[];
+  academicSemesters?: AcademicSemesterRecord[];
+  academicSubjects?: AcademicSubjectRecord[];
+  gradingScales?: GradingScaleRecord[];
+  academicPreferences?: AcademicPreferencesRecord;
   rewards: RewardsState;
   goals: StudyGoal[];
   theme?: ThemeId;

@@ -29,6 +29,7 @@ import {
   computeStudyStreaks,
   getIsoWeekKey,
 } from '@/lib/rewards';
+import { computeExamCountdown } from '@/lib/exams';
 import { getDeadlineInfo, getTodayIsoDate } from '@/lib/tasks';
 import { resolveThemeDefinition } from '@/lib/theme';
 import type {
@@ -523,16 +524,27 @@ export function DashboardView({
                   Synced coursework deadlines and exam schedules across your subjects.
                 </CardDescription>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => onNavigate('tasks')}
-                className="h-8 text-xs"
-              >
-                Manage All
-              </Button>
-            </CardHeader>
+                <div className="flex gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onNavigate('exams')}
+                    className="h-8 text-xs"
+                  >
+                    Exam Countdown
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => onNavigate('grades')}
+                    className="h-8 text-xs"
+                  >
+                    CGPA Tracker
+                  </Button>
+                </div>
+              </CardHeader>
             <CardContent className="grid grid-cols-1 gap-2.5 pt-4 sm:grid-cols-2">
               {assignments
                 .filter((a) => !a.completed)
@@ -563,7 +575,7 @@ export function DashboardView({
                 .filter((e) => !e.completed)
                 .slice(0, 3)
                 .map((exam) => {
-                  const info = getDeadlineInfo(exam.examDate, todayIso);
+                  const info = computeExamCountdown(exam, todayIso);
                   return (
                     <div
                       key={exam.id}
@@ -578,7 +590,7 @@ export function DashboardView({
                         </Badge>
                       </div>
                       <p className="mt-1 font-mono text-[11px] text-muted-foreground">
-                        {subjectMap.get(exam.subjectId) ?? 'General'} · {info.label} (
+                        {exam.subjectName || subjectMap.get(exam.subjectId) || 'General'} · {info.label} (
                         {exam.examDate}
                         {exam.startTime ? ` ${exam.startTime}` : ''})
                       </p>

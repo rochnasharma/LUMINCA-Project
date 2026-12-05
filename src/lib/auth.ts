@@ -866,6 +866,36 @@ export function mergeGuestWorkspaceIntoAccount(params: {
     sessions: sessionsOut,
     assignments: assignmentsOut,
     exams: examsOut,
+    examTopics: [
+      ...(acc.examTopics ?? []),
+      ...(params.guest.examTopics ?? []).filter(
+        (gt) => !(acc.examTopics ?? []).some((at) => at.id === gt.id),
+      ),
+    ],
+    revisionTasks: [
+      ...(acc.revisionTasks ?? []),
+      ...(params.guest.revisionTasks ?? []).filter(
+        (gr) => !(acc.revisionTasks ?? []).some((ar) => ar.id === gr.id),
+      ),
+    ],
+    academicSemesters: [
+      ...(acc.academicSemesters ?? []),
+      ...(params.guest.academicSemesters ?? []).filter(
+        (gs) => !(acc.academicSemesters ?? []).some((as) => as.id === gs.id),
+      ),
+    ],
+    academicSubjects: [
+      ...(acc.academicSubjects ?? []),
+      ...(params.guest.academicSubjects ?? []).filter(
+        (gsu) => !(acc.academicSubjects ?? []).some((asu) => asu.id === gsu.id),
+      ),
+    ],
+    gradingScales:
+      (acc.gradingScales ?? []).length > 0
+        ? acc.gradingScales
+        : params.guest.gradingScales,
+    academicPreferences:
+      acc.academicPreferences ?? params.guest.academicPreferences,
     goals: goalsOut,
     theme: acc.theme ?? params.guest.theme,
     rewards: {

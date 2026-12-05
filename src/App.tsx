@@ -12,9 +12,11 @@ import { AppShell } from '@/components/layout/AppShell';
 import type { LiquidGlassOrbState } from '@/components/liquid-glass-orb';
 import { AchievementUnlockBanner } from '@/components/rewards/AchievementUnlockBanner';
 import { SettingsModal } from '@/components/theme/SettingsModal';
+import { AcademicPerformanceView } from '@/components/views/AcademicPerformanceView';
 import { AnalyticsView } from '@/components/views/AnalyticsView';
 import { DailyPlanView } from '@/components/views/DailyPlanView';
 import { DashboardView } from '@/components/views/DashboardView';
+import { ExamCountdownView } from '@/components/views/ExamCountdownView';
 import { ForgotPasswordView } from '@/components/views/ForgotPasswordView';
 import { LandingView } from '@/components/views/LandingView';
 import { RegisterView } from '@/components/views/RegisterView';
@@ -36,10 +38,16 @@ import {
 import {
   fetchCompleteUserData,
   subscribeToUserWorkspaceChanges,
+  syncAcademicSemestersToDb,
+  syncAcademicSubjectsToDb,
   syncAssignmentsToDb,
   syncExamsToDb,
+  syncExamTopicsToDb,
+  syncGradingScalesToDb,
+  syncRevisionTasksToDb,
   syncStudySessionsToDb,
   syncTasksToDb,
+  upsertAcademicPreferencesInDb,
   upsertUserSettingsInDb,
   upsertWorkspaceEnvelopeInDb,
 } from '@/lib/database';
@@ -67,11 +75,17 @@ import {
   shouldPlayWelcomeSound,
 } from '@/lib/sound';
 import {
+  loadAcademicPreferences,
+  loadAcademicSemesters,
+  loadAcademicSubjects,
   loadAssignments,
   loadDailyPlan,
   loadExams,
+  loadExamTopics,
+  loadGradingScales,
   loadIntroPreference,
   loadNotificationEnabled,
+  loadRevisionTasks,
   loadRewardsState,
   loadSoundPreference,
   loadStudyGoals,
@@ -80,11 +94,17 @@ import {
   loadTasks,
   loadThemePreference,
   reconcilePlanWithTasks,
+  saveAcademicPreferences,
+  saveAcademicSemesters,
+  saveAcademicSubjects,
   saveAssignments,
   saveDailyPlan,
   saveExams,
+  saveExamTopics,
+  saveGradingScales,
   saveIntroPreference,
   saveNotificationEnabled,
+  saveRevisionTasks,
   saveRewardsState,
   saveSoundPreference,
   saveStudyGoals,
@@ -93,6 +113,7 @@ import {
   saveTasks,
   saveThemePreference,
 } from '@/lib/storage';
+import { computeExamNotifications } from '@/lib/exams';
 import { applyThemeToDocument } from '@/lib/theme';
 import { recordTopicRevision, toggleTopicCompleted } from '@/lib/subjects';
 import {
@@ -101,6 +122,9 @@ import {
   toggleTaskCompleted,
 } from '@/lib/tasks';
 import type {
+  AcademicPreferencesRecord,
+  AcademicSemesterRecord,
+  AcademicSubjectRecord,
   AcademicTask,
   AppView,
   AssignmentRecord,
@@ -108,8 +132,11 @@ import type {
   AuthWorkspaceSnapshot,
   DailyPlan,
   ExamRecord,
+  ExamTopicRecord,
+  GradingScaleRecord,
   IntroPreference,
   ReturningVisitMode,
+  RevisionTaskRecord,
   RewardsState,
   SoundPreference,
   StudyGoal,
@@ -134,6 +161,8 @@ const VIEW_ORDER: readonly AppView[] = [
   'subjects',
   'tasks',
   'plan',
+  'exams',
+  'grades',
   'rewards',
   'analytics',
 ];
@@ -203,6 +232,24 @@ export function App() {
   const [exams, setExams] = useState<ExamRecord[]>(() =>
     loadExams(activeScopeUserId),
   );
+  const [examTopics, setExamTopics] = useState<ExamTopicRecord[]>(() =>
+    loadExamTopics(activeScopeUserId),
+  );
+  const [revisionTasks, setRevisionTasks] = useState<RevisionTaskRecord[]>(() =>
+    loadRevisionTasks(activeScopeUserId),
+  );
+  const [academicSemesters, setAcademicSemesters] = useState<
+    AcademicSemesterRecord[]
+  >(() => loadAcademicSemesters(activeScopeUserId));
+  const [academicSubjects, setAcademicSubjects] = useState<
+    AcademicSubjectRecord[]
+  >(() => loadAcademicSubjects(activeScopeUserId));
+  const [gradingScales, setGradingScales] = useState<GradingScaleRecord[]>(() =>
+    loadGradingScales(activeScopeUserId),
+  );
+  const [academicPrefs, setAcademicPrefs] = useState<AcademicPreferencesRecord>(
+    () => loadAcademicPreferences(activeScopeUserId),
+  );
   const [rewards, setRewards] = useState<RewardsState>(() =>
     loadRewardsState(activeScopeUserId),
   );
@@ -256,6 +303,60 @@ export function App() {
 
   useGlobalButtonClickSound(soundPrefs);
 
+  useEffect(() => {
+    if (
+      !academicPrefs.examRemindersEnabled ||
+      !academicPrefs.browserNotificationsEnabled ||
+      typeof window === 'undefined' ||
+      typeof Notification === 'undefined' ||
+      Notification.permission !== 'granted'
+    ) {
+      return;
+    }
+
+    const todayIso = getTodayIsoDate();
+    const subjMap = new Map(subjects.map((s) => [s.id, s.name]));
+    const alerts = computeExamNotifications(
+      exams,
+      (ex) => ex.subjectName || subjMap.get(ex.subjectId) || 'General',
+      todayIso,
+    );
+    if (alerts.length === 0) return;
+
+    const sentKey = `luminca.v1.examNotified.${todayIso}`;
+    let sentIds: string[] = [];
+    try {
+      const raw = window.localStorage?.getItem(sentKey);
+      if (raw) sentIds = JSON.parse(raw) as string[];
+    } catch {
+      sentIds = [];
+    }
+
+    const newlyNotified: string[] = [];
+    for (const alert of alerts) {
+      const token = `${alert.examId}:${alert.milestone}`;
+      if (!sentIds.includes(token)) {
+        new Notification('LUMINCA Exam Reminder', { body: alert.message });
+        newlyNotified.push(token);
+      }
+    }
+    if (newlyNotified.length > 0) {
+      try {
+        window.localStorage?.setItem(
+          sentKey,
+          JSON.stringify([...sentIds, ...newlyNotified]),
+        );
+      } catch {
+        // Ignore storage write error
+      }
+    }
+  }, [
+    academicPrefs.examRemindersEnabled,
+    academicPrefs.browserNotificationsEnabled,
+    exams,
+    subjects,
+  ]);
+
   const clearOrbTimers = useCallback(() => {
     for (const timerId of orbTimersRef.current) {
       window.clearTimeout(timerId);
@@ -273,6 +374,12 @@ export function App() {
       sessions: snapshot.sessions,
       assignments: snapshot.assignments ?? [],
       exams: snapshot.exams ?? [],
+      examTopics: snapshot.examTopics ?? [],
+      revisionTasks: snapshot.revisionTasks ?? [],
+      academicSemesters: snapshot.academicSemesters ?? [],
+      academicSubjects: snapshot.academicSubjects ?? [],
+      gradingScales: snapshot.gradingScales ?? [],
+      academicPreferences: snapshot.academicPreferences,
       rewards: snapshot.rewards,
       goals: snapshot.goals,
       theme: snapshot.theme,
@@ -292,6 +399,13 @@ export function App() {
     const nextSessions = ws.sessions ?? [];
     const nextAssignments = ws.assignments ?? [];
     const nextExams = ws.exams ?? [];
+    const nextExamTopics = ws.examTopics ?? [];
+    const nextRevisionTasks = ws.revisionTasks ?? [];
+    const nextSemesters = ws.academicSemesters ?? [];
+    const nextAcademicSubjects = ws.academicSubjects ?? [];
+    const nextScales = ws.gradingScales ?? [];
+    const nextAcadPrefs =
+      ws.academicPreferences ?? loadAcademicPreferences(scopeUserId);
     const nextRewards = ws.rewards ?? loadRewardsState(scopeUserId);
     const nextGoals = ws.goals ?? [];
 
@@ -302,6 +416,12 @@ export function App() {
       sessions: nextSessions,
       assignments: nextAssignments,
       exams: nextExams,
+      examTopics: nextExamTopics,
+      revisionTasks: nextRevisionTasks,
+      academicSemesters: nextSemesters,
+      academicSubjects: nextAcademicSubjects,
+      gradingScales: nextScales,
+      academicPreferences: nextAcadPrefs,
       rewards: nextRewards,
       goals: nextGoals,
       theme: ws.theme,
@@ -320,6 +440,18 @@ export function App() {
     saveAssignments(nextAssignments, scopeUserId);
     setExams(nextExams);
     saveExams(nextExams, scopeUserId);
+    setExamTopics(nextExamTopics);
+    saveExamTopics(nextExamTopics, scopeUserId);
+    setRevisionTasks(nextRevisionTasks);
+    saveRevisionTasks(nextRevisionTasks, scopeUserId);
+    setAcademicSemesters(nextSemesters);
+    saveAcademicSemesters(nextSemesters, scopeUserId);
+    setAcademicSubjects(nextAcademicSubjects);
+    saveAcademicSubjects(nextAcademicSubjects, scopeUserId);
+    setGradingScales(nextScales);
+    saveGradingScales(nextScales, scopeUserId);
+    setAcademicPrefs(nextAcadPrefs);
+    saveAcademicPreferences(nextAcadPrefs, scopeUserId);
     setRewards(nextRewards);
     saveRewardsState(nextRewards, scopeUserId);
     setGoals(nextGoals);
@@ -342,6 +474,12 @@ export function App() {
     const scopedSessions = loadStudySessions(scopeUserId);
     const scopedAssignments = loadAssignments(scopeUserId);
     const scopedExams = loadExams(scopeUserId);
+    const scopedExamTopics = loadExamTopics(scopeUserId);
+    const scopedRevisionTasks = loadRevisionTasks(scopeUserId);
+    const scopedSemesters = loadAcademicSemesters(scopeUserId);
+    const scopedAcademicSubjects = loadAcademicSubjects(scopeUserId);
+    const scopedScales = loadGradingScales(scopeUserId);
+    const scopedAcadPrefs = loadAcademicPreferences(scopeUserId);
     const scopedRewards = loadRewardsState(scopeUserId);
     const scopedGoals = loadStudyGoals(scopeUserId);
     const scopedNotifications = loadNotificationEnabled(scopeUserId);
@@ -353,6 +491,12 @@ export function App() {
     setSessions(scopedSessions);
     setAssignments(scopedAssignments);
     setExams(scopedExams);
+    setExamTopics(scopedExamTopics);
+    setRevisionTasks(scopedRevisionTasks);
+    setAcademicSemesters(scopedSemesters);
+    setAcademicSubjects(scopedAcademicSubjects);
+    setGradingScales(scopedScales);
+    setAcademicPrefs(scopedAcadPrefs);
     setRewards(scopedRewards);
     setGoals(scopedGoals);
     setNotificationEnabled(scopedNotifications);
@@ -426,13 +570,43 @@ export function App() {
       dbRes.exams && dbRes.exams.length > 0
         ? dbRes.exams
         : (baseWs?.exams ?? loadExams(session.user.id));
+    const resolvedExamTopics =
+      dbRes.examTopics && dbRes.examTopics.length > 0
+        ? dbRes.examTopics
+        : (baseWs?.examTopics ?? loadExamTopics(session.user.id));
+    const resolvedRevisionTasks =
+      dbRes.revisionTasks && dbRes.revisionTasks.length > 0
+        ? dbRes.revisionTasks
+        : (baseWs?.revisionTasks ?? loadRevisionTasks(session.user.id));
+    const resolvedSemesters =
+      dbRes.academicSemesters && dbRes.academicSemesters.length > 0
+        ? dbRes.academicSemesters
+        : (baseWs?.academicSemesters ?? loadAcademicSemesters(session.user.id));
+    const resolvedAcadSubjects =
+      dbRes.academicSubjects && dbRes.academicSubjects.length > 0
+        ? dbRes.academicSubjects
+        : (baseWs?.academicSubjects ?? loadAcademicSubjects(session.user.id));
+    const resolvedScales =
+      dbRes.gradingScales && dbRes.gradingScales.length > 0
+        ? dbRes.gradingScales
+        : (baseWs?.gradingScales ?? loadGradingScales(session.user.id));
+    const resolvedAcadPrefs =
+      dbRes.academicPreferences ??
+      baseWs?.academicPreferences ??
+      loadAcademicPreferences(session.user.id);
 
     if (
       baseWs ||
       (dbRes.tasks && dbRes.tasks.length > 0) ||
       (dbRes.sessions && dbRes.sessions.length > 0) ||
       (dbRes.assignments && dbRes.assignments.length > 0) ||
-      (dbRes.exams && dbRes.exams.length > 0)
+      (dbRes.exams && dbRes.exams.length > 0) ||
+      (dbRes.examTopics && dbRes.examTopics.length > 0) ||
+      (dbRes.revisionTasks && dbRes.revisionTasks.length > 0) ||
+      (dbRes.academicSemesters && dbRes.academicSemesters.length > 0) ||
+      (dbRes.academicSubjects && dbRes.academicSubjects.length > 0) ||
+      (dbRes.gradingScales && dbRes.gradingScales.length > 0) ||
+      dbRes.academicPreferences
     ) {
       const mergedRemote: AuthWorkspaceSnapshot = {
         subjects: baseWs?.subjects ?? loadSubjects(session.user.id),
@@ -441,6 +615,12 @@ export function App() {
         sessions: resolvedSessions,
         assignments: resolvedAssignments,
         exams: resolvedExams,
+        examTopics: resolvedExamTopics,
+        revisionTasks: resolvedRevisionTasks,
+        academicSemesters: resolvedSemesters,
+        academicSubjects: resolvedAcadSubjects,
+        gradingScales: resolvedScales,
+        academicPreferences: resolvedAcadPrefs,
         rewards: dbRes.settings
           ? {
               ...(baseWs?.rewards ?? loadRewardsState(session.user.id)),
@@ -574,6 +754,12 @@ export function App() {
       sessions,
       assignments,
       exams,
+      examTopics,
+      revisionTasks,
+      academicSemesters,
+      academicSubjects,
+      gradingScales,
+      academicPreferences: academicPrefs,
       rewards,
       goals,
       theme,
@@ -610,6 +796,12 @@ export function App() {
     sessions,
     assignments,
     exams,
+    examTopics,
+    revisionTasks,
+    academicSemesters,
+    academicSubjects,
+    gradingScales,
+    academicPrefs,
     rewards,
     goals,
     theme,
@@ -860,12 +1052,20 @@ export function App() {
     const guestRewards = loadRewardsState(null);
     const guestGoals = loadStudyGoals(null);
 
+    const guestExamTopics = loadExamTopics(null);
+    const guestRevisionTasks = loadRevisionTasks(null);
+    const guestSemesters = loadAcademicSemesters(null);
+    const guestAcadSubjects = loadAcademicSubjects(null);
+    const guestScales = loadGradingScales(null);
+
     const hasGuestData =
       guestSubjects.length > 0 ||
       guestTasks.length > 0 ||
       guestSessions.length > 0 ||
       guestAssignments.length > 0 ||
       guestExams.length > 0 ||
+      guestSemesters.length > 0 ||
+      guestAcadSubjects.length > 0 ||
       guestGoals.length > 0 ||
       guestRewards.totalXp > 0;
 
@@ -892,6 +1092,12 @@ export function App() {
           sessions: guestSessions,
           assignments: guestAssignments,
           exams: guestExams,
+          examTopics: guestExamTopics,
+          revisionTasks: guestRevisionTasks,
+          academicSemesters: guestSemesters,
+          academicSubjects: guestAcadSubjects,
+          gradingScales: guestScales,
+          academicPreferences: loadAcademicPreferences(null),
           rewards: guestRewards,
           goals: guestGoals,
           theme,
@@ -917,6 +1123,12 @@ export function App() {
         sessions,
         assignments,
         exams,
+        examTopics,
+        revisionTasks,
+        academicSemesters,
+        academicSubjects,
+        gradingScales,
+        academicPreferences: academicPrefs,
         rewards,
         goals,
         theme,
@@ -929,7 +1141,19 @@ export function App() {
 
     applyWorkspaceSnapshotToScope(merged, authSession.user.id);
 
-    const [synced, , tasksDb, sessDb, assignDb, examsDb] = await Promise.all([
+    const [
+      synced,
+      ,
+      tasksDb,
+      sessDb,
+      assignDb,
+      examsDb,
+      topicsDb,
+      revDb,
+      semDb,
+      acadSubDb,
+      scalesDb,
+    ] = await Promise.all([
       syncWorkspaceToSupabase(authSession, merged),
       upsertWorkspaceEnvelopeInDb(authSession.user.id, merged),
       syncTasksToDb(authSession.user.id, merged.tasks, merged.subjects),
@@ -940,9 +1164,29 @@ export function App() {
         merged.subjects,
       ),
       syncExamsToDb(authSession.user.id, merged.exams ?? [], merged.subjects),
+      syncExamTopicsToDb(authSession.user.id, merged.examTopics ?? []),
+      syncRevisionTasksToDb(authSession.user.id, merged.revisionTasks ?? []),
+      syncAcademicSemestersToDb(
+        authSession.user.id,
+        merged.academicSemesters ?? [],
+      ),
+      syncAcademicSubjectsToDb(
+        authSession.user.id,
+        merged.academicSubjects ?? [],
+      ),
+      syncGradingScalesToDb(authSession.user.id, merged.gradingScales ?? []),
     ]);
     const allOk =
-      synced || (tasksDb.ok && sessDb.ok && assignDb.ok && examsDb.ok);
+      synced ||
+      (tasksDb.ok &&
+        sessDb.ok &&
+        assignDb.ok &&
+        examsDb.ok &&
+        topicsDb.ok &&
+        revDb.ok &&
+        semDb.ok &&
+        acadSubDb.ok &&
+        scalesDb.ok);
     setPendingAccountMerge(null);
     setMigrationBannerStatus(
       allOk
@@ -1242,6 +1486,14 @@ export function App() {
   function handleUpdateExams(nextExams: ExamRecord[], removedId?: string) {
     setExams(nextExams);
     recordPersistenceResult(saveExams(nextExams, activeScopeUserId));
+    if (removedId) {
+      const nextTopics = examTopics.filter((t) => t.examId !== removedId);
+      setExamTopics(nextTopics);
+      saveExamTopics(nextTopics, activeScopeUserId);
+      const nextRevisions = revisionTasks.filter((r) => r.examId !== removedId);
+      setRevisionTasks(nextRevisions);
+      saveRevisionTasks(nextRevisions, activeScopeUserId);
+    }
     if (authSession) {
       void syncExamsToDb(
         authSession.user.id,
@@ -1251,6 +1503,108 @@ export function App() {
       ).then((syncRes) => {
         if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
       });
+    }
+  }
+
+  function handleUpdateExamTopics(
+    nextTopics: ExamTopicRecord[],
+    removedId?: string,
+  ) {
+    setExamTopics(nextTopics);
+    recordPersistenceResult(saveExamTopics(nextTopics, activeScopeUserId));
+    if (authSession) {
+      void syncExamTopicsToDb(
+        authSession.user.id,
+        nextTopics,
+        removedId ? [removedId] : [],
+      ).then((syncRes) => {
+        if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
+      });
+    }
+  }
+
+  function handleUpdateRevisionTasks(
+    nextRevisionTasks: RevisionTaskRecord[],
+    removedId?: string,
+  ) {
+    setRevisionTasks(nextRevisionTasks);
+    recordPersistenceResult(
+      saveRevisionTasks(nextRevisionTasks, activeScopeUserId),
+    );
+    if (authSession) {
+      void syncRevisionTasksToDb(
+        authSession.user.id,
+        nextRevisionTasks,
+        removedId ? [removedId] : [],
+      ).then((syncRes) => {
+        if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
+      });
+    }
+  }
+
+  function handleUpdateAcademicSemesters(
+    nextSemesters: AcademicSemesterRecord[],
+    removedId?: string,
+  ) {
+    setAcademicSemesters(nextSemesters);
+    recordPersistenceResult(
+      saveAcademicSemesters(nextSemesters, activeScopeUserId),
+    );
+    if (authSession) {
+      void syncAcademicSemestersToDb(
+        authSession.user.id,
+        nextSemesters,
+        removedId ? [removedId] : [],
+      ).then((syncRes) => {
+        if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
+      });
+    }
+  }
+
+  function handleUpdateAcademicSubjects(
+    nextAcademicSubjects: AcademicSubjectRecord[],
+    removedId?: string,
+  ) {
+    setAcademicSubjects(nextAcademicSubjects);
+    recordPersistenceResult(
+      saveAcademicSubjects(nextAcademicSubjects, activeScopeUserId),
+    );
+    if (authSession) {
+      void syncAcademicSubjectsToDb(
+        authSession.user.id,
+        nextAcademicSubjects,
+        removedId ? [removedId] : [],
+      ).then((syncRes) => {
+        if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
+      });
+    }
+  }
+
+  function handleUpdateGradingScales(nextScales: GradingScaleRecord[]) {
+    setGradingScales(nextScales);
+    recordPersistenceResult(
+      saveGradingScales(nextScales, activeScopeUserId),
+    );
+    if (authSession) {
+      void syncGradingScalesToDb(authSession.user.id, nextScales).then(
+        (syncRes) => {
+          if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
+        },
+      );
+    }
+  }
+
+  function handleUpdateAcademicPrefs(nextPrefs: AcademicPreferencesRecord) {
+    setAcademicPrefs(nextPrefs);
+    recordPersistenceResult(
+      saveAcademicPreferences(nextPrefs, activeScopeUserId),
+    );
+    if (authSession) {
+      void upsertAcademicPreferencesInDb(authSession.user.id, nextPrefs).then(
+        (syncRes) => {
+          if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
+        },
+      );
     }
   }
 
@@ -1578,6 +1932,33 @@ export function App() {
                 onUpdateSessions={handleUpdateSessions}
                 onPlanGenerationStart={handlePlanGenerationStart}
                 onPlanGenerationError={handlePlanGenerationError}
+                onNavigate={handleNavigate}
+              />
+            )}
+            {activeView === 'exams' && (
+              <ExamCountdownView
+                subjects={subjects}
+                exams={exams}
+                examTopics={examTopics}
+                revisionTasks={revisionTasks}
+                academicPrefs={academicPrefs}
+                onUpdateExams={handleUpdateExams}
+                onUpdateExamTopics={handleUpdateExamTopics}
+                onUpdateRevisionTasks={handleUpdateRevisionTasks}
+                onUpdateAcademicPrefs={handleUpdateAcademicPrefs}
+                onNavigate={handleNavigate}
+              />
+            )}
+            {activeView === 'grades' && (
+              <AcademicPerformanceView
+                semesters={academicSemesters}
+                academicSubjects={academicSubjects}
+                gradingScales={gradingScales}
+                academicPrefs={academicPrefs}
+                onUpdateSemesters={handleUpdateAcademicSemesters}
+                onUpdateAcademicSubjects={handleUpdateAcademicSubjects}
+                onUpdateGradingScales={handleUpdateGradingScales}
+                onUpdateAcademicPrefs={handleUpdateAcademicPrefs}
                 onNavigate={handleNavigate}
               />
             )}

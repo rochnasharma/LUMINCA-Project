@@ -256,4 +256,16 @@
 - **How the issue was fixed**: Added clean `stopAutoRefresh()` and `realtime.disconnect()` cleanup inside `resetSupabaseClientForTests()` and channel teardown in `subscribeToUserWorkspaceChanges()`.
 - **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
 - **Actual result**: `49/49` tests passing, `0` TypeScript errors, `vite build` succeeded cleanly.
-- **Git commit hash**: Pending commit on `main`.
+- **Git commit hash**: `04fe5b2`
+
+### Session 20 — Exam Countdown & CGPA / Grade Tracker Upgrade (`2026-12-06`)
+- **Milestone**: Feature Upgrade — Exam Countdown & Academic Performance (CGPA + Grade Tracker)
+- **Prompt used**: `# LUMINCA FEATURE UPGRADE: EXAM COUNTDOWN + CGPA & GRADE TRACKER`
+- **Goal**: Add dedicated Exam Countdown module (add/edit/delete exams, local timezone countdowns, timeline filters, syllabus checklist & manual fallback %, user-controlled revision planner, 7d/3d/1d/Exam Day notifications) and Academic Performance module (semester management, weighted GPA/CGPA, editable grading scales, marks/percentage calculator, GPA history chart, target CGPA estimate) backed by RLS-protected Supabase tables cleanly integrated into existing LUMINCA design.
+- **Files changed**: `supabase/migrations/20261206_002_exams_and_cgpa.sql`, `supabase/schema.sql`, `src/types/study.ts`, `src/lib/exams.ts`, `src/lib/cgpa.ts`, `src/lib/storage.ts`, `src/lib/auth.ts`, `src/lib/database.ts`, `src/components/views/ExamCountdownView.tsx`, `src/components/views/AcademicPerformanceView.tsx`, `src/components/views/DashboardView.tsx`, `src/components/layout/AppShell.tsx`, `src/App.tsx`, `src/__tests__/exams-and-cgpa.test.ts`, `FEATURE_CHECKLIST.md`, `BUILD_LOG.md`
+- **What worked**: Exact credit-weighted GPA (`118 / 13 = 9.08`) & cumulative CGPA formulas verified mathematically with empty-semester/zero-credit/ungraded exclusions; custom grading scales (10-pt, 4.0-pt, custom rules); local-timezone exam countdowns, syllabus auto-% calculation, and Supabase RLS migrations extending `public.exams` without losing existing data.
+- **What broke**: None during logic verification; pending test/build run below.
+- **How the issue was fixed**: N/A.
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
+- **Actual result**: `59/59` tests passing, `0` TypeScript errors, `vite build` clean.
+- **Git commit hash**: Committed on `main` following `04fe5b2`.

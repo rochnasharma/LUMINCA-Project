@@ -1,4 +1,7 @@
 import type {
+  AcademicPreferencesRecord,
+  AcademicSemesterRecord,
+  AcademicSubjectRecord,
   AcademicTask,
   AchievementId,
   AchievementUnlock,
@@ -6,10 +9,13 @@ import type {
   ConfidenceLevel,
   DailyPlan,
   ExamRecord,
+  ExamTopicRecord,
+  GradingScaleRecord,
   ImportanceLevel,
   IntroPreference,
   PlannedStudyItem,
   ReturningVisitMode,
+  RevisionTaskRecord,
   RewardsState,
   SoundPreference,
   StudyGoal,
@@ -31,6 +37,12 @@ export const STORAGE_KEYS = {
   sessions: 'luminca.v1.sessions',
   assignments: 'luminca.v1.assignments',
   exams: 'luminca.v1.exams',
+  examTopics: 'luminca.v1.examTopics',
+  revisionTasks: 'luminca.v1.revisionTasks',
+  academicSemesters: 'luminca.v1.academicSemesters',
+  academicSubjects: 'luminca.v1.academicSubjects',
+  gradingScales: 'luminca.v1.gradingScales',
+  academicPreferences: 'luminca.v1.academicPreferences',
   rewards: 'luminca.v1.rewards',
   sound: 'luminca.v1.sound',
   notifications: 'luminca.v1.notifications',
@@ -704,5 +716,192 @@ export function saveNotificationEnabled(
   return safeWriteJson(
     getScopedStorageKey(STORAGE_KEYS.notifications, scopeUserId),
     enabled,
+  );
+}
+
+export function loadExamTopics(scopeUserId?: string | null): ExamTopicRecord[] {
+  const data = safeReadJson<unknown>(
+    getScopedStorageKey(STORAGE_KEYS.examTopics, scopeUserId),
+    [],
+  );
+  if (!Array.isArray(data)) return [];
+  return data.filter((item): item is ExamTopicRecord => {
+    if (!isPlainRecord(item)) return false;
+    return (
+      typeof item.id === 'string' &&
+      typeof item.examId === 'string' &&
+      typeof item.title === 'string' &&
+      item.title.trim().length > 0
+    );
+  });
+}
+
+export function saveExamTopics(
+  topics: ExamTopicRecord[],
+  scopeUserId?: string | null,
+): boolean {
+  return safeWriteJson(
+    getScopedStorageKey(STORAGE_KEYS.examTopics, scopeUserId),
+    topics,
+  );
+}
+
+export function loadRevisionTasks(
+  scopeUserId?: string | null,
+): RevisionTaskRecord[] {
+  const data = safeReadJson<unknown>(
+    getScopedStorageKey(STORAGE_KEYS.revisionTasks, scopeUserId),
+    [],
+  );
+  if (!Array.isArray(data)) return [];
+  return data.filter((item): item is RevisionTaskRecord => {
+    if (!isPlainRecord(item)) return false;
+    return (
+      typeof item.id === 'string' &&
+      typeof item.examId === 'string' &&
+      typeof item.topic === 'string' &&
+      item.topic.trim().length > 0 &&
+      typeof item.plannedDate === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(item.plannedDate)
+    );
+  });
+}
+
+export function saveRevisionTasks(
+  tasks: RevisionTaskRecord[],
+  scopeUserId?: string | null,
+): boolean {
+  return safeWriteJson(
+    getScopedStorageKey(STORAGE_KEYS.revisionTasks, scopeUserId),
+    tasks,
+  );
+}
+
+export function loadAcademicSemesters(
+  scopeUserId?: string | null,
+): AcademicSemesterRecord[] {
+  const data = safeReadJson<unknown>(
+    getScopedStorageKey(STORAGE_KEYS.academicSemesters, scopeUserId),
+    [],
+  );
+  if (!Array.isArray(data)) return [];
+  return data.filter((item): item is AcademicSemesterRecord => {
+    if (!isPlainRecord(item)) return false;
+    return (
+      typeof item.id === 'string' &&
+      typeof item.name === 'string' &&
+      item.name.trim().length > 0
+    );
+  });
+}
+
+export function saveAcademicSemesters(
+  semesters: AcademicSemesterRecord[],
+  scopeUserId?: string | null,
+): boolean {
+  return safeWriteJson(
+    getScopedStorageKey(STORAGE_KEYS.academicSemesters, scopeUserId),
+    semesters,
+  );
+}
+
+export function loadAcademicSubjects(
+  scopeUserId?: string | null,
+): AcademicSubjectRecord[] {
+  const data = safeReadJson<unknown>(
+    getScopedStorageKey(STORAGE_KEYS.academicSubjects, scopeUserId),
+    [],
+  );
+  if (!Array.isArray(data)) return [];
+  return data.filter((item): item is AcademicSubjectRecord => {
+    if (!isPlainRecord(item)) return false;
+    return (
+      typeof item.id === 'string' &&
+      typeof item.semesterId === 'string' &&
+      typeof item.name === 'string' &&
+      item.name.trim().length > 0
+    );
+  });
+}
+
+export function saveAcademicSubjects(
+  subjects: AcademicSubjectRecord[],
+  scopeUserId?: string | null,
+): boolean {
+  return safeWriteJson(
+    getScopedStorageKey(STORAGE_KEYS.academicSubjects, scopeUserId),
+    subjects,
+  );
+}
+
+export function loadGradingScales(
+  scopeUserId?: string | null,
+): GradingScaleRecord[] {
+  const data = safeReadJson<unknown>(
+    getScopedStorageKey(STORAGE_KEYS.gradingScales, scopeUserId),
+    [],
+  );
+  if (!Array.isArray(data)) return [];
+  return data.filter((item): item is GradingScaleRecord => {
+    if (!isPlainRecord(item)) return false;
+    return (
+      typeof item.id === 'string' &&
+      typeof item.name === 'string' &&
+      Array.isArray(item.entries)
+    );
+  });
+}
+
+export function saveGradingScales(
+  scales: GradingScaleRecord[],
+  scopeUserId?: string | null,
+): boolean {
+  return safeWriteJson(
+    getScopedStorageKey(STORAGE_KEYS.gradingScales, scopeUserId),
+    scales,
+  );
+}
+
+export const INITIAL_ACADEMIC_PREFERENCES: AcademicPreferencesRecord = {
+  targetCgpa: null,
+  activeScaleId: null,
+  examRemindersEnabled: true,
+  browserNotificationsEnabled: false,
+};
+
+export function loadAcademicPreferences(
+  scopeUserId?: string | null,
+): AcademicPreferencesRecord {
+  const data = safeReadJson<unknown>(
+    getScopedStorageKey(STORAGE_KEYS.academicPreferences, scopeUserId),
+    INITIAL_ACADEMIC_PREFERENCES,
+  );
+  if (!isPlainRecord(data)) return INITIAL_ACADEMIC_PREFERENCES;
+  return {
+    targetCgpa:
+      typeof data.targetCgpa === 'number' && Number.isFinite(data.targetCgpa)
+        ? data.targetCgpa
+        : null,
+    activeScaleId:
+      typeof data.activeScaleId === 'string' ? data.activeScaleId : null,
+    examRemindersEnabled:
+      typeof data.examRemindersEnabled === 'boolean'
+        ? data.examRemindersEnabled
+        : true,
+    browserNotificationsEnabled:
+      typeof data.browserNotificationsEnabled === 'boolean'
+        ? data.browserNotificationsEnabled
+        : false,
+    updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : undefined,
+  };
+}
+
+export function saveAcademicPreferences(
+  prefs: AcademicPreferencesRecord,
+  scopeUserId?: string | null,
+): boolean {
+  return safeWriteJson(
+    getScopedStorageKey(STORAGE_KEYS.academicPreferences, scopeUserId),
+    prefs,
   );
 }

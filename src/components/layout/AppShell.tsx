@@ -1,9 +1,11 @@
 import { type ReactNode, useMemo, useRef } from 'react';
 import {
+  Award,
   BarChart3,
   BookOpen,
   ClipboardList,
   Compass,
+  GraduationCap,
   HardDrive,
   LayoutDashboard,
   ListOrdered,
@@ -68,6 +70,20 @@ const NAV_ITEMS: NavItem[] = [
     shortLabel: 'Plan',
     description: 'Time-capped order',
     icon: ListOrdered,
+  },
+  {
+    id: 'exams',
+    label: 'Exam Countdown',
+    shortLabel: 'Exams',
+    description: 'Dates & syllabus',
+    icon: GraduationCap,
+  },
+  {
+    id: 'grades',
+    label: 'CGPA & Grades',
+    shortLabel: 'CGPA',
+    description: 'Semesters & GPA',
+    icon: Award,
   },
   {
     id: 'rewards',
@@ -549,7 +565,7 @@ export function AppShell({
           {/* Mobile Bottom Tab Bar (<768px / 390px) */}
           <nav
             aria-label="Mobile navigation"
-            className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 gap-0.5 border-t border-border bg-[var(--surface-secondary)]/95 px-1.5 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-xl md:hidden"
+            className="luminca-no-scrollbar fixed inset-x-0 bottom-0 z-40 flex items-center gap-1 overflow-x-auto border-t border-border bg-[var(--surface-secondary)]/95 px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] backdrop-blur-xl md:hidden"
           >
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
@@ -578,7 +594,7 @@ export function AppShell({
                   }
                   oilOpacity={isActive ? 1 : 0.4}
                   className={cn(
-                    'min-w-0 !min-h-[48px] w-full !px-0.5 !py-1 text-[10px] leading-tight font-medium transition-all duration-200 [&>.soap-bubble-button-content]:flex-col [&>.soap-bubble-button-content]:gap-0.5',
+                    'min-w-[58px] flex-1 shrink-0 !min-h-[48px] !px-1 !py-1 text-[10px] leading-tight font-medium transition-all duration-200 [&>.soap-bubble-button-content]:flex-col [&>.soap-bubble-button-content]:gap-0.5',
                     isActive ? 'text-foreground' : 'text-muted-foreground',
                   )}
                 >

@@ -1,13 +1,22 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import type {
+  AcademicPreferencesRecord,
+  AcademicSemesterRecord,
+  AcademicSubjectRecord,
+  AcademicSubjectType,
   AcademicTask,
   AssignmentRecord,
   AuthUser,
   AuthWorkspaceSnapshot,
   DailyPlan,
   ExamRecord,
+  ExamTopicRecord,
+  ExamType,
+  GradingScaleEntry,
+  GradingScaleRecord,
   ImportanceLevel,
   ReturningVisitMode,
+  RevisionTaskRecord,
   RewardsState,
   StudyGoal,
   StudySessionKind,
@@ -34,9 +43,32 @@ export interface CompleteUserDatabaseResult {
   sessions: StudySessionRecord[] | null;
   assignments: AssignmentRecord[] | null;
   exams: ExamRecord[] | null;
+  examTopics: ExamTopicRecord[] | null;
+  revisionTasks: RevisionTaskRecord[] | null;
+  academicSemesters: AcademicSemesterRecord[] | null;
+  academicSubjects: AcademicSubjectRecord[] | null;
+  gradingScales: GradingScaleRecord[] | null;
+  academicPreferences: AcademicPreferencesRecord | null;
   migrationMissing?: boolean;
   error?: string;
 }
+
+const VALID_EXAM_TYPES: readonly ExamType[] = [
+  'Mid-semester',
+  'End-semester',
+  'Internal assessment',
+  'Practical examination',
+  'Viva',
+  'Competitive examination',
+  'Other',
+];
+const VALID_SUBJECT_TYPES: readonly AcademicSubjectType[] = [
+  'Theory',
+  'Practical',
+  'Lab',
+  'Project',
+  'Other',
+];
 
 export interface DbActionResult {
   ok: boolean;
@@ -188,21 +220,217 @@ export function mapExamRowToModel(row: Record<string, unknown>): ExamRecord | nu
     typeof row.exam_date === 'string' ? row.exam_date.slice(0, 10) : '';
   if (!id || !title || !examDate) return null;
 
+  const examType = VALID_EXAM_TYPES.includes(row.exam_type as ExamType)
+    ? (row.exam_type as ExamType)
+    : 'End-semester';
+  const priority = VALID_IMPORTANCE.includes(row.priority as ImportanceLevel)
+    ? (row.priority as ImportanceLevel)
+    : 'Medium';
+
   return {
     id,
     subjectId: typeof row.subject_id === 'string' ? row.subject_id : '',
+    subjectName:
+      typeof row.subject_name === 'string' ? row.subject_name : undefined,
     title,
     description: typeof row.description === 'string' ? row.description : '',
     examDate,
     startTime:
       typeof row.start_time === 'string' ? row.start_time.slice(0, 5) : null,
     location: typeof row.location === 'string' ? row.location : '',
+    examType,
+    semester: typeof row.semester === 'string' ? row.semester : '',
+    priority,
+    manualProgress:
+      typeof row.manual_progress === 'number'
+        ? Math.max(0, Math.min(100, Math.round(row.manual_progress)))
+        : 0,
     completed: Boolean(row.completed),
     completedAt: typeof row.completed_at === 'string' ? row.completed_at : null,
     createdAt:
       typeof row.created_at === 'string'
         ? row.created_at
         : new Date().toISOString(),
+  };
+}
+
+export function mapExamTopicRowToModel(
+  row: Record<string, unknown>,
+): ExamTopicRecord | null {
+  const id = typeof row.id === 'string' ? row.id : '';
+  const examId = typeof row.exam_id === 'string' ? row.exam_id : '';
+  const title = typeof row.title === 'string' ? row.title : '';
+  if (!id || !examId || !title) return null;
+  return {
+    id,
+    examId,
+    title,
+    completed: Boolean(row.completed),
+    sortOrder: typeof row.sort_order === 'number' ? row.sort_order : 0,
+    createdAt:
+      typeof row.created_at === 'string'
+        ? row.created_at
+        : new Date().toISOString(),
+  };
+}
+
+export function mapRevisionTaskRowToModel(
+  row: Record<string, unknown>,
+): RevisionTaskRecord | null {
+  const id = typeof row.id === 'string' ? row.id : '';
+  const examId = typeof row.exam_id === 'string' ? row.exam_id : '';
+  const topic = typeof row.topic === 'string' ? row.topic : '';
+  const plannedDate =
+    typeof row.planned_date === 'string' ? row.planned_date.slice(0, 10) : '';
+  if (!id || !examId || !topic || !plannedDate) return null;
+  return {
+    id,
+    examId,
+    topic,
+    plannedDate,
+    completed: Boolean(row.completed),
+    notes: typeof row.notes === 'string' ? row.notes : '',
+    createdAt:
+      typeof row.created_at === 'string'
+        ? row.created_at
+        : new Date().toISOString(),
+  };
+}
+
+export function mapAcademicSemesterRowToModel(
+  row: Record<string, unknown>,
+): AcademicSemesterRecord | null {
+  const id = typeof row.id === 'string' ? row.id : '';
+  const name = typeof row.name === 'string' ? row.name : '';
+  if (!id || !name) return null;
+  return {
+    id,
+    name,
+    termOrder: typeof row.term_order === 'number' ? row.term_order : 1,
+    isCompleted: Boolean(row.is_completed),
+    includeInCgpa:
+      typeof row.include_in_cgpa === 'boolean' ? row.include_in_cgpa : true,
+    notes: typeof row.notes === 'string' ? row.notes : '',
+    createdAt:
+      typeof row.created_at === 'string'
+        ? row.created_at
+        : new Date().toISOString(),
+  };
+}
+
+export function mapAcademicSubjectRowToModel(
+  row: Record<string, unknown>,
+): AcademicSubjectRecord | null {
+  const id = typeof row.id === 'string' ? row.id : '';
+  const semesterId =
+    typeof row.semester_id === 'string' ? row.semester_id : '';
+  const name = typeof row.name === 'string' ? row.name : '';
+  if (!id || !semesterId || !name) return null;
+
+  const subjectType = VALID_SUBJECT_TYPES.includes(
+    row.subject_type as AcademicSubjectType,
+  )
+    ? (row.subject_type as AcademicSubjectType)
+    : 'Theory';
+  const toNumOrNull = (val: unknown): number | null => {
+    if (typeof val === 'number' && Number.isFinite(val)) return val;
+    if (typeof val === 'string' && val.trim() !== '') {
+      const parsed = Number(val);
+      return Number.isFinite(parsed) ? parsed : null;
+    }
+    return null;
+  };
+
+  return {
+    id,
+    semesterId,
+    name,
+    code: typeof row.code === 'string' ? row.code : '',
+    credits: toNumOrNull(row.credits) ?? 0,
+    marksObtained: toNumOrNull(row.marks_obtained),
+    maxMarks: toNumOrNull(row.max_marks),
+    gradeLabel: typeof row.grade_label === 'string' ? row.grade_label : '',
+    gradePoints: toNumOrNull(row.grade_points),
+    subjectType,
+    isGraded: typeof row.is_graded === 'boolean' ? row.is_graded : false,
+    includeInGpa:
+      typeof row.include_in_gpa === 'boolean' ? row.include_in_gpa : true,
+    createdAt:
+      typeof row.created_at === 'string'
+        ? row.created_at
+        : new Date().toISOString(),
+  };
+}
+
+export function mapGradingScaleRowToModel(
+  row: Record<string, unknown>,
+): GradingScaleRecord | null {
+  const id = typeof row.id === 'string' ? row.id : '';
+  const name = typeof row.name === 'string' ? row.name : '';
+  if (!id || !name) return null;
+  const toNum = (val: unknown, fallback: number): number => {
+    if (typeof val === 'number' && Number.isFinite(val)) return val;
+    if (typeof val === 'string' && val.trim() !== '') {
+      const n = Number(val);
+      if (Number.isFinite(n)) return n;
+    }
+    return fallback;
+  };
+  const entriesRaw = Array.isArray(row.entries) ? row.entries : [];
+  const entries: GradingScaleEntry[] = entriesRaw
+    .filter((e): e is Record<string, unknown> => Boolean(e && typeof e === 'object'))
+    .map((e) => ({
+      label: typeof e.label === 'string' ? e.label : '',
+      points: toNum(e.points, 0),
+      minPercentage: toNum(e.minPercentage, 0),
+    }))
+    .filter((e) => e.label.trim().length > 0);
+
+  return {
+    id,
+    name,
+    maxGpa: toNum(row.max_gpa, 10),
+    passingMarks: toNum(row.passing_marks, 40),
+    entries,
+    percentageDivisor:
+      row.percentage_divisor !== null && row.percentage_divisor !== undefined
+        ? toNum(row.percentage_divisor, 0) || null
+        : null,
+    percentageOffset:
+      row.percentage_offset !== null && row.percentage_offset !== undefined
+        ? toNum(row.percentage_offset, 0)
+        : null,
+    isDefault: Boolean(row.is_default),
+    createdAt:
+      typeof row.created_at === 'string' ? row.created_at : undefined,
+  };
+}
+
+export function mapAcademicPreferencesRowToModel(
+  row: Record<string, unknown>,
+): AcademicPreferencesRecord {
+  const rawTarget = row.target_cgpa;
+  let targetCgpa: number | null = null;
+  if (typeof rawTarget === 'number' && Number.isFinite(rawTarget)) {
+    targetCgpa = rawTarget;
+  } else if (typeof rawTarget === 'string' && rawTarget.trim() !== '') {
+    const parsed = Number(rawTarget);
+    if (Number.isFinite(parsed)) targetCgpa = parsed;
+  }
+  return {
+    targetCgpa,
+    activeScaleId:
+      typeof row.active_scale_id === 'string' ? row.active_scale_id : null,
+    examRemindersEnabled:
+      typeof row.exam_reminders_enabled === 'boolean'
+        ? row.exam_reminders_enabled
+        : true,
+    browserNotificationsEnabled:
+      typeof row.browser_notifications_enabled === 'boolean'
+        ? row.browser_notifications_enabled
+        : false,
+    updatedAt:
+      typeof row.updated_at === 'string' ? row.updated_at : undefined,
   };
 }
 
@@ -301,6 +529,12 @@ export async function fetchCompleteUserData(
       sessions: null,
       assignments: null,
       exams: null,
+      examTopics: null,
+      revisionTasks: null,
+      academicSemesters: null,
+      academicSubjects: null,
+      gradingScales: null,
+      academicPreferences: null,
       error: 'Supabase client is not configured.',
     };
   }
@@ -313,6 +547,12 @@ export async function fetchCompleteUserData(
     sessionsRes,
     assignmentsRes,
     examsRes,
+    examTopicsRes,
+    revisionTasksRes,
+    semestersRes,
+    subjectsRes,
+    scalesRes,
+    acadPrefsRes,
   ] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
     supabase
@@ -345,6 +585,36 @@ export async function fetchCompleteUserData(
       .select('*')
       .eq('user_id', user.id)
       .order('exam_date', { ascending: true }),
+    supabase
+      .from('exam_topics')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('sort_order', { ascending: true }),
+    supabase
+      .from('revision_tasks')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('planned_date', { ascending: true }),
+    supabase
+      .from('academic_semesters')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('term_order', { ascending: true }),
+    supabase
+      .from('academic_subjects')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('grading_scales')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('academic_preferences')
+      .select('*')
+      .eq('user_id', user.id)
+      .maybeSingle(),
   ]);
 
   const missingSchema = [
@@ -354,6 +624,12 @@ export async function fetchCompleteUserData(
     sessionsRes.error,
     assignmentsRes.error,
     examsRes.error,
+    examTopicsRes.error,
+    revisionTasksRes.error,
+    semestersRes.error,
+    subjectsRes.error,
+    scalesRes.error,
+    acadPrefsRes.error,
   ].some((err) => isMissingRelationError(err));
 
   const profile =
@@ -399,12 +675,54 @@ export async function fetchCompleteUserData(
         .filter((e): e is ExamRecord => Boolean(e))
     : null;
 
+  const examTopics = Array.isArray(examTopicsRes.data)
+    ? (examTopicsRes.data as Array<Record<string, unknown>>)
+        .map(mapExamTopicRowToModel)
+        .filter((t): t is ExamTopicRecord => Boolean(t))
+    : null;
+
+  const revisionTasks = Array.isArray(revisionTasksRes.data)
+    ? (revisionTasksRes.data as Array<Record<string, unknown>>)
+        .map(mapRevisionTaskRowToModel)
+        .filter((r): r is RevisionTaskRecord => Boolean(r))
+    : null;
+
+  const academicSemesters = Array.isArray(semestersRes.data)
+    ? (semestersRes.data as Array<Record<string, unknown>>)
+        .map(mapAcademicSemesterRowToModel)
+        .filter((s): s is AcademicSemesterRecord => Boolean(s))
+    : null;
+
+  const academicSubjects = Array.isArray(subjectsRes.data)
+    ? (subjectsRes.data as Array<Record<string, unknown>>)
+        .map(mapAcademicSubjectRowToModel)
+        .filter((s): s is AcademicSubjectRecord => Boolean(s))
+    : null;
+
+  const gradingScales = Array.isArray(scalesRes.data)
+    ? (scalesRes.data as Array<Record<string, unknown>>)
+        .map(mapGradingScaleRowToModel)
+        .filter((s): s is GradingScaleRecord => Boolean(s))
+    : null;
+
+  const academicPreferences =
+    acadPrefsRes.data && !acadPrefsRes.error
+      ? mapAcademicPreferencesRowToModel(
+          acadPrefsRes.data as Record<string, unknown>,
+        )
+      : null;
+
   const firstFatalError = [
     workspaceRes.error,
     tasksRes.error,
     sessionsRes.error,
     assignmentsRes.error,
     examsRes.error,
+    examTopicsRes.error,
+    revisionTasksRes.error,
+    semestersRes.error,
+    subjectsRes.error,
+    scalesRes.error,
   ].find((err) => err && !isMissingRelationError(err));
 
   return {
@@ -416,6 +734,12 @@ export async function fetchCompleteUserData(
     sessions,
     assignments,
     exams,
+    examTopics,
+    revisionTasks,
+    academicSemesters,
+    academicSubjects,
+    gradingScales,
+    academicPreferences,
     migrationMissing: missingSchema,
     error: firstFatalError
       ? formatDbError(firstFatalError, 'Could not load synced account records.')
@@ -693,12 +1017,20 @@ export async function syncExamsToDb(
     id: ensureUuid(exam.id),
     user_id: userId,
     subject_id: exam.subjectId,
-    subject_name: subjectNames.get(exam.subjectId) ?? '',
+    subject_name:
+      exam.subjectName?.trim() || subjectNames.get(exam.subjectId) || '',
     title: exam.title,
     description: exam.description,
     exam_date: exam.examDate,
     start_time: exam.startTime || null,
     location: exam.location ?? '',
+    exam_type: exam.examType ?? 'End-semester',
+    semester: exam.semester ?? '',
+    priority: exam.priority ?? 'Medium',
+    manual_progress: Math.max(
+      0,
+      Math.min(100, Math.round(exam.manualProgress ?? 0)),
+    ),
     completed: Boolean(exam.completed),
     completed_at: exam.completed ? (exam.completedAt ?? new Date().toISOString()) : null,
     created_at: exam.createdAt,
@@ -713,6 +1045,275 @@ export async function syncExamsToDb(
   return { ok: true };
 }
 
+export async function syncExamTopicsToDb(
+  userId: string,
+  topics: ExamTopicRecord[],
+  removedIds: string[] = [],
+  configOverride?: Partial<SupabasePublicConfig>,
+): Promise<DbActionResult> {
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase) return { ok: false, error: 'Supabase client is not configured.' };
+
+  if (removedIds.length > 0) {
+    const { error: delErr } = await supabase
+      .from('exam_topics')
+      .delete()
+      .eq('user_id', userId)
+      .in(
+        'id',
+        removedIds.map((id) => ensureUuid(id)),
+      );
+    if (delErr && !isMissingRelationError(delErr)) {
+      return {
+        ok: false,
+        error: formatDbError(delErr, 'Could not delete exam syllabus topic.'),
+      };
+    }
+  }
+
+  if (topics.length === 0) return { ok: true };
+
+  const rows = topics.map((t, index) => ({
+    id: ensureUuid(t.id),
+    exam_id: ensureUuid(t.examId),
+    user_id: userId,
+    title: t.title,
+    completed: Boolean(t.completed),
+    sort_order: Number.isFinite(t.sortOrder) ? t.sortOrder : index,
+    created_at: t.createdAt,
+  }));
+
+  const { error } = await supabase
+    .from('exam_topics')
+    .upsert(rows, { onConflict: 'id' });
+  if (error && !isMissingRelationError(error)) {
+    return {
+      ok: false,
+      error: formatDbError(error, 'Could not save exam syllabus topics.'),
+    };
+  }
+  return { ok: true };
+}
+
+export async function syncRevisionTasksToDb(
+  userId: string,
+  revisionTasks: RevisionTaskRecord[],
+  removedIds: string[] = [],
+  configOverride?: Partial<SupabasePublicConfig>,
+): Promise<DbActionResult> {
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase) return { ok: false, error: 'Supabase client is not configured.' };
+
+  if (removedIds.length > 0) {
+    const { error: delErr } = await supabase
+      .from('revision_tasks')
+      .delete()
+      .eq('user_id', userId)
+      .in(
+        'id',
+        removedIds.map((id) => ensureUuid(id)),
+      );
+    if (delErr && !isMissingRelationError(delErr)) {
+      return {
+        ok: false,
+        error: formatDbError(delErr, 'Could not delete revision task.'),
+      };
+    }
+  }
+
+  if (revisionTasks.length === 0) return { ok: true };
+
+  const rows = revisionTasks.map((r) => ({
+    id: ensureUuid(r.id),
+    exam_id: ensureUuid(r.examId),
+    user_id: userId,
+    topic: r.topic,
+    planned_date: r.plannedDate,
+    completed: Boolean(r.completed),
+    notes: r.notes ?? '',
+    created_at: r.createdAt,
+  }));
+
+  const { error } = await supabase
+    .from('revision_tasks')
+    .upsert(rows, { onConflict: 'id' });
+  if (error && !isMissingRelationError(error)) {
+    return {
+      ok: false,
+      error: formatDbError(error, 'Could not save revision tasks.'),
+    };
+  }
+  return { ok: true };
+}
+
+export async function syncAcademicSemestersToDb(
+  userId: string,
+  semesters: AcademicSemesterRecord[],
+  removedIds: string[] = [],
+  configOverride?: Partial<SupabasePublicConfig>,
+): Promise<DbActionResult> {
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase) return { ok: false, error: 'Supabase client is not configured.' };
+
+  if (removedIds.length > 0) {
+    const { error: delErr } = await supabase
+      .from('academic_semesters')
+      .delete()
+      .eq('user_id', userId)
+      .in(
+        'id',
+        removedIds.map((id) => ensureUuid(id)),
+      );
+    if (delErr && !isMissingRelationError(delErr)) {
+      return {
+        ok: false,
+        error: formatDbError(delErr, 'Could not delete semester.'),
+      };
+    }
+  }
+
+  if (semesters.length === 0) return { ok: true };
+
+  const rows = semesters.map((s) => ({
+    id: ensureUuid(s.id),
+    user_id: userId,
+    name: s.name,
+    term_order: Math.max(1, Math.round(s.termOrder)),
+    is_completed: Boolean(s.isCompleted),
+    include_in_cgpa: s.includeInCgpa !== false,
+    notes: s.notes ?? '',
+    created_at: s.createdAt,
+  }));
+
+  const { error } = await supabase
+    .from('academic_semesters')
+    .upsert(rows, { onConflict: 'id' });
+  if (error && !isMissingRelationError(error)) {
+    return {
+      ok: false,
+      error: formatDbError(error, 'Could not save academic semesters.'),
+    };
+  }
+  return { ok: true };
+}
+
+export async function syncAcademicSubjectsToDb(
+  userId: string,
+  subjects: AcademicSubjectRecord[],
+  removedIds: string[] = [],
+  configOverride?: Partial<SupabasePublicConfig>,
+): Promise<DbActionResult> {
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase) return { ok: false, error: 'Supabase client is not configured.' };
+
+  if (removedIds.length > 0) {
+    const { error: delErr } = await supabase
+      .from('academic_subjects')
+      .delete()
+      .eq('user_id', userId)
+      .in(
+        'id',
+        removedIds.map((id) => ensureUuid(id)),
+      );
+    if (delErr && !isMissingRelationError(delErr)) {
+      return {
+        ok: false,
+        error: formatDbError(delErr, 'Could not delete academic subject.'),
+      };
+    }
+  }
+
+  if (subjects.length === 0) return { ok: true };
+
+  const rows = subjects.map((subj) => ({
+    id: ensureUuid(subj.id),
+    semester_id: ensureUuid(subj.semesterId),
+    user_id: userId,
+    name: subj.name,
+    code: subj.code ?? '',
+    credits: Math.max(0, subj.credits),
+    marks_obtained: subj.marksObtained ?? null,
+    max_marks: subj.maxMarks ?? null,
+    grade_label: subj.gradeLabel ?? '',
+    grade_points: subj.gradePoints ?? null,
+    subject_type: subj.subjectType ?? 'Theory',
+    is_graded: Boolean(subj.isGraded),
+    include_in_gpa: subj.includeInGpa !== false,
+    created_at: subj.createdAt,
+  }));
+
+  const { error } = await supabase
+    .from('academic_subjects')
+    .upsert(rows, { onConflict: 'id' });
+  if (error && !isMissingRelationError(error)) {
+    return {
+      ok: false,
+      error: formatDbError(error, 'Could not save academic subjects.'),
+    };
+  }
+  return { ok: true };
+}
+
+export async function syncGradingScalesToDb(
+  userId: string,
+  scales: GradingScaleRecord[],
+  configOverride?: Partial<SupabasePublicConfig>,
+): Promise<DbActionResult> {
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase) return { ok: false, error: 'Supabase client is not configured.' };
+  if (scales.length === 0) return { ok: true };
+
+  const rows = scales.map((sc) => ({
+    id: ensureUuid(sc.id),
+    user_id: userId,
+    name: sc.name,
+    max_gpa: sc.maxGpa,
+    passing_marks: sc.passingMarks,
+    entries: sc.entries,
+    percentage_divisor: sc.percentageDivisor ?? null,
+    percentage_offset: sc.percentageOffset ?? null,
+    is_default: Boolean(sc.isDefault),
+  }));
+
+  const { error } = await supabase
+    .from('grading_scales')
+    .upsert(rows, { onConflict: 'id' });
+  if (error && !isMissingRelationError(error)) {
+    return {
+      ok: false,
+      error: formatDbError(error, 'Could not save grading scale.'),
+    };
+  }
+  return { ok: true };
+}
+
+export async function upsertAcademicPreferencesInDb(
+  userId: string,
+  prefs: AcademicPreferencesRecord,
+  configOverride?: Partial<SupabasePublicConfig>,
+): Promise<DbActionResult> {
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase) return { ok: false, error: 'Supabase client is not configured.' };
+
+  const { error } = await supabase.from('academic_preferences').upsert(
+    {
+      user_id: userId,
+      target_cgpa: prefs.targetCgpa,
+      active_scale_id: prefs.activeScaleId ? ensureUuid(prefs.activeScaleId) : null,
+      exam_reminders_enabled: prefs.examRemindersEnabled,
+      browser_notifications_enabled: prefs.browserNotificationsEnabled,
+    },
+    { onConflict: 'user_id' },
+  );
+  if (error && !isMissingRelationError(error)) {
+    return {
+      ok: false,
+      error: formatDbError(error, 'Could not save academic preferences.'),
+    };
+  }
+  return { ok: true };
+}
+
 export async function upsertWorkspaceEnvelopeInDb(
   userId: string,
   params: {
@@ -722,6 +1323,12 @@ export async function upsertWorkspaceEnvelopeInDb(
     sessions: StudySessionRecord[];
     assignments?: AssignmentRecord[];
     exams?: ExamRecord[];
+    examTopics?: ExamTopicRecord[];
+    revisionTasks?: RevisionTaskRecord[];
+    academicSemesters?: AcademicSemesterRecord[];
+    academicSubjects?: AcademicSubjectRecord[];
+    gradingScales?: GradingScaleRecord[];
+    academicPreferences?: AcademicPreferencesRecord;
     rewards: RewardsState;
     goals: StudyGoal[];
     theme?: ThemeId;
@@ -752,10 +1359,24 @@ export async function upsertWorkspaceEnvelopeInDb(
 
 let activeChannel: { userId: string; channel: RealtimeChannel } | null = null;
 
+const USER_ID_SCOPED_REALTIME_TABLES = [
+  'user_settings',
+  'luminca_user_workspaces',
+  'tasks',
+  'study_sessions',
+  'assignments',
+  'exams',
+  'exam_topics',
+  'revision_tasks',
+  'academic_semesters',
+  'academic_subjects',
+  'grading_scales',
+  'academic_preferences',
+] as const;
+
 /**
  * Registers one deduplicated Supabase Realtime subscription per user ID
- * listening across profiles, user_settings, tasks, study_sessions, assignments,
- * exams, and luminca_user_workspaces, with safe cleanup on unsubscribe.
+ * listening across all user-owned tables with safe cleanup on unsubscribe.
  */
 export function subscribeToUserWorkspaceChanges(
   userId: string,
@@ -773,80 +1394,31 @@ export function subscribeToUserWorkspaceChanges(
   }
 
   const channelName = `luminca-user-${userId}`;
-  const channel = supabase
-    .channel(channelName)
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'profiles',
-        filter: `id=eq.${userId}`,
-      },
-      () => onTableEvent('profiles'),
-    )
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'user_settings',
-        filter: `user_id=eq.${userId}`,
-      },
-      () => onTableEvent('user_settings'),
-    )
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'luminca_user_workspaces',
-        filter: `user_id=eq.${userId}`,
-      },
-      () => onTableEvent('luminca_user_workspaces'),
-    )
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'tasks',
-        filter: `user_id=eq.${userId}`,
-      },
-      () => onTableEvent('tasks'),
-    )
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'study_sessions',
-        filter: `user_id=eq.${userId}`,
-      },
-      () => onTableEvent('study_sessions'),
-    )
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'assignments',
-        filter: `user_id=eq.${userId}`,
-      },
-      () => onTableEvent('assignments'),
-    )
-    .on(
-      'postgres_changes',
-      {
-        event: '*',
-        schema: 'public',
-        table: 'exams',
-        filter: `user_id=eq.${userId}`,
-      },
-      () => onTableEvent('exams'),
-    )
-    .subscribe();
+  let channel = supabase.channel(channelName).on(
+    'postgres_changes',
+    {
+      event: '*',
+      schema: 'public',
+      table: 'profiles',
+      filter: `id=eq.${userId}`,
+    },
+    () => onTableEvent('profiles'),
+  );
 
+  for (const tbl of USER_ID_SCOPED_REALTIME_TABLES) {
+    channel = channel.on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: tbl,
+        filter: `user_id=eq.${userId}`,
+      },
+      () => onTableEvent(tbl),
+    );
+  }
+
+  channel.subscribe();
   activeChannel = { userId, channel };
 
   return () => {

@@ -1,12 +1,19 @@
--- Convenience alias matching supabase/migrations/20261205_001_luminca_backend.sql
--- Run the full migration script supabase/migrations/20261205_001_luminca_backend.sql
--- inside Supabase Dashboard -> SQL Editor.
+-- Convenience alias matching supabase/migrations/
+-- Execute both migrations in order inside Supabase Dashboard -> SQL Editor:
+--   1. supabase/migrations/20261205_001_luminca_backend.sql
+--   2. supabase/migrations/20261206_002_exams_and_cgpa.sql
 
 -- Quick Reference of Tables Created & Protected with RLS:
--- 1. public.profiles
--- 2. public.user_settings
--- 3. public.luminca_user_workspaces
--- 4. public.tasks
--- 5. public.study_sessions
--- 6. public.assignments
--- 7. public.exams
+--  1. public.profiles
+--  2. public.user_settings
+--  3. public.luminca_user_workspaces
+--  4. public.tasks
+--  5. public.study_sessions
+--  6. public.assignments
+--  7. public.exams (extended with exam_type, semester, priority, manual_progress)
+--  8. public.exam_topics
+--  9. public.revision_tasks
+-- 10. public.academic_semesters
+-- 11. public.academic_subjects
+-- 12. public.grading_scales
+-- 13. public.academic_preferences
