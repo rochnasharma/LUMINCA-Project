@@ -8,6 +8,8 @@ import type {
   AssignmentRecord,
   AuthUser,
   AuthWorkspaceSnapshot,
+  CalendarEventCategory,
+  CalendarEventRecord,
   DailyPlan,
   ExamRecord,
   ExamTopicRecord,
@@ -45,6 +47,7 @@ export interface CompleteUserDatabaseResult {
   exams: ExamRecord[] | null;
   examTopics: ExamTopicRecord[] | null;
   revisionTasks: RevisionTaskRecord[] | null;
+  calendarEvents: CalendarEventRecord[] | null;
   academicSemesters: AcademicSemesterRecord[] | null;
   academicSubjects: AcademicSubjectRecord[] | null;
   gradingScales: GradingScaleRecord[] | null;
@@ -77,6 +80,14 @@ export interface DbActionResult {
 
 const VALID_TASK_TYPES: readonly TaskType[] = ['Assignment', 'Quiz', 'Study Task'];
 const VALID_IMPORTANCE: readonly ImportanceLevel[] = ['Low', 'Medium', 'High'];
+const VALID_CALENDAR_CATEGORIES: readonly CalendarEventCategory[] = [
+  'Assignment',
+  'Examination',
+  'Study Session',
+  'Personal',
+  'Project',
+  'Other',
+];
 const VALID_SESSION_KINDS: readonly StudySessionKind[] = [
   'study',
   'revision',
@@ -488,6 +499,61 @@ export function mapUserSettingsRowToModel(
   };
 }
 
+export function mapCalendarEventRowToModel(
+  row: Record<string, unknown>,
+): CalendarEventRecord | null {
+  const id = typeof row.id === 'string' ? row.id : '';
+  const title = typeof row.title === 'string' ? row.title : '';
+  const eventDate =
+    typeof row.event_date === 'string' ? row.event_date.slice(0, 10) : '';
+  if (!id || !title || !eventDate) return null;
+
+  const category = VALID_CALENDAR_CATEGORIES.includes(
+    row.category as CalendarEventCategory,
+  )
+    ? (row.category as CalendarEventCategory)
+    : 'Other';
+  const priority = VALID_IMPORTANCE.includes(row.priority as ImportanceLevel)
+    ? (row.priority as ImportanceLevel)
+    : 'Medium';
+
+  return {
+    id,
+    title,
+    description: typeof row.description === 'string' ? row.description : '',
+    date: eventDate,
+    startTime:
+      typeof row.start_time === 'string' && row.start_time.trim()
+        ? row.start_time.slice(0, 5)
+        : null,
+    endTime:
+      typeof row.end_time === 'string' && row.end_time.trim()
+        ? row.end_time.slice(0, 5)
+        : null,
+    category,
+    priority,
+    completed: Boolean(row.completed),
+    completedAt:
+      typeof row.completed_at === 'string' ? row.completed_at : null,
+    linkedTaskId:
+      typeof row.linked_task_id === 'string' ? row.linked_task_id : null,
+    linkedAssignmentId:
+      typeof row.linked_assignment_id === 'string'
+        ? row.linked_assignment_id
+        : null,
+    linkedExamId:
+      typeof row.linked_exam_id === 'string' ? row.linked_exam_id : null,
+    createdAt:
+      typeof row.created_at === 'string'
+        ? row.created_at
+        : new Date().toISOString(),
+    updatedAt:
+      typeof row.updated_at === 'string'
+        ? row.updated_at
+        : new Date().toISOString(),
+  };
+}
+
 async function ensureClientWithSession(
   accessToken: string | undefined,
   refreshToken: string | undefined,
@@ -531,6 +597,7 @@ export async function fetchCompleteUserData(
       exams: null,
       examTopics: null,
       revisionTasks: null,
+      calendarEvents: null,
       academicSemesters: null,
       academicSubjects: null,
       gradingScales: null,
@@ -553,6 +620,7 @@ export async function fetchCompleteUserData(
     subjectsRes,
     scalesRes,
     acadPrefsRes,
+    calendarEventsRes,
   ] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
     supabase
@@ -615,6 +683,11 @@ export async function fetchCompleteUserData(
       .select('*')
       .eq('user_id', user.id)
       .maybeSingle(),
+    supabase
+      .from('calendar_events')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('event_date', { ascending: true }),
   ]);
 
   const missingSchema = [
@@ -712,6 +785,12 @@ export async function fetchCompleteUserData(
         )
       : null;
 
+  const calendarEvents = Array.isArray(calendarEventsRes.data)
+    ? (calendarEventsRes.data as Array<Record<string, unknown>>)
+        .map(mapCalendarEventRowToModel)
+        .filter((ev): ev is CalendarEventRecord => Boolean(ev))
+    : null;
+
   const firstFatalError = [
     workspaceRes.error,
     tasksRes.error,
@@ -723,6 +802,7 @@ export async function fetchCompleteUserData(
     semestersRes.error,
     subjectsRes.error,
     scalesRes.error,
+    calendarEventsRes.error,
   ].find((err) => err && !isMissingRelationError(err));
 
   return {
@@ -736,6 +816,7 @@ export async function fetchCompleteUserData(
     exams,
     examTopics,
     revisionTasks,
+    calendarEvents,
     academicSemesters,
     academicSubjects,
     gradingScales,
@@ -1314,6 +1395,62 @@ export async function upsertAcademicPreferencesInDb(
   return { ok: true };
 }
 
+export async function syncCalendarEventsToDb(
+  userId: string,
+  events: CalendarEventRecord[],
+  removedIds: string[] = [],
+  configOverride?: Partial<SupabasePublicConfig>,
+): Promise<DbActionResult> {
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase) return { ok: false, error: 'Supabase client is not configured.' };
+
+  if (removedIds.length > 0) {
+    const normalizedRemoved = removedIds.map((id) => ensureUuid(id));
+    const { error: deleteErr } = await supabase
+      .from('calendar_events')
+      .delete()
+      .eq('user_id', userId)
+      .in('id', normalizedRemoved);
+    if (deleteErr && !isMissingRelationError(deleteErr)) {
+      return {
+        ok: false,
+        error: formatDbError(deleteErr, 'Could not delete calendar event.'),
+      };
+    }
+  }
+
+  if (events.length === 0) return { ok: true };
+
+  const rows = events.map((ev) => ({
+    id: ensureUuid(ev.id),
+    user_id: userId,
+    title: ev.title,
+    description: ev.description,
+    event_date: ev.date,
+    start_time: ev.startTime ?? null,
+    end_time: ev.endTime ?? null,
+    category: ev.category,
+    priority: ev.priority,
+    completed: Boolean(ev.completed),
+    completed_at: ev.completed ? (ev.completedAt ?? new Date().toISOString()) : null,
+    linked_task_id: ev.linkedTaskId ?? null,
+    linked_assignment_id: ev.linkedAssignmentId ?? null,
+    linked_exam_id: ev.linkedExamId ?? null,
+    ...(ev.createdAt ? { created_at: ev.createdAt } : {}),
+  }));
+
+  const { error } = await supabase
+    .from('calendar_events')
+    .upsert(rows, { onConflict: 'id' });
+  if (error && !isMissingRelationError(error)) {
+    return {
+      ok: false,
+      error: formatDbError(error, 'Could not save calendar events.'),
+    };
+  }
+  return { ok: true };
+}
+
 export async function upsertWorkspaceEnvelopeInDb(
   userId: string,
   params: {
@@ -1325,6 +1462,7 @@ export async function upsertWorkspaceEnvelopeInDb(
     exams?: ExamRecord[];
     examTopics?: ExamTopicRecord[];
     revisionTasks?: RevisionTaskRecord[];
+    calendarEvents?: CalendarEventRecord[];
     academicSemesters?: AcademicSemesterRecord[];
     academicSubjects?: AcademicSubjectRecord[];
     gradingScales?: GradingScaleRecord[];
@@ -1368,6 +1506,7 @@ const USER_ID_SCOPED_REALTIME_TABLES = [
   'exams',
   'exam_topics',
   'revision_tasks',
+  'calendar_events',
   'academic_semesters',
   'academic_subjects',
   'grading_scales',

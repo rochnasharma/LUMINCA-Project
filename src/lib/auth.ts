@@ -859,6 +859,20 @@ export function mergeGuestWorkspaceIntoAccount(params: {
   for (const e of acc.exams ?? []) ingestExam(e);
   for (const e of params.guest.exams ?? []) ingestExam(e);
 
+  const calendarEventsOut = [
+    ...(acc.calendarEvents ?? []),
+    ...(params.guest.calendarEvents ?? []).filter(
+      (ge) =>
+        !(acc.calendarEvents ?? []).some(
+          (ae) =>
+            ae.id === ge.id ||
+            (`${ae.date}:${ae.title.trim().toLowerCase()}` ===
+              `${ge.date}:${ge.title.trim().toLowerCase()}` &&
+              ae.category === ge.category),
+        ),
+    ),
+  ];
+
   return {
     subjects: Array.from(subjectsMap.values()),
     tasks: tasksOut,
@@ -878,6 +892,7 @@ export function mergeGuestWorkspaceIntoAccount(params: {
         (gr) => !(acc.revisionTasks ?? []).some((ar) => ar.id === gr.id),
       ),
     ],
+    calendarEvents: calendarEventsOut,
     academicSemesters: [
       ...(acc.academicSemesters ?? []),
       ...(params.guest.academicSemesters ?? []).filter(

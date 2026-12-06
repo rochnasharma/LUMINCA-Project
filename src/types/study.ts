@@ -9,6 +9,7 @@ export type AppView =
   | 'subjects'
   | 'tasks'
   | 'plan'
+  | 'calendar'
   | 'exams'
   | 'grades'
   | 'rewards'
@@ -308,6 +309,7 @@ export interface AuthWorkspaceSnapshot {
   exams?: ExamRecord[];
   examTopics?: ExamTopicRecord[];
   revisionTasks?: RevisionTaskRecord[];
+  calendarEvents?: CalendarEventRecord[];
   academicSemesters?: AcademicSemesterRecord[];
   academicSubjects?: AcademicSubjectRecord[];
   gradingScales?: GradingScaleRecord[];
@@ -315,6 +317,32 @@ export interface AuthWorkspaceSnapshot {
   rewards: RewardsState;
   goals: StudyGoal[];
   theme?: ThemeId;
+  updatedAt: string;
+}
+
+export type CalendarEventCategory =
+  | 'Assignment'
+  | 'Examination'
+  | 'Study Session'
+  | 'Personal'
+  | 'Project'
+  | 'Other';
+
+export interface CalendarEventRecord {
+  id: string;
+  title: string;
+  description: string;
+  date: string;
+  startTime?: string | null;
+  endTime?: string | null;
+  category: CalendarEventCategory;
+  priority: ImportanceLevel;
+  completed: boolean;
+  completedAt?: string | null;
+  linkedTaskId?: string | null;
+  linkedAssignmentId?: string | null;
+  linkedExamId?: string | null;
+  createdAt: string;
   updatedAt: string;
 }
 

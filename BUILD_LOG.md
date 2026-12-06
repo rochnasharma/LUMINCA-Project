@@ -278,3 +278,12 @@
 - **Blocked external gate**: Vercel CLI (`68.6.0`) reports `> Logged out.` (`~/.vercel` and `.env.local` absent on disk), so live Vercel deployment and production Supabase env configuration await user authorization and keys.
 - **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
 - **Actual result**: `59/59` tests passing, `0` TypeScript errors, `vite build` clean in `1.20s`.
+
+### Session 22 — Dark Mode Text Contrast Fix & Complete Calendar Feature (`2026-12-06`)
+- **Milestone**: Global Dark Mode Text Contrast Fix + Complete Synchronized Calendar Module
+- **Prompt used**: `# LUMINCA — DARK MODE TEXT FIX + COMPLETE CALENDAR FEATURE`
+- **Goal**: Fix black/dark unreadable text in Dark Mode across the entire app, add theme CSS variables (`--foreground`, `--text-primary`, `--text-secondary`, `--bg-primary`, `--bg-secondary`) + readable placeholders and native `<select>` / `<option>` / date-time picker colors across all 5 themes, and build a complete interactive Calendar module (`Monthly`, `Weekly`, `Daily` views, Add/Edit/Delete Event modal, task/assignment/exam/study-session synchronization with zero duplicates, Daily Schedule breakdown, Upcoming Events panel, per-user localStorage & Supabase persistence).
+- **Files changed**: `src/index.css`, `src/types/study.ts`, `src/lib/calendar.ts`, `src/lib/storage.ts`, `src/lib/auth.ts`, `src/lib/database.ts`, `supabase/migrations/20261206_003_calendar_events.sql`, `src/components/views/CalendarView.tsx`, `src/components/layout/AppShell.tsx`, `src/App.tsx`, `src/__tests__/calendar-and-darkmode.test.ts`, `BUILD_LOG.md`
+- **Root cause fixed (Dark Mode text)**: `--foreground` was referenced in `@theme inline` and `@layer base` (`var(--foreground)`) without ever being defined in any of the 5 `:root[data-luminca-theme=...]` blocks, causing `text-foreground` and base document text to fall back to browser default `#000000` (black) in Dark Mode. Added `--foreground` cleanly for all 5 themes alongside `--text-primary`, `--text-secondary`, `--bg-primary`, `--bg-secondary`, placeholder rules, and native `<select>` / `<option>` contrast rules.
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build` (`browser` verification attempted cleanly on `http://127.0.0.1:5176/`, reported blocked by `DevToolsActivePort` `ENOENT`).
+- **Actual result**: `64/64` tests passing (`0` failed, `0` skipped), `0` TypeScript errors, `vite build` clean.

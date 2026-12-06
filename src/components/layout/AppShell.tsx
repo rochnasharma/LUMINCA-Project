@@ -3,6 +3,7 @@ import {
   Award,
   BarChart3,
   BookOpen,
+  CalendarDays,
   ClipboardList,
   Compass,
   GraduationCap,
@@ -70,6 +71,13 @@ const NAV_ITEMS: NavItem[] = [
     shortLabel: 'Plan',
     description: 'Time-capped order',
     icon: ListOrdered,
+  },
+  {
+    id: 'calendar',
+    label: 'Calendar',
+    shortLabel: 'Calendar',
+    description: 'Schedule & deadlines',
+    icon: CalendarDays,
   },
   {
     id: 'exams',

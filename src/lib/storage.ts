@@ -6,6 +6,8 @@ import type {
   AchievementId,
   AchievementUnlock,
   AssignmentRecord,
+  CalendarEventCategory,
+  CalendarEventRecord,
   ConfidenceLevel,
   DailyPlan,
   ExamRecord,
@@ -39,6 +41,7 @@ export const STORAGE_KEYS = {
   exams: 'luminca.v1.exams',
   examTopics: 'luminca.v1.examTopics',
   revisionTasks: 'luminca.v1.revisionTasks',
+  calendarEvents: 'luminca.v1.calendarEvents',
   academicSemesters: 'luminca.v1.academicSemesters',
   academicSubjects: 'luminca.v1.academicSubjects',
   gradingScales: 'luminca.v1.gradingScales',
@@ -903,5 +906,49 @@ export function saveAcademicPreferences(
   return safeWriteJson(
     getScopedStorageKey(STORAGE_KEYS.academicPreferences, scopeUserId),
     prefs,
+  );
+}
+
+const VALID_CALENDAR_CATEGORIES: readonly CalendarEventCategory[] = [
+  'Assignment',
+  'Examination',
+  'Study Session',
+  'Personal',
+  'Project',
+  'Other',
+];
+
+export function loadCalendarEvents(
+  scopeUserId?: string | null,
+): CalendarEventRecord[] {
+  const data = safeReadJson<unknown>(
+    getScopedStorageKey(STORAGE_KEYS.calendarEvents, scopeUserId),
+    [],
+  );
+  if (!Array.isArray(data)) return [];
+  return data.filter((item): item is CalendarEventRecord => {
+    if (!isPlainRecord(item)) return false;
+    return (
+      typeof item.id === 'string' &&
+      item.id.trim().length > 0 &&
+      typeof item.title === 'string' &&
+      item.title.trim().length > 0 &&
+      typeof item.date === 'string' &&
+      /^\d{4}-\d{2}-\d{2}$/.test(item.date) &&
+      VALID_CALENDAR_CATEGORIES.includes(
+        item.category as CalendarEventCategory,
+      ) &&
+      VALID_IMPORTANCE.includes(item.priority as ImportanceLevel)
+    );
+  });
+}
+
+export function saveCalendarEvents(
+  events: CalendarEventRecord[],
+  scopeUserId?: string | null,
+): boolean {
+  return safeWriteJson(
+    getScopedStorageKey(STORAGE_KEYS.calendarEvents, scopeUserId),
+    events,
   );
 }

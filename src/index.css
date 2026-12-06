@@ -37,24 +37,30 @@
   color-scheme: dark;
   --background: #050a18;
   --surface-secondary: #081024;
+  --foreground: #f8fafc;
   --card: #0c162e;
-  --card-foreground: #f1f5f9;
+  --card-foreground: #f8fafc;
   --popover: #0a1328;
-  --popover-foreground: #f1f5f9;
+  --popover-foreground: #f8fafc;
   --primary: #38bdf8;
   --primary-foreground: #040914;
   --secondary: #142244;
   --secondary-foreground: #e2e8f0;
   --muted: #101c39;
-  --muted-foreground: #94a3b8;
+  --muted-foreground: #cbd5e1;
   --accent: #182a54;
   --accent-foreground: #f8fafc;
   --destructive: #f43f5e;
   --destructive-foreground: #fff1f2;
-  --border: rgba(148, 163, 184, 0.16);
-  --input: rgba(148, 163, 184, 0.22);
+  --border: rgba(148, 163, 184, 0.22);
+  --input: rgba(148, 163, 184, 0.28);
   --ring: #38bdf8;
   --radius: 0.9rem;
+
+  --text-primary: #ffffff;
+  --text-secondary: #b8b8b8;
+  --bg-primary: #050a18;
+  --bg-secondary: #081024;
 
   --selection-bg: rgba(56, 189, 248, 0.3);
   --selection-text: #f0f9ff;
@@ -109,6 +115,7 @@
   color-scheme: light;
   --background: #fffdf2;
   --surface-secondary: #fff8df;
+  --foreground: #51452f;
   --card: #fff9e9;
   --card-foreground: #51452f;
   --popover: #fffdf5;
@@ -118,7 +125,7 @@
   --secondary: #f3d98b;
   --secondary-foreground: #51452f;
   --muted: #fff4d3;
-  --muted-foreground: #96876b;
+  --muted-foreground: #78694e;
   --accent: #f6e7b8;
   --accent-foreground: #51452f;
   --destructive: #c44a3d;
@@ -127,6 +134,11 @@
   --input: #e6d7ae;
   --ring: #d6a438;
   --radius: 0.9rem;
+
+  --text-primary: #51452f;
+  --text-secondary: #78694e;
+  --bg-primary: #fffdf2;
+  --bg-secondary: #fff8df;
 
   --selection-bg: rgba(243, 217, 139, 0.65);
   --selection-text: #51452f;
@@ -181,6 +193,7 @@
   color-scheme: light;
   --background: #fff7fa;
   --surface-secondary: #fceef3;
+  --foreground: #59404c;
   --card: #fff9fb;
   --card-foreground: #59404c;
   --popover: #fffbfd;
@@ -190,7 +203,7 @@
   --secondary: #f4c7d7;
   --secondary-foreground: #59404c;
   --muted: #fae6ee;
-  --muted-foreground: #a48794;
+  --muted-foreground: #826673;
   --accent: #f6d7e3;
   --accent-foreground: #59404c;
   --destructive: #c44a62;
@@ -199,6 +212,11 @@
   --input: #e8cad6;
   --ring: #d685a3;
   --radius: 0.9rem;
+
+  --text-primary: #59404c;
+  --text-secondary: #826673;
+  --bg-primary: #fff7fa;
+  --bg-secondary: #fceef3;
 
   --selection-bg: rgba(244, 199, 215, 0.7);
   --selection-text: #59404c;
@@ -253,6 +271,7 @@
   color-scheme: light;
   --background: #f4f9ff;
   --surface-secondary: #eaf3ff;
+  --foreground: #354b65;
   --card: #f8fbff;
   --card-foreground: #354b65;
   --popover: #fafcff;
@@ -262,7 +281,7 @@
   --secondary: #bdd8f5;
   --secondary-foreground: #284260;
   --muted: #e3effd;
-  --muted-foreground: #8196ad;
+  --muted-foreground: #5e748e;
   --accent: #d4e6fb;
   --accent-foreground: #354b65;
   --destructive: #c44c54;
@@ -271,6 +290,11 @@
   --input: #c6dbf1;
   --ring: #69a0db;
   --radius: 0.9rem;
+
+  --text-primary: #354b65;
+  --text-secondary: #5e748e;
+  --bg-primary: #f4f9ff;
+  --bg-secondary: #eaf3ff;
 
   --selection-bg: rgba(189, 216, 245, 0.72);
   --selection-text: #253b54;
@@ -324,25 +348,31 @@
 :root[data-luminca-theme='white'] {
   color-scheme: light;
   --background: #ffffff;
-  --surface-secondary: #f8f9fc;
+  --surface-secondary: #f5f5f5;
+  --foreground: #202124;
   --card: #ffffff;
-  --card-foreground: #202938;
+  --card-foreground: #202124;
   --popover: #ffffff;
-  --popover-foreground: #202938;
+  --popover-foreground: #202124;
   --primary: #64748b;
   --primary-foreground: #ffffff;
   --secondary: #cbd5e1;
   --secondary-foreground: #202938;
   --muted: #f3f5f9;
-  --muted-foreground: #8490a0;
+  --muted-foreground: #666666;
   --accent: #edf0f5;
-  --accent-foreground: #202938;
+  --accent-foreground: #202124;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
   --border: #e8ecf2;
   --input: #d5dce6;
   --ring: #64748b;
   --radius: 0.9rem;
+
+  --text-primary: #202124;
+  --text-secondary: #666666;
+  --bg-primary: #ffffff;
+  --bg-secondary: #f5f5f5;
 
   --selection-bg: rgba(203, 213, 225, 0.72);
   --selection-text: #202938;
@@ -405,6 +435,40 @@
     transition:
       background-color 220ms ease,
       color 180ms ease;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    color: inherit;
+  }
+
+  input,
+  textarea,
+  select {
+    color: var(--foreground);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--text-secondary);
+    opacity: 0.85;
+  }
+
+  select,
+  select option,
+  select optgroup {
+    background-color: var(--popover);
+    color: var(--popover-foreground);
+  }
+
+  :root.dark input[type='date']::-webkit-calendar-picker-indicator,
+  :root.dark input[type='time']::-webkit-calendar-picker-indicator {
+    filter: brightness(0) invert(0.92);
+    opacity: 0.88;
   }
 }
 

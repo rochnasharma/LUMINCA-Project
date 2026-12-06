@@ -14,6 +14,7 @@ import { AchievementUnlockBanner } from '@/components/rewards/AchievementUnlockB
 import { SettingsModal } from '@/components/theme/SettingsModal';
 import { AcademicPerformanceView } from '@/components/views/AcademicPerformanceView';
 import { AnalyticsView } from '@/components/views/AnalyticsView';
+import { CalendarView } from '@/components/views/CalendarView';
 import { DailyPlanView } from '@/components/views/DailyPlanView';
 import { DashboardView } from '@/components/views/DashboardView';
 import { ExamCountdownView } from '@/components/views/ExamCountdownView';
@@ -41,6 +42,7 @@ import {
   syncAcademicSemestersToDb,
   syncAcademicSubjectsToDb,
   syncAssignmentsToDb,
+  syncCalendarEventsToDb,
   syncExamsToDb,
   syncExamTopicsToDb,
   syncGradingScalesToDb,
@@ -79,6 +81,7 @@ import {
   loadAcademicSemesters,
   loadAcademicSubjects,
   loadAssignments,
+  loadCalendarEvents,
   loadDailyPlan,
   loadExams,
   loadExamTopics,
@@ -98,6 +101,7 @@ import {
   saveAcademicSemesters,
   saveAcademicSubjects,
   saveAssignments,
+  saveCalendarEvents,
   saveDailyPlan,
   saveExams,
   saveExamTopics,
@@ -130,10 +134,13 @@ import type {
   AssignmentRecord,
   AuthSession,
   AuthWorkspaceSnapshot,
+  CalendarEventCategory,
+  CalendarEventRecord,
   DailyPlan,
   ExamRecord,
   ExamTopicRecord,
   GradingScaleRecord,
+  ImportanceLevel,
   IntroPreference,
   ReturningVisitMode,
   RevisionTaskRecord,
@@ -161,6 +168,7 @@ const VIEW_ORDER: readonly AppView[] = [
   'subjects',
   'tasks',
   'plan',
+  'calendar',
   'exams',
   'grades',
   'rewards',
@@ -237,6 +245,9 @@ export function App() {
   );
   const [revisionTasks, setRevisionTasks] = useState<RevisionTaskRecord[]>(() =>
     loadRevisionTasks(activeScopeUserId),
+  );
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEventRecord[]>(
+    () => loadCalendarEvents(activeScopeUserId),
   );
   const [academicSemesters, setAcademicSemesters] = useState<
     AcademicSemesterRecord[]
@@ -376,6 +387,7 @@ export function App() {
       exams: snapshot.exams ?? [],
       examTopics: snapshot.examTopics ?? [],
       revisionTasks: snapshot.revisionTasks ?? [],
+      calendarEvents: snapshot.calendarEvents ?? [],
       academicSemesters: snapshot.academicSemesters ?? [],
       academicSubjects: snapshot.academicSubjects ?? [],
       gradingScales: snapshot.gradingScales ?? [],
@@ -401,6 +413,7 @@ export function App() {
     const nextExams = ws.exams ?? [];
     const nextExamTopics = ws.examTopics ?? [];
     const nextRevisionTasks = ws.revisionTasks ?? [];
+    const nextCalendarEvents = ws.calendarEvents ?? [];
     const nextSemesters = ws.academicSemesters ?? [];
     const nextAcademicSubjects = ws.academicSubjects ?? [];
     const nextScales = ws.gradingScales ?? [];
@@ -418,6 +431,7 @@ export function App() {
       exams: nextExams,
       examTopics: nextExamTopics,
       revisionTasks: nextRevisionTasks,
+      calendarEvents: nextCalendarEvents,
       academicSemesters: nextSemesters,
       academicSubjects: nextAcademicSubjects,
       gradingScales: nextScales,
@@ -444,6 +458,8 @@ export function App() {
     saveExamTopics(nextExamTopics, scopeUserId);
     setRevisionTasks(nextRevisionTasks);
     saveRevisionTasks(nextRevisionTasks, scopeUserId);
+    setCalendarEvents(nextCalendarEvents);
+    saveCalendarEvents(nextCalendarEvents, scopeUserId);
     setAcademicSemesters(nextSemesters);
     saveAcademicSemesters(nextSemesters, scopeUserId);
     setAcademicSubjects(nextAcademicSubjects);
@@ -476,6 +492,7 @@ export function App() {
     const scopedExams = loadExams(scopeUserId);
     const scopedExamTopics = loadExamTopics(scopeUserId);
     const scopedRevisionTasks = loadRevisionTasks(scopeUserId);
+    const scopedCalendarEvents = loadCalendarEvents(scopeUserId);
     const scopedSemesters = loadAcademicSemesters(scopeUserId);
     const scopedAcademicSubjects = loadAcademicSubjects(scopeUserId);
     const scopedScales = loadGradingScales(scopeUserId);
@@ -493,6 +510,7 @@ export function App() {
     setExams(scopedExams);
     setExamTopics(scopedExamTopics);
     setRevisionTasks(scopedRevisionTasks);
+    setCalendarEvents(scopedCalendarEvents);
     setAcademicSemesters(scopedSemesters);
     setAcademicSubjects(scopedAcademicSubjects);
     setGradingScales(scopedScales);
@@ -578,6 +596,10 @@ export function App() {
       dbRes.revisionTasks && dbRes.revisionTasks.length > 0
         ? dbRes.revisionTasks
         : (baseWs?.revisionTasks ?? loadRevisionTasks(session.user.id));
+    const resolvedCalendarEvents =
+      dbRes.calendarEvents && dbRes.calendarEvents.length > 0
+        ? dbRes.calendarEvents
+        : (baseWs?.calendarEvents ?? loadCalendarEvents(session.user.id));
     const resolvedSemesters =
       dbRes.academicSemesters && dbRes.academicSemesters.length > 0
         ? dbRes.academicSemesters
@@ -603,6 +625,7 @@ export function App() {
       (dbRes.exams && dbRes.exams.length > 0) ||
       (dbRes.examTopics && dbRes.examTopics.length > 0) ||
       (dbRes.revisionTasks && dbRes.revisionTasks.length > 0) ||
+      (dbRes.calendarEvents && dbRes.calendarEvents.length > 0) ||
       (dbRes.academicSemesters && dbRes.academicSemesters.length > 0) ||
       (dbRes.academicSubjects && dbRes.academicSubjects.length > 0) ||
       (dbRes.gradingScales && dbRes.gradingScales.length > 0) ||
@@ -617,6 +640,7 @@ export function App() {
         exams: resolvedExams,
         examTopics: resolvedExamTopics,
         revisionTasks: resolvedRevisionTasks,
+        calendarEvents: resolvedCalendarEvents,
         academicSemesters: resolvedSemesters,
         academicSubjects: resolvedAcadSubjects,
         gradingScales: resolvedScales,
@@ -756,6 +780,7 @@ export function App() {
       exams,
       examTopics,
       revisionTasks,
+      calendarEvents,
       academicSemesters,
       academicSubjects,
       gradingScales,
@@ -798,6 +823,7 @@ export function App() {
     exams,
     examTopics,
     revisionTasks,
+    calendarEvents,
     academicSemesters,
     academicSubjects,
     gradingScales,
@@ -1054,6 +1080,7 @@ export function App() {
 
     const guestExamTopics = loadExamTopics(null);
     const guestRevisionTasks = loadRevisionTasks(null);
+    const guestCalendarEvents = loadCalendarEvents(null);
     const guestSemesters = loadAcademicSemesters(null);
     const guestAcadSubjects = loadAcademicSubjects(null);
     const guestScales = loadGradingScales(null);
@@ -1064,6 +1091,7 @@ export function App() {
       guestSessions.length > 0 ||
       guestAssignments.length > 0 ||
       guestExams.length > 0 ||
+      guestCalendarEvents.length > 0 ||
       guestSemesters.length > 0 ||
       guestAcadSubjects.length > 0 ||
       guestGoals.length > 0 ||
@@ -1094,6 +1122,7 @@ export function App() {
           exams: guestExams,
           examTopics: guestExamTopics,
           revisionTasks: guestRevisionTasks,
+          calendarEvents: guestCalendarEvents,
           academicSemesters: guestSemesters,
           academicSubjects: guestAcadSubjects,
           gradingScales: guestScales,
@@ -1125,6 +1154,7 @@ export function App() {
         exams,
         examTopics,
         revisionTasks,
+        calendarEvents,
         academicSemesters,
         academicSubjects,
         gradingScales,
@@ -1150,6 +1180,7 @@ export function App() {
       examsDb,
       topicsDb,
       revDb,
+      calDb,
       semDb,
       acadSubDb,
       scalesDb,
@@ -1166,6 +1197,7 @@ export function App() {
       syncExamsToDb(authSession.user.id, merged.exams ?? [], merged.subjects),
       syncExamTopicsToDb(authSession.user.id, merged.examTopics ?? []),
       syncRevisionTasksToDb(authSession.user.id, merged.revisionTasks ?? []),
+      syncCalendarEventsToDb(authSession.user.id, merged.calendarEvents ?? []),
       syncAcademicSemestersToDb(
         authSession.user.id,
         merged.academicSemesters ?? [],
@@ -1184,6 +1216,7 @@ export function App() {
         examsDb.ok &&
         topicsDb.ok &&
         revDb.ok &&
+        calDb.ok &&
         semDb.ok &&
         acadSubDb.ok &&
         scalesDb.ok);
@@ -1542,6 +1575,65 @@ export function App() {
     }
   }
 
+  function persistCalendarEvents(
+    nextEvents: CalendarEventRecord[],
+    removedId?: string,
+  ) {
+    setCalendarEvents(nextEvents);
+    recordPersistenceResult(saveCalendarEvents(nextEvents, activeScopeUserId));
+    if (authSession) {
+      void syncCalendarEventsToDb(
+        authSession.user.id,
+        nextEvents,
+        removedId ? [removedId] : [],
+      ).then((syncRes) => {
+        if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
+      });
+    }
+  }
+
+  function handleCreateCalendarEvent(input: {
+    title: string;
+    description: string;
+    date: string;
+    startTime?: string | null;
+    endTime?: string | null;
+    category: CalendarEventCategory;
+    priority: ImportanceLevel;
+  }) {
+    const now = new Date().toISOString();
+    const newEvent: CalendarEventRecord = {
+      id: createRecordId('cal'),
+      title: input.title,
+      description: input.description,
+      date: input.date,
+      startTime: input.startTime ?? null,
+      endTime: input.endTime ?? null,
+      category: input.category,
+      priority: input.priority,
+      completed: false,
+      completedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    persistCalendarEvents([newEvent, ...calendarEvents]);
+  }
+
+  function handleUpdateCalendarEvent(updatedEvent: CalendarEventRecord) {
+    persistCalendarEvents(
+      calendarEvents.map((ev) =>
+        ev.id === updatedEvent.id ? updatedEvent : ev,
+      ),
+    );
+  }
+
+  function handleDeleteCalendarEvent(eventId: string) {
+    persistCalendarEvents(
+      calendarEvents.filter((ev) => ev.id !== eventId),
+      eventId,
+    );
+  }
+
   function handleUpdateAcademicSemesters(
     nextSemesters: AcademicSemesterRecord[],
     removedId?: string,
@@ -1788,7 +1880,7 @@ export function App() {
                 type="button"
                 onClick={() => setDbSyncError(null)}
                 aria-label="Dismiss sync error"
-                className="cursor-pointer rounded p-1 hover:bg-black/5"
+                className="cursor-pointer rounded p-1 hover:bg-foreground/10"
               >
                 <X className="size-3.5" />
               </button>
@@ -1837,7 +1929,7 @@ export function App() {
                 type="button"
                 onClick={() => setMigrationBannerStatus(null)}
                 aria-label="Dismiss status"
-                className="cursor-pointer rounded p-1 hover:bg-black/5"
+                className="cursor-pointer rounded p-1 hover:bg-foreground/10"
               >
                 <X className="size-3.5" />
               </button>
@@ -1868,7 +1960,7 @@ export function App() {
                 type="button"
                 onClick={() => setStorageWarning(null)}
                 aria-label="Dismiss storage warning"
-                className="rounded p-1 text-[var(--tone-warning-text)] transition-colors duration-200 hover:bg-black/5"
+                className="rounded p-1 text-[var(--tone-warning-text)] transition-colors duration-200 hover:bg-foreground/10"
               >
                 <X className="size-3.5" />
               </button>
@@ -1932,6 +2024,26 @@ export function App() {
                 onUpdateSessions={handleUpdateSessions}
                 onPlanGenerationStart={handlePlanGenerationStart}
                 onPlanGenerationError={handlePlanGenerationError}
+                onNavigate={handleNavigate}
+              />
+            )}
+            {activeView === 'calendar' && (
+              <CalendarView
+                calendarEvents={calendarEvents}
+                tasks={tasks}
+                assignments={assignments}
+                exams={exams}
+                sessions={sessions}
+                revisionTasks={revisionTasks}
+                subjects={subjects}
+                onCreateEvent={handleCreateCalendarEvent}
+                onUpdateEvent={handleUpdateCalendarEvent}
+                onDeleteEvent={handleDeleteCalendarEvent}
+                onToggleTaskCompleted={handleToggleTaskCompleted}
+                onUpdateTasks={handleUpdateTasks}
+                onUpdateAssignments={handleUpdateAssignments}
+                onUpdateExams={handleUpdateExams}
+                onUpdateRevisionTasks={handleUpdateRevisionTasks}
                 onNavigate={handleNavigate}
               />
             )}
