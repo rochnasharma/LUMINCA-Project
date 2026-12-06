@@ -339,6 +339,7 @@ export function DashboardView({
               {onQuickAddTask && (
                 <Button
                   type="button"
+                  data-sound-effect="modal-open"
                   onClick={() => {
                     setQuickDueDate(todayIso);
                     setQuickError(null);
@@ -553,6 +554,7 @@ export function DashboardView({
                       <div className="flex min-w-0 flex-1 items-center gap-3">
                         <button
                           type="button"
+                          data-sound-effect="false"
                           onClick={() => handleQuickTaskToggle(task)}
                           aria-label={
                             task.completed
@@ -861,6 +863,7 @@ export function DashboardView({
                 <Button
                   type="button"
                   variant="outline"
+                  data-sound-effect="modal-close"
                   onClick={() => setQuickAddOpen(false)}
                   className="h-9 rounded-xl px-4 text-xs font-medium"
                 >
@@ -868,6 +871,7 @@ export function DashboardView({
                 </Button>
                 <Button
                   type="submit"
+                  data-sound-effect="false"
                   className="h-9 rounded-xl bg-[var(--cta-bg)] px-4 text-xs font-semibold text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
                 >
                   Add Task

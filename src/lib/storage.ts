@@ -20,6 +20,7 @@ import type {
   RevisionTaskRecord,
   RewardsState,
   SoundPreference,
+  SoundThemeId,
   StudyGoal,
   StudyGoalStatus,
   StudySessionKind,
@@ -73,8 +74,10 @@ export const INITIAL_REWARDS_STATE: RewardsState = {
 };
 
 export const INITIAL_SOUND_PREFERENCE: SoundPreference = {
-  enabled: true,
+  enabled: false,
   welcomeDisabled: false,
+  theme: 'minimal',
+  volume: 65,
 };
 
 export const INITIAL_INTRO_PREFERENCE: IntroPreference = {
@@ -534,6 +537,14 @@ export function saveRewardsState(
   );
 }
 
+const VALID_SOUND_THEMES: readonly SoundThemeId[] = [
+  'minimal',
+  'soft-calm',
+  'premium',
+  'playful',
+  'digital',
+];
+
 export function loadSoundPreference(): SoundPreference {
   const data = safeReadJson<unknown>(
     STORAGE_KEYS.sound,
@@ -542,6 +553,16 @@ export function loadSoundPreference(): SoundPreference {
   if (!isPlainRecord(data)) {
     return INITIAL_SOUND_PREFERENCE;
   }
+
+  const theme = VALID_SOUND_THEMES.includes(data.theme as SoundThemeId)
+    ? (data.theme as SoundThemeId)
+    : INITIAL_SOUND_PREFERENCE.theme;
+
+  const rawVol = data.volume;
+  const volume =
+    typeof rawVol === 'number' && Number.isFinite(rawVol)
+      ? Math.max(0, Math.min(100, Math.round(rawVol)))
+      : INITIAL_SOUND_PREFERENCE.volume;
 
   return {
     enabled:
@@ -552,6 +573,8 @@ export function loadSoundPreference(): SoundPreference {
       typeof data.welcomeDisabled === 'boolean'
         ? data.welcomeDisabled
         : INITIAL_SOUND_PREFERENCE.welcomeDisabled,
+    theme,
+    volume,
   };
 }
 

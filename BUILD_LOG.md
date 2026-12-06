@@ -295,3 +295,11 @@
 - **Files changed**: `src/index.css`, `src/components/layout/AppShell.tsx`, `src/components/views/DashboardView.tsx`, `src/components/views/TasksView.tsx`, `src/components/views/LandingView.tsx`, `src/App.tsx`, `BUILD_LOG.md`
 - **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
 - **Actual result**: Verified cleanly post-edits (`64/64` passing, `0` TS errors, clean `dist/` bundle).
+
+### Session 24 — Interactive Sound Effects Mode (`2026-12-06`)
+- **Milestone**: Customizable Multi-Theme UI Sound Effects Engine & Settings Controls
+- **Prompt used**: `# LUMINCA — INTERACTIVE SOUND EFFECTS MODE`
+- **Goal**: Build a reusable, non-overlapping Web Audio UI sound engine supporting 5 distinct sound themes (`Minimal`, `Soft & Calm`, `Premium`, `Playful`, `Digital`), adjustable volume (`0%–100%`), OFF-by-default preference persistence, a live **Preview Sound** button, Settings & quick-settings popover controls (`QuickSoundPopoverButton` + `SoundSettingsControls`), and semantic interaction sound mapping (buttons, tabs, modal open/close, dropdown open, option select, task add/complete, delete, theme switch, calendar date step, settings save, achievement unlock).
+- **Files changed**: `src/types/study.ts`, `src/lib/storage.ts`, `src/lib/sound.ts`, `src/hooks/useButtonClickSound.ts`, `src/components/theme/QuickSoundControl.tsx`, `src/components/theme/SettingsModal.tsx`, `src/components/theme/ThemeSwitcher.tsx`, `src/components/layout/AppShell.tsx`, `src/components/views/DashboardView.tsx`, `src/components/views/CalendarView.tsx`, `src/App.tsx`, `src/__tests__/rewards-analytics-sound.test.ts`, `BUILD_LOG.md`
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
+- **Actual result**: `64/64` tests passing, `0` TS errors, `vite build` clean.

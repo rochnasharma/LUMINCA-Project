@@ -353,7 +353,16 @@ export interface IntroPreference {
   returningVisitMode: ReturningVisitMode;
 }
 
+export type SoundThemeId =
+  | 'minimal'
+  | 'soft-calm'
+  | 'premium'
+  | 'playful'
+  | 'digital';
+
 export interface SoundPreference {
   enabled: boolean;
   welcomeDisabled: boolean;
+  theme?: SoundThemeId;
+  volume?: number;
 }

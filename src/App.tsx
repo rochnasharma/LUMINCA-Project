@@ -26,7 +26,10 @@ import { RewardsView } from '@/components/views/RewardsView';
 import { SignInView } from '@/components/views/SignInView';
 import { SubjectsView } from '@/components/views/SubjectsView';
 import { TasksView } from '@/components/views/TasksView';
-import { useGlobalButtonClickSound } from '@/hooks/useButtonClickSound';
+import {
+  triggerUiSound,
+  useGlobalButtonClickSound,
+} from '@/hooks/useButtonClickSound';
 import {
   loadAuthSession,
   mergeGuestWorkspaceIntoAccount,
@@ -970,17 +973,10 @@ export function App() {
     });
   }
 
-  function handleToggleSoundEnabled() {
-    const nextPref: SoundPreference = {
-      ...soundPrefs,
-      enabled: !soundPrefs.enabled,
-    };
+  function handleUpdateSoundPrefs(nextPref: SoundPreference) {
     setSoundPrefs(nextPref);
     recordPersistenceResult(saveSoundPreference(nextPref));
     persistSettingsToCloud({ soundEnabled: nextPref.enabled });
-    if (nextPref.enabled && shouldPlayWelcomeSound(nextPref)) {
-      triggerWelcomeChimeOnce(nextPref);
-    }
   }
 
   function handleToggleWelcomeDisabled() {
@@ -991,6 +987,7 @@ export function App() {
     setSoundPrefs(nextPref);
     recordPersistenceResult(saveSoundPreference(nextPref));
     persistSettingsToCloud({ welcomeDisabled: nextPref.welcomeDisabled });
+    triggerUiSound('settings-save', { bypassCooldown: true });
   }
 
   function handleToggleNotifications() {
@@ -1353,6 +1350,11 @@ export function App() {
         if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
       });
     }
+    if (nextTasks.length > tasks.length) {
+      triggerUiSound('task-add', { bypassCooldown: true });
+    } else if (removedIds.length > 0) {
+      triggerUiSound('delete', { bypassCooldown: true });
+    }
     runRewardsEvaluation(subjects, nextTasks, sessions);
   }
 
@@ -1372,6 +1374,11 @@ export function App() {
     setPlan(reconciled);
     const savedPlan = saveDailyPlan(reconciled, activeScopeUserId);
     recordPersistenceResult(savedTasks && savedPlan);
+    if (updatedTask) {
+      triggerUiSound(updatedTask.completed ? 'task-complete' : 'select', {
+        bypassCooldown: true,
+      });
+    }
     if (authSession) {
       void syncTasksToDb(authSession.user.id, res.tasks, subjects).then(
         (syncRes) => {
@@ -1514,6 +1521,9 @@ export function App() {
         if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
       });
     }
+    if (removedId || nextAssignments.length < assignments.length) {
+      triggerUiSound('delete', { bypassCooldown: true });
+    }
   }
 
   function handleUpdateExams(nextExams: ExamRecord[], removedId?: string) {
@@ -1536,6 +1546,9 @@ export function App() {
       ).then((syncRes) => {
         if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
       });
+    }
+    if (removedId || nextExams.length < exams.length) {
+      triggerUiSound('delete', { bypassCooldown: true });
     }
   }
 
@@ -1617,14 +1630,21 @@ export function App() {
       updatedAt: now,
     };
     persistCalendarEvents([newEvent, ...calendarEvents]);
+    triggerUiSound('task-add', { bypassCooldown: true });
   }
 
   function handleUpdateCalendarEvent(updatedEvent: CalendarEventRecord) {
+    const prevEvent = calendarEvents.find((ev) => ev.id === updatedEvent.id);
     persistCalendarEvents(
       calendarEvents.map((ev) =>
         ev.id === updatedEvent.id ? updatedEvent : ev,
       ),
     );
+    if (prevEvent && !prevEvent.completed && updatedEvent.completed) {
+      triggerUiSound('task-complete', { bypassCooldown: true });
+    } else {
+      triggerUiSound('settings-save', { bypassCooldown: true });
+    }
   }
 
   function handleDeleteCalendarEvent(eventId: string) {
@@ -1632,6 +1652,7 @@ export function App() {
       calendarEvents.filter((ev) => ev.id !== eventId),
       eventId,
     );
+    triggerUiSound('delete', { bypassCooldown: true });
   }
 
   function handleQuickAddTask(input: {
@@ -1683,6 +1704,7 @@ export function App() {
     if (authSession) {
       void syncTasksToDb(authSession.user.id, nextTasks, currentSubjects);
     }
+    triggerUiSound('task-add', { bypassCooldown: true });
     runRewardsEvaluation(currentSubjects, nextTasks, sessions);
   }
 
@@ -1777,6 +1799,7 @@ export function App() {
     const nextGoals = [newGoal, ...goals];
     setGoals(nextGoals);
     recordPersistenceResult(saveStudyGoals(nextGoals, activeScopeUserId));
+    triggerUiSound('task-add', { bypassCooldown: true });
   }
 
   function handleUpdateGoalStatus(goalId: string, status: StudyGoalStatus) {
@@ -1785,6 +1808,11 @@ export function App() {
     );
     setGoals(nextGoals);
     recordPersistenceResult(saveStudyGoals(nextGoals, activeScopeUserId));
+    if (status === 'completed') {
+      triggerUiSound('achievement', { bypassCooldown: true });
+    } else {
+      triggerUiSound('select', { bypassCooldown: true });
+    }
   }
 
   function handlePlanGenerationStart() {
@@ -1898,7 +1926,7 @@ export function App() {
           onOpenSettings={() => setSettingsOpen(true)}
           soundPrefs={soundPrefs}
           soundBlocked={soundBlocked}
-          onToggleSoundEnabled={handleToggleSoundEnabled}
+          onUpdateSoundPrefs={handleUpdateSoundPrefs}
           onEnableSoundPrompt={() => triggerWelcomeChimeOnce(soundPrefs, true)}
           counts={{
             subjects: subjects.length,
@@ -2160,12 +2188,15 @@ export function App() {
 
       <SettingsModal
         open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
+        onClose={() => {
+          setSettingsOpen(false);
+          triggerUiSound('modal-close');
+        }}
         theme={theme}
         onSelectTheme={handleSelectTheme}
         soundPrefs={soundPrefs}
         soundBlocked={soundBlocked}
-        onToggleSoundEnabled={handleToggleSoundEnabled}
+        onUpdateSoundPrefs={handleUpdateSoundPrefs}
         onToggleWelcomeDisabled={handleToggleWelcomeDisabled}
         onEnableSoundPrompt={() => triggerWelcomeChimeOnce(soundPrefs, true)}
         notificationEnabled={notificationEnabled}

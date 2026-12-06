@@ -27,12 +27,16 @@ import {
 } from '../lib/rewards.ts';
 import {
   CLICK_SOUND_DURATION_SEC,
+  getSoundThemeProfile,
   hasPlayedWelcomeSoundThisEntry,
   playClickSound,
+  playInteractionSound,
   playRewardUnlockSound,
+  playSoundPreview,
   playWelcomeSound,
   resetWelcomeSoundSessionForTests,
   shouldPlayWelcomeSound,
+  SOUND_THEMES,
 } from '../lib/sound.ts';
 import {
   INITIAL_REWARDS_STATE,
@@ -123,36 +127,57 @@ function withMockBrowserEnv(
   });
 }
 
-test('1-3. Welcome sound playback, autoplay restriction, mute/disable & preference persistence', async () => {
+test('1-3. Welcome sound playback, OFF default, autoplay restriction, mute/disable & preference persistence', async () => {
+  assert.equal(INITIAL_SOUND_PREFERENCE.enabled, false);
+
   await withMockBrowserEnv(async ({ startedOscillators }) => {
     resetWelcomeSoundSessionForTests();
+
+    const enabledPrefs = {
+      ...INITIAL_SOUND_PREFERENCE,
+      enabled: true,
+    };
 
     // Respects mute & permanent disable flags
     assert.equal(shouldPlayWelcomeSound({ enabled: false, welcomeDisabled: false }, false), false);
     assert.equal(shouldPlayWelcomeSound({ enabled: true, welcomeDisabled: true }, false), false);
     assert.equal(shouldPlayWelcomeSound({ enabled: true, welcomeDisabled: false }, true), false);
+    assert.equal(shouldPlayWelcomeSound(enabledPrefs, false), true);
 
-    // Plays cleanly once per entry
-    const first = await playWelcomeSound(INITIAL_SOUND_PREFERENCE);
+    // Plays cleanly once per entry when user explicitly enabled sounds
+    const first = await playWelcomeSound(enabledPrefs);
     assert.equal(first.status, 'played');
     assert.ok(startedOscillators.length > 0);
     assert.equal(hasPlayedWelcomeSoundThisEntry(), true);
 
     // Does not replay on subsequent renders/triggers without forceReplay
     const countBefore = startedOscillators.length;
-    const second = await playWelcomeSound(INITIAL_SOUND_PREFERENCE);
+    const second = await playWelcomeSound(enabledPrefs);
     assert.equal(second.status, 'skipped');
     assert.equal(startedOscillators.length, countBefore);
 
-    // Mute/unmute preference persistence
-    saveSoundPreference({ enabled: false, welcomeDisabled: true });
-    assert.deepEqual(loadSoundPreference(), { enabled: false, welcomeDisabled: true });
+    // Theme, volume & mute preference persistence
+    saveSoundPreference({
+      enabled: false,
+      welcomeDisabled: true,
+      theme: 'digital',
+      volume: 85,
+    });
+    assert.deepEqual(loadSoundPreference(), {
+      enabled: false,
+      welcomeDisabled: true,
+      theme: 'digital',
+      volume: 85,
+    });
   });
 
   // Blocked autoplay detection without retry loop
   await withMockBrowserEnv(async () => {
     resetWelcomeSoundSessionForTests();
-    const res = await playWelcomeSound(INITIAL_SOUND_PREFERENCE);
+    const res = await playWelcomeSound({
+      ...INITIAL_SOUND_PREFERENCE,
+      enabled: true,
+    });
     assert.equal(res.status, 'blocked');
     assert.equal(hasPlayedWelcomeSoundThisEntry(), false);
   }, 'suspended');
@@ -434,40 +459,94 @@ test('10-16. Analytics, separation of planned vs actual study time, weekly repor
   });
 });
 
-test('17-20. Soft click sound, reward chime, debounce & welcome-sound non-interference', async () => {
+test('17-20. Soft click sound, 5 sound themes, volume control, preview, debounce & non-interference', async () => {
+  assert.deepEqual(
+    SOUND_THEMES.map((t) => t.id),
+    ['minimal', 'soft-calm', 'premium', 'playful', 'digital'],
+  );
+
+  // Every theme must produce a distinct frequency/wave signature for identical interactions
+  const clickSignatures = new Set(
+    SOUND_THEMES.map((t) => JSON.stringify(getSoundThemeProfile(t.id, 'click'))),
+  );
+  const taskCompleteSignatures = new Set(
+    SOUND_THEMES.map((t) =>
+      JSON.stringify(getSoundThemeProfile(t.id, 'task-complete')),
+    ),
+  );
+  assert.equal(clickSignatures.size, 5);
+  assert.equal(taskCompleteSignatures.size, 5);
+
   await withMockBrowserEnv(async ({ startedOscillators }) => {
     resetWelcomeSoundSessionForTests();
 
+    const enabledPrefs = {
+      ...INITIAL_SOUND_PREFERENCE,
+      enabled: true,
+      theme: 'premium' as const,
+      volume: 70,
+    };
+
     assert.ok(CLICK_SOUND_DURATION_SEC >= 0.04 && CLICK_SOUND_DURATION_SEC <= 0.1);
 
-    // Muted setting blocks click and unlock sounds completely
+    // Muted setting or 0 volume blocks normal UI click & unlock sounds completely
     const mutedClick = await playClickSound({ enabled: false, welcomeDisabled: false });
     assert.equal(mutedClick.status, 'skipped');
+    const zeroVolClick = await playClickSound({
+      ...enabledPrefs,
+      volume: 0,
+    });
+    assert.equal(zeroVolClick.status, 'skipped');
     const mutedUnlock = await playRewardUnlockSound({ enabled: false, welcomeDisabled: false });
     assert.equal(mutedUnlock.status, 'skipped');
     assert.equal(startedOscillators.length, 0);
 
-    // Enabled setting plays crisp short tap cleanly
-    const firstClick = await playClickSound(INITIAL_SOUND_PREFERENCE);
+    // Preview button plays even while sound toggle is OFF
+    const previewRes = await playSoundPreview('playful', 60, 'task-complete');
+    assert.equal(previewRes.status, 'played');
+    assert.ok(startedOscillators.length >= 1);
+
+    // Enabled setting plays semantic interactions across categories cleanly
+    await new Promise((resolve) => setTimeout(resolve, 65));
+    const firstClick = await playClickSound(enabledPrefs);
     assert.equal(firstClick.status, 'played');
     const oscAfterFirst = startedOscillators.length;
-    assert.ok(oscAfterFirst >= 1);
 
     // Rapid follow-up within 55ms is throttled cleanly without overlapping noise
-    const rapidClick = await playClickSound(INITIAL_SOUND_PREFERENCE);
+    const rapidClick = await playClickSound(enabledPrefs);
     assert.equal(rapidClick.status, 'throttled');
     assert.equal(startedOscillators.length, oscAfterFirst);
 
+    // All key semantic interaction cues succeed
+    for (const kind of [
+      'tab',
+      'modal-open',
+      'modal-close',
+      'dropdown-open',
+      'select',
+      'task-complete',
+      'task-add',
+      'delete',
+      'theme-switch',
+      'calendar-nav',
+      'settings-save',
+      'achievement',
+    ] as const) {
+      const res = await playInteractionSound(enabledPrefs, kind, {
+        bypassCooldown: true,
+      });
+      assert.equal(res.status, 'played', `Failed interaction sound: ${kind}`);
+    }
+
     // Celebrate sound plays cleanly
-    const unlockPlay = await playRewardUnlockSound(INITIAL_SOUND_PREFERENCE);
+    const unlockPlay = await playRewardUnlockSound(enabledPrefs);
     assert.equal(unlockPlay.status, 'played');
-    assert.ok(startedOscillators.length > oscAfterFirst);
 
     // Immediately after welcome sound plays, click sound is throttled to avoid interference
-    const welcomeRes = await playWelcomeSound(INITIAL_SOUND_PREFERENCE);
+    const welcomeRes = await playWelcomeSound(enabledPrefs);
     assert.equal(welcomeRes.status, 'played');
     await new Promise((resolve) => setTimeout(resolve, 65));
-    const suppressedClick = await playClickSound(INITIAL_SOUND_PREFERENCE);
+    const suppressedClick = await playClickSound(enabledPrefs);
     assert.equal(suppressedClick.status, 'throttled');
   });
 });

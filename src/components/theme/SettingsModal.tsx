@@ -13,10 +13,9 @@ import {
   Smartphone,
   Sparkles,
   UserCheck,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
+import { SoundSettingsControls } from '@/components/theme/QuickSoundControl';
 import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
 import { Button } from '@/components/ui/button';
 import { isSupabaseConfigured } from '@/lib/auth';
@@ -38,7 +37,7 @@ interface SettingsModalProps {
   onSelectTheme: (theme: ThemeId) => void;
   soundPrefs: SoundPreference;
   soundBlocked?: boolean;
-  onToggleSoundEnabled: () => void;
+  onUpdateSoundPrefs: (next: SoundPreference) => void;
   onToggleWelcomeDisabled: () => void;
   onEnableSoundPrompt?: () => void;
   notificationEnabled?: boolean;
@@ -66,7 +65,7 @@ export function SettingsModal({
   onSelectTheme,
   soundPrefs,
   soundBlocked = false,
-  onToggleSoundEnabled,
+  onUpdateSoundPrefs,
   onToggleWelcomeDisabled,
   onEnableSoundPrompt,
   notificationEnabled = true,
@@ -165,6 +164,7 @@ export function SettingsModal({
             type="button"
             variant="ghost"
             size="sm"
+            data-sound-effect="modal-close"
             onClick={onClose}
             aria-label="Close settings"
             className="size-9 rounded-full p-0 text-muted-foreground hover:text-foreground"
@@ -401,43 +401,22 @@ export function SettingsModal({
             aria-labelledby="audio-section-heading"
             className="space-y-3 rounded-2xl border border-border bg-muted/45 p-4"
           >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3
-                  id="audio-section-heading"
-                  className="text-sm font-semibold text-foreground"
-                >
-                  Sound &amp; Tactile Audio
-                </h3>
-                <p className="text-xs text-muted-foreground">
-                  Controls welcome startup chime, soft button tap feedback, and unlock tones.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={onToggleSoundEnabled}
-                aria-pressed={soundPrefs.enabled}
-                className={cn(
-                  'inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors',
-                  soundPrefs.enabled
-                    ? 'border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-[var(--tone-info-text)]'
-                    : 'border-border bg-card text-muted-foreground hover:text-foreground',
-                )}
+            <div>
+              <h3
+                id="audio-section-heading"
+                className="text-sm font-semibold text-foreground"
               >
-                {soundPrefs.enabled ? (
-                  <>
-                    <Volume2 className="size-3.5" />
-                    <span>Sound On</span>
-                  </>
-                ) : (
-                  <>
-                    <VolumeX className="size-3.5" />
-                    <span>Muted</span>
-                  </>
-                )}
-              </button>
+                Interactive Sound Effects
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Subtle interaction sounds with customizable themes, volume, and live preview.
+              </p>
             </div>
+
+            <SoundSettingsControls
+              soundPrefs={soundPrefs}
+              onUpdateSoundPrefs={onUpdateSoundPrefs}
+            />
 
             {soundBlocked && soundPrefs.enabled && onEnableSoundPrompt && (
               <Button
@@ -451,7 +430,7 @@ export function SettingsModal({
               </Button>
             )}
 
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+            <label className="flex cursor-pointer items-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
               <input
                 type="checkbox"
                 checked={soundPrefs.welcomeDisabled}
@@ -539,6 +518,7 @@ export function SettingsModal({
         <div className="mt-6 flex justify-end border-t border-border pt-4">
           <Button
             type="button"
+            data-sound-effect="settings-save"
             onClick={onClose}
             className="h-10 bg-[var(--cta-bg)] px-6 text-xs font-semibold text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
           >

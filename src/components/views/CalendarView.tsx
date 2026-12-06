@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { triggerUiSound } from '@/hooks/useButtonClickSound';
 import {
   Card,
   CardContent,
@@ -295,6 +296,9 @@ export function CalendarView({
   }
 
   function handleSelectDate(iso: string) {
+    if (iso !== selectedDate) {
+      triggerUiSound('calendar-nav');
+    }
     setSelectedDate(iso);
     const parts = parseIsoDateParts(iso);
     setCursorYear(parts.year);
@@ -554,6 +558,7 @@ export function CalendarView({
             <Button
               type="button"
               variant="outline"
+              data-sound-effect="calendar-nav"
               onClick={handleJumpToToday}
               className="h-10 rounded-xl border-border bg-card/85 px-3.5 text-xs font-medium text-foreground hover:bg-card"
             >
@@ -563,6 +568,7 @@ export function CalendarView({
 
             <Button
               type="button"
+              data-sound-effect="modal-open"
               onClick={() => openCreateModal(selectedDate)}
               className="h-10 rounded-xl bg-[var(--cta-bg)] px-4 text-xs font-semibold text-[var(--cta-fg)] shadow-sm hover:bg-[var(--cta-hover-bg)]"
             >
@@ -579,6 +585,7 @@ export function CalendarView({
               <button
                 type="button"
                 aria-label="Previous period"
+                data-sound-effect="calendar-nav"
                 onClick={() => handleNavigateRange(-1)}
                 className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted"
               >
@@ -590,6 +597,7 @@ export function CalendarView({
               <button
                 type="button"
                 aria-label="Next period"
+                data-sound-effect="calendar-nav"
                 onClick={() => handleNavigateRange(1)}
                 className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted"
               >
@@ -1354,6 +1362,7 @@ export function CalendarView({
                 <Button
                   type="button"
                   variant="outline"
+                  data-sound-effect="modal-close"
                   onClick={() => setFormOpen(false)}
                   className="h-10 rounded-xl px-4 text-xs font-medium text-foreground"
                 >
@@ -1361,6 +1370,7 @@ export function CalendarView({
                 </Button>
                 <Button
                   type="submit"
+                  data-sound-effect="false"
                   className="h-10 rounded-xl bg-[var(--cta-bg)] px-5 text-xs font-semibold text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
                 >
                   Save Event
@@ -1519,6 +1529,7 @@ export function CalendarView({
                     type="button"
                     variant="destructive"
                     size="sm"
+                    data-sound-effect="delete"
                     onClick={() => handleDeleteCalendarItem(activeDetailItem)}
                     className="h-9 rounded-xl text-xs font-medium"
                   >

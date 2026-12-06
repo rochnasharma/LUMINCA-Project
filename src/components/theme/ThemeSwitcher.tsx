@@ -29,6 +29,7 @@ export function ThemeSwitcher({
             <button
               key={item.id}
               type="button"
+              data-sound-effect="theme-switch"
               onClick={() => onSelectTheme(item.id)}
               aria-label={`Switch to ${item.label}`}
               aria-pressed={isSelected}
@@ -75,6 +76,7 @@ export function ThemeSwitcher({
             key={item.id}
             type="button"
             role="radio"
+            data-sound-effect="theme-switch"
             aria-checked={isSelected}
             onClick={() => onSelectTheme(item.id)}
             className={cn(

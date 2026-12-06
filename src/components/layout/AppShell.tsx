@@ -14,10 +14,9 @@ import {
   Settings,
   Trophy,
   UserCheck,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { SoapBubbleMaterial } from '@/components/soap-bubble';
+import { QuickSoundPopoverButton } from '@/components/theme/QuickSoundControl';
 import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
 import { TopographicFlow } from '@/components/topographic-flow';
 import { resolveBubbleMaterial } from '@/lib/bubble-material';
@@ -121,7 +120,7 @@ interface AppShellProps {
   onOpenSettings: () => void;
   soundPrefs: SoundPreference;
   soundBlocked?: boolean;
-  onToggleSoundEnabled: () => void;
+  onUpdateSoundPrefs: (next: SoundPreference) => void;
   onEnableSoundPrompt?: () => void;
   counts: {
     subjects: number;
@@ -145,7 +144,7 @@ export function AppShell({
   onOpenSettings,
   soundPrefs,
   soundBlocked = false,
-  onToggleSoundEnabled,
+  onUpdateSoundPrefs,
   onEnableSoundPrompt,
   counts,
   children,
@@ -289,6 +288,7 @@ export function AppShell({
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
+                    data-sound-effect="modal-open"
                     onClick={onOpenSettings}
                     aria-label="Open settings"
                     title="Settings"
@@ -296,25 +296,12 @@ export function AppShell({
                   >
                     <Settings className="size-3.5" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={onToggleSoundEnabled}
-                    aria-label={soundPrefs.enabled ? 'Mute sound' : 'Unmute sound'}
-                    aria-pressed={soundPrefs.enabled}
-                    title={soundPrefs.enabled ? 'Sound On' : 'Muted'}
-                    className={cn(
-                      'inline-flex size-7 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-accent',
-                      soundPrefs.enabled
-                        ? 'text-primary'
-                        : 'text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    {soundPrefs.enabled ? (
-                      <Volume2 className="size-3.5" />
-                    ) : (
-                      <VolumeX className="size-3.5" />
-                    )}
-                  </button>
+                  <QuickSoundPopoverButton
+                    soundPrefs={soundPrefs}
+                    onUpdateSoundPrefs={onUpdateSoundPrefs}
+                    align="sidebar-up"
+                    buttonClassName="size-7 border-transparent bg-transparent hover:bg-accent"
+                  />
                 </div>
               </div>
 
@@ -462,24 +449,19 @@ export function AppShell({
                 )}
                 <button
                   type="button"
+                  data-sound-effect="modal-open"
                   onClick={onOpenSettings}
                   aria-label="Open theme and sound settings"
                   className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground"
                 >
                   <Settings className="size-4" />
                 </button>
-                <button
-                  type="button"
-                  onClick={onToggleSoundEnabled}
-                  aria-label={soundPrefs.enabled ? 'Mute sound' : 'Unmute sound'}
-                  className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-card text-muted-foreground hover:text-foreground"
-                >
-                  {soundPrefs.enabled ? (
-                    <Volume2 className="size-4 text-primary" />
-                  ) : (
-                    <VolumeX className="size-4" />
-                  )}
-                </button>
+                <QuickSoundPopoverButton
+                  soundPrefs={soundPrefs}
+                  onUpdateSoundPrefs={onUpdateSoundPrefs}
+                  align="header-down"
+                  buttonClassName="size-8"
+                />
               </div>
             </div>
 
