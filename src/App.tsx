@@ -275,6 +275,9 @@ export function App() {
   );
   const [theme, setTheme] = useState<ThemeId>(() => loadThemePreference());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsFocusSection, setSettingsFocusSection] = useState<
+    'sound' | 'theme' | null
+  >(null);
   const [installPromptEvent, setInstallPromptEvent] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalledApp, setIsInstalledApp] = useState(() =>
@@ -1854,7 +1857,16 @@ export function App() {
           counts={{ subjects: subjects.length, tasks: tasks.length }}
           themeId={theme}
           onSelectTheme={handleSelectTheme}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={() => {
+            setSettingsFocusSection(null);
+            setSettingsOpen(true);
+          }}
+          onOpenSoundSettings={() => {
+            setSettingsFocusSection('sound');
+            setSettingsOpen(true);
+          }}
+          soundPrefs={soundPrefs}
+          onUpdateSoundPrefs={handleUpdateSoundPrefs}
           onSignIn={() => setEntryStage('signin')}
           onCreateAccount={() => setEntryStage('register')}
           onContinueGuest={handleContinueAsGuest}
@@ -1923,7 +1935,14 @@ export function App() {
           onSignOut={handleSignOut}
           themeId={theme}
           onSelectTheme={handleSelectTheme}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={() => {
+            setSettingsFocusSection(null);
+            setSettingsOpen(true);
+          }}
+          onOpenSoundSettings={() => {
+            setSettingsFocusSection('sound');
+            setSettingsOpen(true);
+          }}
           soundPrefs={soundPrefs}
           soundBlocked={soundBlocked}
           onUpdateSoundPrefs={handleUpdateSoundPrefs}
@@ -2188,8 +2207,10 @@ export function App() {
 
       <SettingsModal
         open={settingsOpen}
+        focusSection={settingsFocusSection}
         onClose={() => {
           setSettingsOpen(false);
+          setSettingsFocusSection(null);
           triggerUiSound('modal-close');
         }}
         theme={theme}

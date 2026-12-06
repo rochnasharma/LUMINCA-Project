@@ -11,10 +11,11 @@ import {
 } from 'lucide-react';
 import { GlassSpheresBackdrop } from '@/components/intro/GlassSpheresBackdrop';
 import { LiquidGlassLogo } from '@/components/liquid-glass-logo';
+import { QuickSoundPopoverButton } from '@/components/theme/QuickSoundControl';
 import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
 import { prefersReducedMotion } from '@/lib/intro';
 import { resolveThemeDefinition } from '@/lib/theme';
-import type { ThemeId } from '@/types/study';
+import type { SoundPreference, ThemeId } from '@/types/study';
 
 interface LandingViewProps {
   onSignIn: () => void;
@@ -23,6 +24,9 @@ interface LandingViewProps {
   themeId: ThemeId;
   onSelectTheme: (theme: ThemeId) => void;
   onOpenSettings: () => void;
+  onOpenSoundSettings?: () => void;
+  soundPrefs: SoundPreference;
+  onUpdateSoundPrefs: (next: SoundPreference) => void;
   counts: {
     subjects: number;
     tasks: number;
@@ -60,6 +64,9 @@ export function LandingView({
   themeId,
   onSelectTheme,
   onOpenSettings,
+  onOpenSoundSettings,
+  soundPrefs,
+  onUpdateSoundPrefs,
   counts,
 }: LandingViewProps) {
   const themeDef = resolveThemeDefinition(themeId);
@@ -100,6 +107,13 @@ export function LandingView({
               theme={themeId}
               onSelectTheme={onSelectTheme}
               variant="compact"
+            />
+            <QuickSoundPopoverButton
+              soundPrefs={soundPrefs}
+              onUpdateSoundPrefs={onUpdateSoundPrefs}
+              onOpenSoundSettings={onOpenSoundSettings ?? onOpenSettings}
+              align="header-down"
+              buttonClassName="size-8"
             />
             <button
               type="button"

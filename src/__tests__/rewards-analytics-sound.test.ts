@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import {
   computeAssignmentAndProductivityAnalytics,
@@ -639,4 +641,54 @@ test('21-24. All 8 categories, 17 achievements, partial progress & daily-plan fi
   });
   assert.equal(evalRepeat.xpGained, 0);
   assert.equal(evalRepeat.nextState.completedDailyPlansCount, 1);
+});
+
+test('25. Sound Effects UI visibility, dropdown, per-theme previews, and unclipped portal Quick Control', () => {
+  const quickSoundSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/theme/QuickSoundControl.tsx'),
+    'utf8',
+  );
+  const settingsModalSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/theme/SettingsModal.tsx'),
+    'utf8',
+  );
+  const appShellSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/layout/AppShell.tsx'),
+    'utf8',
+  );
+  const landingSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/views/LandingView.tsx'),
+    'utf8',
+  );
+
+  // QuickSoundControl exports full Settings controls + unclipped Portal Quick Popup
+  assert.ok(quickSoundSrc.includes('Sound Effects ON'));
+  assert.ok(quickSoundSrc.includes('Sound Effects OFF'));
+  assert.ok(quickSoundSrc.includes('<select'));
+  assert.ok(quickSoundSrc.includes('Preview Sound'));
+  assert.ok(quickSoundSrc.includes('Preview ${themeItem.name} sound theme'));
+  assert.ok(quickSoundSrc.includes('type="range"'));
+  assert.ok(quickSoundSrc.includes('min={0}'));
+  assert.ok(quickSoundSrc.includes('max={100}'));
+  assert.ok(quickSoundSrc.includes('Open Complete Sound Settings'));
+  assert.ok(quickSoundSrc.includes('createPortal'));
+  assert.ok(quickSoundSrc.includes("position: 'fixed'"));
+
+  // SettingsModal displays "Sound Effects" visibly above Account & Sync and supports deep focus
+  const soundHeadingIdx = settingsModalSrc.indexOf('id="audio-section-heading"');
+  const accountHeadingIdx = settingsModalSrc.indexOf('id="account-section-heading"');
+  assert.ok(soundHeadingIdx > 0);
+  assert.ok(accountHeadingIdx > 0);
+  assert.ok(
+    soundHeadingIdx < accountHeadingIdx,
+    'Sound Effects section must appear prominently before Account & Sync in SettingsModal',
+  );
+  assert.ok(settingsModalSrc.includes('<span>Sound Effects</span>'));
+  assert.ok(settingsModalSrc.includes("focusSection !== 'sound'"));
+
+  // Both AppShell and LandingView wire QuickSoundPopoverButton and onOpenSoundSettings
+  assert.ok(appShellSrc.includes('<QuickSoundPopoverButton'));
+  assert.ok(appShellSrc.includes('onOpenSoundSettings'));
+  assert.ok(landingSrc.includes('<QuickSoundPopoverButton'));
+  assert.ok(landingSrc.includes('onOpenSoundSettings'));
 });

@@ -118,6 +118,7 @@ interface AppShellProps {
   themeId: ThemeId;
   onSelectTheme: (theme: ThemeId) => void;
   onOpenSettings: () => void;
+  onOpenSoundSettings?: () => void;
   soundPrefs: SoundPreference;
   soundBlocked?: boolean;
   onUpdateSoundPrefs: (next: SoundPreference) => void;
@@ -142,6 +143,7 @@ export function AppShell({
   themeId,
   onSelectTheme,
   onOpenSettings,
+  onOpenSoundSettings,
   soundPrefs,
   soundBlocked = false,
   onUpdateSoundPrefs,
@@ -299,8 +301,9 @@ export function AppShell({
                   <QuickSoundPopoverButton
                     soundPrefs={soundPrefs}
                     onUpdateSoundPrefs={onUpdateSoundPrefs}
+                    onOpenSoundSettings={onOpenSoundSettings ?? onOpenSettings}
                     align="sidebar-up"
-                    buttonClassName="size-7 border-transparent bg-transparent hover:bg-accent"
+                    buttonClassName="size-7 border-border/70 bg-background/75 hover:bg-accent"
                   />
                 </div>
               </div>
@@ -459,6 +462,7 @@ export function AppShell({
                 <QuickSoundPopoverButton
                   soundPrefs={soundPrefs}
                   onUpdateSoundPrefs={onUpdateSoundPrefs}
+                  onOpenSoundSettings={onOpenSoundSettings ?? onOpenSettings}
                   align="header-down"
                   buttonClassName="size-8"
                 />

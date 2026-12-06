@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import {
   Bell,
   BellOff,
@@ -12,6 +12,8 @@ import {
   Smartphone,
   Sparkles,
   UserCheck,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import { SoundSettingsControls } from '@/components/theme/QuickSoundControl';
@@ -55,6 +57,7 @@ interface SettingsModalProps {
   isInstalledApp?: boolean;
   isIosSafari?: boolean;
   onInstallApp?: () => void;
+  focusSection?: 'sound' | 'theme' | null;
 }
 
 export function SettingsModal({
@@ -81,7 +84,9 @@ export function SettingsModal({
   isInstalledApp = false,
   isIosSafari = false,
   onInstallApp,
+  focusSection = null,
 }: SettingsModalProps) {
+  const audioSectionRef = useRef<HTMLElement>(null);
   const [profileNameDraft, setProfileNameDraft] = useState(
     () => userProfile?.fullName ?? authSession?.user.fullName ?? '',
   );
@@ -122,6 +127,17 @@ export function SettingsModal({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open || focusSection !== 'sound') return;
+    const raf = window.requestAnimationFrame(() => {
+      audioSectionRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [open, focusSection]);
 
   if (!open) return null;
 
@@ -192,6 +208,93 @@ export function SettingsModal({
               onSelectTheme={onSelectTheme}
               variant="cards"
             />
+          </section>
+
+          {/* Sound Effects Section (Promoted directly under Themes for instant visibility) */}
+          <section
+            ref={audioSectionRef}
+            aria-labelledby="audio-section-heading"
+            className="space-y-3 rounded-2xl border border-border bg-muted/45 p-4"
+          >
+            <div>
+              <h3
+                id="audio-section-heading"
+                className="flex items-center gap-1.5 text-sm font-semibold text-foreground"
+              >
+                {soundPrefs.enabled ? (
+                  <Volume2 className="size-3.5 text-[var(--tone-info-text)]" />
+                ) : (
+                  <VolumeX className="size-3.5 text-muted-foreground" />
+                )}
+                <span>Sound Effects</span>
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Subtle interaction sounds with customizable themes, 0–100% volume, and per-theme previews.
+              </p>
+            </div>
+
+            <SoundSettingsControls
+              soundPrefs={soundPrefs}
+              onUpdateSoundPrefs={onUpdateSoundPrefs}
+            />
+
+            {soundBlocked && soundPrefs.enabled && onEnableSoundPrompt && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onEnableSoundPrompt}
+                className="h-9 border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-xs text-[var(--tone-info-text)]"
+              >
+                Enable Browser Audio &amp; Play Welcome Chime
+              </Button>
+            )}
+
+            <label className="flex cursor-pointer items-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={soundPrefs.welcomeDisabled}
+                onChange={onToggleWelcomeDisabled}
+                className="size-4 rounded accent-[var(--cta-bg)]"
+              />
+              <span>Disable 2s welcome chime on app startup</span>
+            </label>
+
+            {onToggleNotifications && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+                <div>
+                  <p className="text-xs font-medium text-foreground">
+                    Deadline &amp; Study Notifications
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">
+                    Show upcoming deadline alerts and milestone reminders.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onToggleNotifications}
+                  aria-pressed={notificationEnabled}
+                  className={cn(
+                    'inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-medium transition-colors',
+                    notificationEnabled
+                      ? 'border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-[var(--tone-success-text)]'
+                      : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {notificationEnabled ? (
+                    <>
+                      <Bell className="size-3.5" />
+                      <span>Reminders On</span>
+                    </>
+                  ) : (
+                    <>
+                      <BellOff className="size-3.5" />
+                      <span>Reminders Off</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
           </section>
 
           {/* Account Status & Auth Controls */}
@@ -394,87 +497,6 @@ export function SettingsModal({
               )}
             </section>
           )}
-
-          {/* Audio Controls Section */}
-          <section
-            aria-labelledby="audio-section-heading"
-            className="space-y-3 rounded-2xl border border-border bg-muted/45 p-4"
-          >
-            <div>
-              <h3
-                id="audio-section-heading"
-                className="text-sm font-semibold text-foreground"
-              >
-                Interactive Sound Effects
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                Subtle interaction sounds with customizable themes, volume, and live preview.
-              </p>
-            </div>
-
-            <SoundSettingsControls
-              soundPrefs={soundPrefs}
-              onUpdateSoundPrefs={onUpdateSoundPrefs}
-            />
-
-            {soundBlocked && soundPrefs.enabled && onEnableSoundPrompt && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onEnableSoundPrompt}
-                className="h-9 border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-xs text-[var(--tone-info-text)]"
-              >
-                Enable Browser Audio &amp; Play Welcome Chime
-              </Button>
-            )}
-
-            <label className="flex cursor-pointer items-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={soundPrefs.welcomeDisabled}
-                onChange={onToggleWelcomeDisabled}
-                className="size-4 rounded accent-[var(--cta-bg)]"
-              />
-              <span>Disable 2s welcome chime on app startup</span>
-            </label>
-
-            {onToggleNotifications && (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-                <div>
-                  <p className="text-xs font-medium text-foreground">
-                    Deadline &amp; Study Notifications
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    Show upcoming deadline alerts and milestone reminders.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={onToggleNotifications}
-                  aria-pressed={notificationEnabled}
-                  className={cn(
-                    'inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-medium transition-colors',
-                    notificationEnabled
-                      ? 'border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-[var(--tone-success-text)]'
-                      : 'border-border bg-card text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {notificationEnabled ? (
-                    <>
-                      <Bell className="size-3.5" />
-                      <span>Reminders On</span>
-                    </>
-                  ) : (
-                    <>
-                      <BellOff className="size-3.5" />
-                      <span>Reminders Off</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            )}
-          </section>
 
           {/* Install LUMINCA as Mobile / Desktop App */}
           <section
