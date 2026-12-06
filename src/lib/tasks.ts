@@ -1,13 +1,17 @@
 import type {
   AcademicTask,
+  AlarmSoundId,
   ImportanceLevel,
   Subject,
   TaskType,
 } from '../types/study.ts';
+import { ALARM_SOUNDS, DEFAULT_ALARM_SOUND } from './sound.ts';
 import { normalizeLabel } from './subjects.ts';
 
 export const TASK_TYPES: readonly TaskType[] = ['Assignment', 'Quiz', 'Study Task'];
 export const IMPORTANCE_LEVELS: readonly ImportanceLevel[] = ['Low', 'Medium', 'High'];
+
+export const TASK_TIMER_PRESETS: readonly number[] = [5, 10, 15, 25, 30, 45, 60];
 
 export const TASK_CATEGORIES: readonly string[] = [
   'General',
@@ -20,12 +24,17 @@ export const TASK_CATEGORIES: readonly string[] = [
 
 export interface TaskInput {
   title: string;
+  description?: string;
   subjectId: string;
   type: string;
   category?: string;
   dueDate: string;
+  startTime?: string;
   estimatedMinutes: number | string;
   importance: string;
+  timerEnabled?: boolean;
+  timerDurationMinutes?: number | string;
+  timerAlarmSound?: AlarmSoundId;
 }
 
 export type TaskActionResult =
@@ -161,16 +170,68 @@ function validateTaskInput(
       ? normalizeLabel(input.category)
       : undefined;
 
+  const description =
+    typeof input.description === 'string' && input.description.trim()
+      ? input.description.trim()
+      : undefined;
+
+  const rawStartTime =
+    typeof input.startTime === 'string' ? input.startTime.trim() : '';
+  if (rawStartTime && !/^\d{2}:\d{2}$/.test(rawStartTime)) {
+    return { ok: false, error: 'Enter a valid start time (HH:MM).' };
+  }
+  const startTime = rawStartTime || null;
+
+  const timerEnabled = Boolean(input.timerEnabled);
+  let timerDurationSeconds: number | undefined;
+  let timerAlarmSound: AlarmSoundId | undefined;
+
+  if (timerEnabled) {
+    const rawTimerMin =
+      input.timerDurationMinutes !== undefined
+        ? String(input.timerDurationMinutes).trim()
+        : String(parsedMinutes);
+    const parsedTimerMin = rawTimerMin === '' ? NaN : Number(rawTimerMin);
+    if (
+      !Number.isFinite(parsedTimerMin) ||
+      !Number.isInteger(parsedTimerMin) ||
+      parsedTimerMin < 1 ||
+      parsedTimerMin > 600
+    ) {
+      return {
+        ok: false,
+        error: 'Timer duration must be between 1 and 600 minutes.',
+      };
+    }
+    timerDurationSeconds = parsedTimerMin * 60;
+    timerAlarmSound = ALARM_SOUNDS.some((a) => a.id === input.timerAlarmSound)
+      ? input.timerAlarmSound
+      : DEFAULT_ALARM_SOUND;
+  }
+
   return {
     ok: true,
     data: {
       title,
+      ...(description ? { description } : {}),
       subjectId: input.subjectId,
       type: input.type as TaskType,
       ...(category ? { category } : {}),
       dueDate,
+      startTime,
       estimatedMinutes: parsedMinutes,
       importance: input.importance as ImportanceLevel,
+      timerEnabled,
+      ...(timerEnabled && timerDurationSeconds
+        ? {
+            timerDurationSeconds,
+            timerRemainingSeconds: timerDurationSeconds,
+            timerStatus: 'idle' as const,
+            timerStartedAt: null,
+            timerCompletedAt: null,
+            timerAlarmSound,
+          }
+        : {}),
     },
   };
 }
@@ -241,9 +302,57 @@ export function updateTask(
     };
   }
 
-  const nextTasks = tasks.map((task) =>
-    task.id === taskId ? { ...task, ...validated.data } : task,
-  );
+  const nextTasks = tasks.map((task) => {
+    if (task.id !== taskId) return task;
+    const baseUpdated: AcademicTask = {
+      ...task,
+      title: validated.data.title,
+      description: validated.data.description,
+      subjectId: validated.data.subjectId,
+      type: validated.data.type,
+      category: validated.data.category,
+      dueDate: validated.data.dueDate,
+      startTime: validated.data.startTime ?? null,
+      estimatedMinutes: validated.data.estimatedMinutes,
+      importance: validated.data.importance,
+    };
+
+    if (!validated.data.timerEnabled) {
+      return {
+        ...baseUpdated,
+        timerEnabled: false,
+        timerDurationSeconds: undefined,
+        timerRemainingSeconds: undefined,
+        timerStatus: 'idle' as const,
+        timerStartedAt: null,
+        timerCompletedAt: null,
+        timerAlarmSound: validated.data.timerAlarmSound ?? task.timerAlarmSound,
+      };
+    }
+
+    const durationChanged =
+      task.timerDurationSeconds !== validated.data.timerDurationSeconds ||
+      !task.timerEnabled;
+
+    if (durationChanged) {
+      return {
+        ...baseUpdated,
+        timerEnabled: true,
+        timerDurationSeconds: validated.data.timerDurationSeconds,
+        timerRemainingSeconds: validated.data.timerDurationSeconds,
+        timerStatus: 'idle' as const,
+        timerStartedAt: null,
+        timerCompletedAt: null,
+        timerAlarmSound: validated.data.timerAlarmSound,
+      };
+    }
+
+    return {
+      ...baseUpdated,
+      timerEnabled: true,
+      timerAlarmSound: validated.data.timerAlarmSound,
+    };
+  });
 
   return { ok: true, tasks: nextTasks };
 }
@@ -384,4 +493,223 @@ export function postponeTaskByDays(
   );
 
   return { ok: true, tasks: nextTasks };
+}
+
+// ---------------------------------------------------------------------------
+// Reliable Time-Based Task Timer Utilities
+// ---------------------------------------------------------------------------
+
+export function formatCountdown(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const seconds = safe % 60;
+  if (hours > 0) {
+    return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+export function getTaskTimerDurationSeconds(task: AcademicTask): number {
+  if (
+    typeof task.timerDurationSeconds === 'number' &&
+    Number.isFinite(task.timerDurationSeconds) &&
+    task.timerDurationSeconds > 0
+  ) {
+    return Math.round(task.timerDurationSeconds);
+  }
+  return Math.max(60, Math.round(task.estimatedMinutes * 60));
+}
+
+/**
+ * Computes exact remaining seconds from wall-clock elapsed time since timerStartedAt
+ * so page navigation, tab backgrounding, and reloads never lose countdown accuracy.
+ */
+export function computeTaskTimerRemainingSeconds(
+  task: AcademicTask,
+  nowMs = Date.now(),
+): number {
+  const duration = getTaskTimerDurationSeconds(task);
+  const status = task.timerStatus ?? 'idle';
+
+  if (status === 'completed') {
+    return 0;
+  }
+
+  const baseRemaining =
+    typeof task.timerRemainingSeconds === 'number' &&
+    Number.isFinite(task.timerRemainingSeconds) &&
+    task.timerRemainingSeconds >= 0
+      ? Math.min(duration, Math.round(task.timerRemainingSeconds))
+      : duration;
+
+  if (
+    status === 'running' &&
+    typeof task.timerStartedAt === 'number' &&
+    Number.isFinite(task.timerStartedAt)
+  ) {
+    const deadlineMs = task.timerStartedAt + baseRemaining * 1000;
+    const msLeft = deadlineMs - nowMs;
+    if (msLeft <= 0) {
+      return 0;
+    }
+    return Math.min(duration, Math.ceil(msLeft / 1000));
+  }
+
+  return baseRemaining;
+}
+
+export function getTaskTimerProgress(
+  task: AcademicTask,
+  nowMs = Date.now(),
+): number {
+  const duration = getTaskTimerDurationSeconds(task);
+  if (duration <= 0) return 0;
+  const remaining = computeTaskTimerRemainingSeconds(task, nowMs);
+  return Math.max(0, Math.min(1, (duration - remaining) / duration));
+}
+
+export function startOrResumeTaskTimer(
+  tasks: AcademicTask[],
+  taskId: string,
+  nowMs = Date.now(),
+): AcademicTask[] {
+  return tasks.map((task) => {
+    if (task.id !== taskId) return task;
+    const duration = getTaskTimerDurationSeconds(task);
+    const currentStatus = task.timerStatus ?? 'idle';
+    if (currentStatus === 'running') {
+      return task;
+    }
+
+    const baseRemaining =
+      currentStatus === 'paused'
+        ? Math.max(1, computeTaskTimerRemainingSeconds(task, nowMs))
+        : currentStatus === 'completed' || (task.timerRemainingSeconds ?? duration) <= 0
+          ? duration
+          : Math.min(duration, Math.max(1, task.timerRemainingSeconds ?? duration));
+
+    return {
+      ...task,
+      timerEnabled: true,
+      timerDurationSeconds: duration,
+      timerRemainingSeconds: baseRemaining,
+      timerStatus: 'running',
+      timerStartedAt: nowMs,
+      timerCompletedAt: null,
+    };
+  });
+}
+
+export function pauseTaskTimer(
+  tasks: AcademicTask[],
+  taskId: string,
+  nowMs = Date.now(),
+): AcademicTask[] {
+  return tasks.map((task) => {
+    if (task.id !== taskId || task.timerStatus !== 'running') {
+      return task;
+    }
+    const remaining = computeTaskTimerRemainingSeconds(task, nowMs);
+    if (remaining <= 0) {
+      return {
+        ...task,
+        timerRemainingSeconds: 0,
+        timerStatus: 'completed',
+        timerStartedAt: null,
+        timerCompletedAt: new Date(nowMs).toISOString(),
+      };
+    }
+    return {
+      ...task,
+      timerRemainingSeconds: remaining,
+      timerStatus: 'paused',
+      timerStartedAt: null,
+    };
+  });
+}
+
+export function resetTaskTimer(
+  tasks: AcademicTask[],
+  taskId: string,
+): AcademicTask[] {
+  return tasks.map((task) => {
+    if (task.id !== taskId) return task;
+    const duration = getTaskTimerDurationSeconds(task);
+    return {
+      ...task,
+      timerEnabled: true,
+      timerDurationSeconds: duration,
+      timerRemainingSeconds: duration,
+      timerStatus: 'idle',
+      timerStartedAt: null,
+      timerCompletedAt: null,
+    };
+  });
+}
+
+export function restartTaskTimer(
+  tasks: AcademicTask[],
+  taskId: string,
+  nowMs = Date.now(),
+): AcademicTask[] {
+  return tasks.map((task) => {
+    if (task.id !== taskId) return task;
+    const duration = getTaskTimerDurationSeconds(task);
+    return {
+      ...task,
+      timerEnabled: true,
+      timerDurationSeconds: duration,
+      timerRemainingSeconds: duration,
+      timerStatus: 'running',
+      timerStartedAt: nowMs,
+      timerCompletedAt: null,
+    };
+  });
+}
+
+export function updateTaskTimerAlarmSound(
+  tasks: AcademicTask[],
+  taskId: string,
+  alarmSound: AlarmSoundId,
+): AcademicTask[] {
+  return tasks.map((task) =>
+    task.id === taskId ? { ...task, timerAlarmSound: alarmSound } : task,
+  );
+}
+
+/**
+ * Transitions all running tasks whose countdown reached 0 at `nowMs` atomically
+ * to `'completed'` and returns their IDs so alarm alerts fire exactly once.
+ */
+export function reconcileExpiredRunningTimers(
+  tasks: AcademicTask[],
+  nowMs = Date.now(),
+): { tasks: AcademicTask[]; expiredTaskIds: string[] } {
+  const expiredTaskIds: string[] = [];
+  let changed = false;
+
+  const nextTasks = tasks.map((task) => {
+    if (!task.timerEnabled || task.timerStatus !== 'running') {
+      return task;
+    }
+    const remaining = computeTaskTimerRemainingSeconds(task, nowMs);
+    if (remaining > 0) {
+      return task;
+    }
+    changed = true;
+    expiredTaskIds.push(task.id);
+    return {
+      ...task,
+      timerRemainingSeconds: 0,
+      timerStatus: 'completed' as const,
+      timerStartedAt: null,
+      timerCompletedAt: new Date(nowMs).toISOString(),
+    };
+  });
+
+  return {
+    tasks: changed ? nextTasks : tasks,
+    expiredTaskIds,
+  };
 }

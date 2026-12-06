@@ -5,6 +5,7 @@ import type {
   AcademicSubjectRecord,
   AcademicSubjectType,
   AcademicTask,
+  AlarmSoundId,
   AssignmentRecord,
   AuthUser,
   AuthWorkspaceSnapshot,
@@ -24,6 +25,7 @@ import type {
   StudySessionKind,
   StudySessionRecord,
   Subject,
+  TaskTimerStatus,
   TaskType,
   ThemeId,
   UserProfile,
@@ -147,6 +149,38 @@ export function mapTaskRowToModel(row: Record<string, unknown>): AcademicTask | 
     postponedCount:
       typeof row.postponed_count === 'number' ? row.postponed_count : 0,
     createdAt: typeof row.created_at === 'string' ? row.created_at : undefined,
+    ...(typeof row.description === 'string' && row.description.trim()
+      ? { description: row.description.trim() }
+      : {}),
+    ...(typeof row.start_time === 'string' && row.start_time.trim()
+      ? { startTime: row.start_time.trim().slice(0, 5) }
+      : {}),
+    ...(typeof row.timer_enabled === 'boolean'
+      ? { timerEnabled: row.timer_enabled }
+      : {}),
+    ...(typeof row.timer_duration_seconds === 'number' &&
+    row.timer_duration_seconds > 0
+      ? { timerDurationSeconds: Math.round(row.timer_duration_seconds) }
+      : {}),
+    ...(typeof row.timer_remaining_seconds === 'number' &&
+    row.timer_remaining_seconds >= 0
+      ? { timerRemainingSeconds: Math.round(row.timer_remaining_seconds) }
+      : {}),
+    ...(row.timer_status === 'idle' ||
+    row.timer_status === 'running' ||
+    row.timer_status === 'paused' ||
+    row.timer_status === 'completed'
+      ? { timerStatus: row.timer_status as TaskTimerStatus }
+      : {}),
+    ...(typeof row.timer_started_at === 'number'
+      ? { timerStartedAt: row.timer_started_at }
+      : {}),
+    ...(typeof row.timer_completed_at === 'string'
+      ? { timerCompletedAt: row.timer_completed_at }
+      : {}),
+    ...(typeof row.timer_alarm_sound === 'string' && row.timer_alarm_sound.trim()
+      ? { timerAlarmSound: row.timer_alarm_sound.trim() as AlarmSoundId }
+      : {}),
   };
 }
 

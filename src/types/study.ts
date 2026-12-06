@@ -4,6 +4,20 @@ export type ImportanceLevel = 'Low' | 'Medium' | 'High';
 
 export type TaskType = 'Assignment' | 'Quiz' | 'Study Task';
 
+export type TaskTimerStatus = 'idle' | 'running' | 'paused' | 'completed';
+
+export type AlarmSoundId =
+  | 'gentle-bell'
+  | 'soft-chime'
+  | 'digital-beep'
+  | 'classic-alarm'
+  | 'glass-bell'
+  | 'piano-notes'
+  | 'notification-pulse'
+  | 'soft-morning-tone'
+  | 'futuristic-alert'
+  | 'calm-reminder';
+
 export type AppView =
   | 'dashboard'
   | 'subjects'
@@ -35,16 +49,25 @@ export interface Subject {
 export interface AcademicTask {
   id: string;
   title: string;
+  description?: string;
   subjectId: string;
   type: TaskType;
   category?: string;
   dueDate: string;
+  startTime?: string | null;
   estimatedMinutes: number;
   importance: ImportanceLevel;
   completed?: boolean;
   completedAt?: string | null;
   postponedCount?: number;
   createdAt?: string;
+  timerEnabled?: boolean;
+  timerDurationSeconds?: number;
+  timerRemainingSeconds?: number;
+  timerStatus?: TaskTimerStatus;
+  timerStartedAt?: number | null;
+  timerCompletedAt?: string | null;
+  timerAlarmSound?: AlarmSoundId;
 }
 
 export interface PlannedStudyItem {
@@ -317,6 +340,7 @@ export interface AuthWorkspaceSnapshot {
   rewards: RewardsState;
   goals: StudyGoal[];
   theme?: ThemeId;
+  soundPrefs?: SoundPreference;
   updatedAt: string;
 }
 
@@ -365,4 +389,7 @@ export interface SoundPreference {
   welcomeDisabled: boolean;
   theme?: SoundThemeId;
   volume?: number;
+  alarmEnabled?: boolean;
+  alarmSound?: AlarmSoundId;
+  alarmVolume?: number;
 }

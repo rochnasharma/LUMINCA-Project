@@ -14,9 +14,12 @@ import {
   Pencil,
   Plus,
   Search,
+  Timer,
   Trash2,
   X,
 } from 'lucide-react';
+import { AlarmSoundSelector } from '@/components/tasks/AlarmSoundSelector';
+import { TaskTimerControls } from '@/components/tasks/TaskTimerControls';
 import { AssignmentsExamsPanel } from '@/components/views/AssignmentsExamsPanel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -28,6 +31,11 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import {
+  DEFAULT_ALARM_VOLUME,
+  resolveAlarmSound,
+  resolveAlarmVolume,
+} from '@/lib/sound';
+import {
   addTask,
   deleteTask,
   filterTasks,
@@ -38,6 +46,7 @@ import {
   sortTasksByDeadline,
   summarizeTasks,
   TASK_CATEGORIES,
+  TASK_TIMER_PRESETS,
   TASK_TYPES,
   type TaskImportanceFilter,
   type TaskInput,
@@ -46,10 +55,12 @@ import {
 import { cn } from '@/lib/utils';
 import type {
   AcademicTask,
+  AlarmSoundId,
   AppView,
   AssignmentRecord,
   ExamRecord,
   ImportanceLevel,
+  SoundPreference,
   Subject,
   TaskType,
 } from '@/types/study';
@@ -65,6 +76,14 @@ interface TasksViewProps {
   onToggleTaskCompleted?: (taskId: string) => void;
   onPostponeTask?: (taskId: string) => void;
   onNavigate: (view: AppView) => void;
+  nowMs?: number;
+  soundPrefs?: SoundPreference;
+  ringingTaskId?: string | null;
+  onStartOrResumeTimer?: (taskId: string) => void;
+  onPauseTimer?: (taskId: string) => void;
+  onResetTimer?: (taskId: string) => void;
+  onRestartTimer?: (taskId: string) => void;
+  onStopAlarm?: () => void;
 }
 
 const IMPORTANCE_FILTERS: readonly TaskImportanceFilter[] = [
@@ -113,15 +132,23 @@ function formatStudyLoad(totalMinutes: number): string {
   return mins === 0 ? `${hours}h` : `${hours}h ${mins}m`;
 }
 
-function createEmptyDraft(defaultSubjectId: string): TaskInput {
+function createEmptyDraft(
+  defaultSubjectId: string,
+  defaultAlarmSound?: AlarmSoundId,
+): TaskInput {
   return {
     title: '',
+    description: '',
     subjectId: defaultSubjectId,
     type: 'Assignment',
     category: 'General',
     dueDate: getTodayIsoDate(),
+    startTime: '',
     estimatedMinutes: '45',
     importance: 'Medium',
+    timerEnabled: false,
+    timerDurationMinutes: '25',
+    timerAlarmSound: resolveAlarmSound(defaultAlarmSound),
   };
 }
 
@@ -131,6 +158,7 @@ interface TaskFormFieldsProps {
   subjects: Subject[];
   error: string | null;
   todayIso: string;
+  alarmVolume?: number;
   onChange: (nextDraft: TaskInput) => void;
 }
 
@@ -140,11 +168,20 @@ function TaskFormFields({
   subjects,
   error,
   todayIso,
+  alarmVolume = DEFAULT_ALARM_VOLUME,
   onChange,
 }: TaskFormFieldsProps) {
   const pastDueNotice =
     isValidIsoDate(draft.dueDate) &&
     getDeadlineInfo(draft.dueDate, todayIso).isPastDue;
+
+  const timerEnabled = Boolean(draft.timerEnabled);
+  const currentTimerStr = String(draft.timerDurationMinutes ?? '25').trim();
+  const isCustomDuration =
+    currentTimerStr === '' ||
+    !TASK_TIMER_PRESETS.some((p) => String(p) === currentTimerStr);
+  const [customExpanded, setCustomExpanded] = useState(isCustomDuration);
+  const [showAllAlarms, setShowAllAlarms] = useState(false);
 
   return (
     <div className="space-y-4">
@@ -154,7 +191,7 @@ function TaskFormFields({
             htmlFor={`${idPrefix}-title`}
             className="block text-xs font-medium text-foreground"
           >
-            Task name
+            Task title
           </label>
           <input
             id={`${idPrefix}-title`}
@@ -193,8 +230,27 @@ function TaskFormFields({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <div className="space-y-1.5 md:col-span-2 lg:col-span-1">
+      <div className="space-y-1.5">
+        <label
+          htmlFor={`${idPrefix}-description`}
+          className="block text-xs font-medium text-foreground"
+        >
+          Task description <span className="text-muted-foreground">(optional)</span>
+        </label>
+        <textarea
+          id={`${idPrefix}-description`}
+          rows={2}
+          value={draft.description ?? ''}
+          onChange={(event) =>
+            onChange({ ...draft, description: event.target.value })
+          }
+          placeholder="Key chapters, formulas, deliverables, or study notes..."
+          className="luminca-input w-full resize-y rounded-lg px-3 py-2 text-sm placeholder:text-muted-foreground"
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="space-y-1.5 sm:col-span-2 lg:col-span-1">
           <span className="block text-xs font-medium text-foreground">
             Task type
           </span>
@@ -230,7 +286,7 @@ function TaskFormFields({
             htmlFor={`${idPrefix}-due-date`}
             className="block text-xs font-medium text-foreground"
           >
-            Due date
+            Task date
           </label>
           <input
             id={`${idPrefix}-due-date`}
@@ -246,10 +302,28 @@ function TaskFormFields({
 
         <div className="space-y-1.5">
           <label
+            htmlFor={`${idPrefix}-start-time`}
+            className="block text-xs font-medium text-foreground"
+          >
+            Task start time <span className="text-muted-foreground">(optional)</span>
+          </label>
+          <input
+            id={`${idPrefix}-start-time`}
+            type="time"
+            value={draft.startTime ?? ''}
+            onChange={(event) =>
+              onChange({ ...draft, startTime: event.target.value })
+            }
+            className="luminca-input h-10 w-full rounded-lg px-3 font-mono text-sm"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label
             htmlFor={`${idPrefix}-minutes`}
             className="block text-xs font-medium text-foreground"
           >
-            Estimated duration (minutes)
+            Expected duration (min)
           </label>
           <input
             id={`${idPrefix}-minutes`}
@@ -271,11 +345,11 @@ function TaskFormFields({
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="space-y-1.5">
           <span className="block text-xs font-medium text-foreground">
-            Importance
+            Task priority
           </span>
           <div
             role="group"
-            aria-label="Task importance"
+            aria-label="Task priority"
             className="inline-flex rounded-lg border border-border bg-muted p-1"
           >
             {IMPORTANCE_LEVELS.map((level) => {
@@ -324,6 +398,159 @@ function TaskFormFields({
         </div>
       </div>
 
+      {/* Enable Task Timer Toggle & Configuration */}
+      <div className="space-y-3 rounded-2xl border border-border bg-muted/45 p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="flex size-8 items-center justify-center rounded-xl border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-[var(--tone-info-text)]">
+              <Timer className="size-4" />
+            </span>
+            <div>
+              <p className="text-xs font-semibold text-foreground">
+                Task Timer &amp; Completion Alarm
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Add a dedicated countdown timer and custom alarm directly to this task card.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={timerEnabled}
+            onClick={() =>
+              onChange({
+                ...draft,
+                timerEnabled: !timerEnabled,
+                timerDurationMinutes: draft.timerDurationMinutes || '25',
+                timerAlarmSound: resolveAlarmSound(draft.timerAlarmSound),
+              })
+            }
+            className={cn(
+              'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors',
+              timerEnabled
+                ? 'border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-[var(--tone-info-text)]'
+                : 'border-border bg-card text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <Timer className="size-3.5" />
+            <span>{timerEnabled ? 'Timer Enabled' : 'Enable Task Timer'}</span>
+          </button>
+        </div>
+
+        {timerEnabled && (
+          <div className="luminca-reveal space-y-3 border-t border-border pt-3">
+            {/* Timer Duration Presets + Custom */}
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-foreground">
+                Timer duration
+              </span>
+              <div
+                role="group"
+                aria-label="Timer duration presets"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                {TASK_TIMER_PRESETS.map((presetMin) => {
+                  const isSelected =
+                    !customExpanded && currentTimerStr === String(presetMin);
+                  return (
+                    <button
+                      key={presetMin}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => {
+                        setCustomExpanded(false);
+                        onChange({
+                          ...draft,
+                          timerDurationMinutes: String(presetMin),
+                        });
+                      }}
+                      className={cn(
+                        'h-8 cursor-pointer rounded-lg border px-2.5 font-mono text-xs font-medium transition-colors tabular-nums',
+                        isSelected
+                          ? 'border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-[var(--tone-info-text)]'
+                          : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                      )}
+                    >
+                      {presetMin}m
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  aria-pressed={customExpanded || isCustomDuration}
+                  onClick={() => setCustomExpanded(true)}
+                  className={cn(
+                    'h-8 cursor-pointer rounded-lg border px-2.5 text-xs font-medium transition-colors',
+                    customExpanded || isCustomDuration
+                      ? 'border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-[var(--tone-info-text)]'
+                      : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  Custom
+                </button>
+              </div>
+
+              {(customExpanded || isCustomDuration) && (
+                <div className="flex items-center gap-2 pt-1">
+                  <label
+                    htmlFor={`${idPrefix}-custom-timer-minutes`}
+                    className="text-[11px] font-medium text-muted-foreground"
+                  >
+                    Custom minutes:
+                  </label>
+                  <input
+                    id={`${idPrefix}-custom-timer-minutes`}
+                    type="number"
+                    min={1}
+                    max={600}
+                    step={1}
+                    inputMode="numeric"
+                    value={draft.timerDurationMinutes ?? ''}
+                    onChange={(event) =>
+                      onChange({
+                        ...draft,
+                        timerDurationMinutes: event.target.value,
+                      })
+                    }
+                    placeholder="e.g. 20"
+                    className="luminca-input h-8 w-28 rounded-lg px-2.5 font-mono text-xs tabular-nums"
+                  />
+                  <span className="text-[11px] text-muted-foreground">
+                    min (1–600)
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Per-Task Alarm Sound Selector with Play/Stop Preview */}
+            <div className="space-y-2 border-t border-border/70 pt-3">
+              <AlarmSoundSelector
+                id={`${idPrefix}-alarm-sound`}
+                label="Task Alarm Sound"
+                value={resolveAlarmSound(draft.timerAlarmSound)}
+                onChange={(nextAlarm) =>
+                  onChange({ ...draft, timerAlarmSound: nextAlarm })
+                }
+                volume={alarmVolume}
+                compact={!showAllAlarms}
+              />
+              <button
+                type="button"
+                data-sound-effect="false"
+                onClick={() => setShowAllAlarms((prev) => !prev)}
+                className="cursor-pointer text-[11px] font-medium text-[var(--tone-info-text)] underline-offset-2 hover:underline"
+              >
+                {showAllAlarms
+                  ? 'Show compact alarm dropdown'
+                  : 'Compare & preview all 10 alarm cards'}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
       {pastDueNotice && (
         <p className="luminca-reveal flex items-center gap-1.5 rounded-lg border border-[var(--tone-warning-border)] bg-[var(--tone-warning-bg)]/70 px-3 py-2 text-xs text-[var(--tone-warning-text)]">
           <AlertTriangle className="size-3.5 shrink-0" />
@@ -358,13 +585,23 @@ export function TasksView({
   onToggleTaskCompleted,
   onPostponeTask,
   onNavigate,
+  nowMs = Date.now(),
+  soundPrefs,
+  ringingTaskId = null,
+  onStartOrResumeTimer,
+  onPauseTimer,
+  onResetTimer,
+  onRestartTimer,
+  onStopAlarm,
 }: TasksViewProps) {
   const todayIso = getTodayIsoDate();
+  const defaultAlarmSound = resolveAlarmSound(soundPrefs?.alarmSound);
+  const alarmVolume = resolveAlarmVolume(soundPrefs?.alarmVolume);
   const [activeSection, setActiveSection] = useState<'tasks' | 'assignments-exams'>(
     'tasks',
   );
   const [newTaskDraft, setNewTaskDraft] = useState<TaskInput>(() =>
-    createEmptyDraft(subjects[0]?.id ?? ''),
+    createEmptyDraft(subjects[0]?.id ?? '', defaultAlarmSound),
   );
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -430,7 +667,7 @@ export function TasksView({
     onUpdateTasks(result.tasks);
     setCreateError(null);
     setNewTaskDraft((prev) => ({
-      ...createEmptyDraft(prev.subjectId || subjects[0]?.id || ''),
+      ...createEmptyDraft(prev.subjectId || subjects[0]?.id || '', defaultAlarmSound),
       subjectId: prev.subjectId || subjects[0]?.id || '',
     }));
   }
@@ -443,12 +680,21 @@ export function TasksView({
       : (subjects[0]?.id ?? '');
     setEditDraft({
       title: task.title,
+      description: task.description ?? '',
       subjectId: validSubjectId,
       type: task.type,
       category: task.category || 'General',
       dueDate: task.dueDate,
+      startTime: task.startTime ?? '',
       estimatedMinutes: String(task.estimatedMinutes),
       importance: task.importance,
+      timerEnabled: Boolean(task.timerEnabled),
+      timerDurationMinutes: String(
+        task.timerDurationSeconds
+          ? Math.max(1, Math.round(task.timerDurationSeconds / 60))
+          : Math.min(600, Math.max(1, task.estimatedMinutes || 25)),
+      ),
+      timerAlarmSound: resolveAlarmSound(task.timerAlarmSound ?? defaultAlarmSound),
     });
     setEditError(null);
   }
@@ -675,6 +921,7 @@ export function TasksView({
                   subjects={subjects}
                   error={createError}
                   todayIso={todayIso}
+                  alarmVolume={alarmVolume}
                   onChange={(nextDraft) => {
                     setNewTaskDraft(nextDraft);
                     if (createError) {
@@ -865,6 +1112,7 @@ export function TasksView({
                               subjects={subjects}
                               error={editError}
                               todayIso={todayIso}
+                              alarmVolume={alarmVolume}
                               onChange={(nextDraft) => {
                                 setEditDraft(nextDraft);
                                 if (editError) {
@@ -992,6 +1240,14 @@ export function TasksView({
                                     <Clock className="size-3.5 text-[var(--tone-info-text)]" />
                                     <span>{task.estimatedMinutes} min</span>
                                   </span>
+                                  {task.startTime && (
+                                    <Badge
+                                      variant="outline"
+                                      className="border-[var(--tone-info-border)] bg-[var(--tone-info-bg)]/60 font-mono text-[11px] font-medium text-[var(--tone-info-text)] tabular-nums"
+                                    >
+                                      Starts {task.startTime}
+                                    </Badge>
+                                  )}
                                   {task.category && (
                                     <Badge
                                       variant="outline"
@@ -1006,6 +1262,11 @@ export function TasksView({
                                     </span>
                                   )}
                                 </div>
+                                {task.description && (
+                                  <p className="text-xs leading-relaxed text-muted-foreground">
+                                    {task.description}
+                                  </p>
+                                )}
                               </div>
                             </div>
 
@@ -1072,6 +1333,25 @@ export function TasksView({
                             </div>
                           </div>
                         )}
+                        {!isEditing &&
+                          task.timerEnabled &&
+                          onStartOrResumeTimer &&
+                          onPauseTimer &&
+                          onResetTimer &&
+                          onRestartTimer && (
+                            <TaskTimerControls
+                              task={task}
+                              nowMs={nowMs}
+                              isAlarmRinging={ringingTaskId === task.id}
+                              defaultAlarmSound={defaultAlarmSound}
+                              onStartOrResume={onStartOrResumeTimer}
+                              onPause={onPauseTimer}
+                              onReset={onResetTimer}
+                              onRestart={onRestartTimer}
+                              onStopAlarm={onStopAlarm}
+                              onMarkComplete={onToggleTaskCompleted}
+                            />
+                          )}
                       </CardContent>
                     </Card>
                   );

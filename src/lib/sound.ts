@@ -1,4 +1,8 @@
-import type { SoundPreference, SoundThemeId } from '../types/study.ts';
+import type {
+  AlarmSoundId,
+  SoundPreference,
+  SoundThemeId,
+} from '../types/study.ts';
 
 export type SoundEffectKind =
   | 'click'
@@ -52,6 +56,69 @@ export const SOUND_THEMES: readonly SoundThemeDefinition[] = [
 export const DEFAULT_SOUND_THEME: SoundThemeId = 'minimal';
 export const DEFAULT_SOUND_VOLUME = 65;
 
+export const DEFAULT_ALARM_SOUND: AlarmSoundId = 'gentle-bell';
+export const DEFAULT_ALARM_VOLUME = 80;
+export const MAX_ALARM_PLAYBACK_DURATION_MS = 60_000;
+
+export interface AlarmSoundDefinition {
+  id: AlarmSoundId;
+  name: string;
+  description: string;
+}
+
+export const ALARM_SOUNDS: readonly AlarmSoundDefinition[] = [
+  {
+    id: 'gentle-bell',
+    name: 'Gentle Bell',
+    description: 'Warm resonant harmonic bell shimmer',
+  },
+  {
+    id: 'soft-chime',
+    name: 'Soft Chime',
+    description: 'Floating spa wind-chime arpeggio',
+  },
+  {
+    id: 'digital-beep',
+    name: 'Digital Beep',
+    description: 'Crisp triple-pulse quartz wristwatch beep',
+  },
+  {
+    id: 'classic-alarm',
+    name: 'Classic Alarm',
+    description: 'Energetic two-tone alternating alarm bell',
+  },
+  {
+    id: 'glass-bell',
+    name: 'Glass Bell',
+    description: 'Frosted Liquid Glass crystalline overtones',
+  },
+  {
+    id: 'piano-notes',
+    name: 'Piano Notes',
+    description: 'Warm acoustic felt-piano broken chord',
+  },
+  {
+    id: 'notification-pulse',
+    name: 'Notification Pulse',
+    description: 'Modern rising sonar alert pulses',
+  },
+  {
+    id: 'soft-morning-tone',
+    name: 'Soft Morning Tone',
+    description: 'Gradual sunrise major-pentatonic bloom',
+  },
+  {
+    id: 'futuristic-alert',
+    name: 'Futuristic Alert',
+    description: 'Sci-fi frequency-swept telemetry beacon',
+  },
+  {
+    id: 'calm-reminder',
+    name: 'Calm Reminder',
+    description: 'Meditative warm singing-bowl fifths',
+  },
+];
+
 export const DEFAULT_SOUND_PREFERENCE: SoundPreference = {
   enabled: false,
   welcomeDisabled: false,
@@ -91,6 +158,28 @@ let playedThisEntry = false;
 let lastWelcomePlayedMs = -Infinity;
 let lastClickPlayedMs = -Infinity;
 let activeEffectHandles: ActiveAudioHandle[] = [];
+let activeAlarmHandles: ActiveAudioHandle[] = [];
+let activeAlarmLoopTimer: number | null = null;
+let activeAlarmMaxTimer: number | null = null;
+
+export interface AlarmPlaybackState {
+  mode: 'idle' | 'preview' | 'alarm';
+  alarmId: AlarmSoundId | null;
+  taskId: string | null;
+}
+
+let alarmPlaybackState: AlarmPlaybackState = {
+  mode: 'idle',
+  alarmId: null,
+  taskId: null,
+};
+const alarmPlaybackListeners = new Set<() => void>();
+
+function notifyAlarmPlaybackListeners(): void {
+  for (const listener of alarmPlaybackListeners) {
+    listener();
+  }
+}
 
 function getAudioContextConstructor():
   | (new () => AudioContext)
@@ -149,6 +238,7 @@ export function shouldPlayWelcomeSound(
 }
 
 export function resetWelcomeSoundSessionForTests(): void {
+  stopAllAlarmPlayback();
   playedThisEntry = false;
   sharedAudioContext = null;
   lastWelcomePlayedMs = -Infinity;
@@ -1416,5 +1506,705 @@ export async function playSoundPreview(
     },
     effect,
     { bypassCooldown: true, bypassEnabled: true },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 10 Custom Task Timer Alarm Sounds & Looping Playback Controller
+// ---------------------------------------------------------------------------
+
+export function resolveAlarmSound(alarmId?: string | null): AlarmSoundId {
+  if (alarmId && ALARM_SOUNDS.some((item) => item.id === alarmId)) {
+    return alarmId as AlarmSoundId;
+  }
+  return DEFAULT_ALARM_SOUND;
+}
+
+export function resolveAlarmVolume(volume?: number): number {
+  if (typeof volume !== 'number' || !Number.isFinite(volume)) {
+    return DEFAULT_ALARM_VOLUME;
+  }
+  return Math.max(0, Math.min(100, Math.round(volume)));
+}
+
+export function isTimerAlarmEnabled(preference: SoundPreference): boolean {
+  return preference.alarmEnabled !== false;
+}
+
+export function shouldPlayTaskAlarm(preference: SoundPreference): boolean {
+  return (
+    isTimerAlarmEnabled(preference) &&
+    resolveAlarmVolume(preference.alarmVolume) > 0
+  );
+}
+
+export function getAlarmSoundDefinition(
+  alarmId?: string | null,
+): AlarmSoundDefinition {
+  const resolved = resolveAlarmSound(alarmId);
+  return (
+    ALARM_SOUNDS.find((item) => item.id === resolved) ?? ALARM_SOUNDS[0]
+  );
+}
+
+export interface AlarmSoundProfile {
+  cycleDurationMs: number;
+  steps: readonly SoundToneStep[];
+}
+
+export function getAlarmSoundProfile(alarmId: AlarmSoundId): AlarmSoundProfile {
+  const resolved = resolveAlarmSound(alarmId);
+
+  switch (resolved) {
+    case 'gentle-bell':
+      return {
+        cycleDurationMs: 1950,
+        steps: [
+          {
+            wave: 'sine',
+            freqStart: 739.99, // F#5 fundamental
+            freqEnd: 739.99,
+            delaySec: 0,
+            durationSec: 0.85,
+            gainPeak: 0.16,
+            attackSec: 0.014,
+          },
+          {
+            wave: 'sine',
+            freqStart: 1479.98, // octave bell shimmer
+            freqEnd: 1479.98,
+            delaySec: 0,
+            durationSec: 0.55,
+            gainPeak: 0.07,
+            attackSec: 0.01,
+          },
+          {
+            wave: 'sine',
+            freqStart: 2217.46, // bright partial transient
+            freqEnd: 2217.46,
+            delaySec: 0,
+            durationSec: 0.25,
+            gainPeak: 0.03,
+            attackSec: 0.008,
+          },
+          {
+            wave: 'sine',
+            freqStart: 987.77, // B5 second gentle ring
+            freqEnd: 987.77,
+            delaySec: 0.72,
+            durationSec: 0.88,
+            gainPeak: 0.13,
+            attackSec: 0.015,
+          },
+        ],
+      };
+
+    case 'soft-chime':
+      return {
+        cycleDurationMs: 2100,
+        steps: [
+          {
+            wave: 'sine',
+            freqStart: 523.25, // C5
+            freqEnd: 523.25,
+            delaySec: 0,
+            durationSec: 0.6,
+            gainPeak: 0.12,
+            attackSec: 0.025,
+          },
+          {
+            wave: 'triangle',
+            freqStart: 659.25, // E5
+            freqEnd: 659.25,
+            delaySec: 0.18,
+            durationSec: 0.62,
+            gainPeak: 0.11,
+            attackSec: 0.025,
+          },
+          {
+            wave: 'sine',
+            freqStart: 783.99, // G5
+            freqEnd: 783.99,
+            delaySec: 0.36,
+            durationSec: 0.65,
+            gainPeak: 0.12,
+            attackSec: 0.025,
+          },
+          {
+            wave: 'sine',
+            freqStart: 987.77, // B5
+            freqEnd: 987.77,
+            delaySec: 0.54,
+            durationSec: 0.72,
+            gainPeak: 0.11,
+            attackSec: 0.03,
+          },
+          {
+            wave: 'triangle',
+            freqStart: 1174.66, // D6
+            freqEnd: 1174.66,
+            delaySec: 0.74,
+            durationSec: 0.82,
+            gainPeak: 0.08,
+            attackSec: 0.03,
+          },
+        ],
+      };
+
+    case 'digital-beep':
+      return {
+        cycleDurationMs: 1450,
+        steps: [0, 0.13, 0.26, 0.62, 0.75, 0.88].map((delaySec) => ({
+          wave: 'square' as const,
+          freqStart: 2350,
+          freqEnd: 2350,
+          delaySec,
+          durationSec: 0.068,
+          gainPeak: 0.08,
+          attackSec: 0.004,
+        })),
+      };
+
+    case 'classic-alarm':
+      return {
+        cycleDurationMs: 1350,
+        steps: [
+          {
+            wave: 'sawtooth',
+            freqStart: 980,
+            freqEnd: 980,
+            delaySec: 0,
+            durationSec: 0.13,
+            gainPeak: 0.095,
+            attackSec: 0.006,
+          },
+          {
+            wave: 'square',
+            freqStart: 740,
+            freqEnd: 740,
+            delaySec: 0.14,
+            durationSec: 0.13,
+            gainPeak: 0.085,
+            attackSec: 0.006,
+          },
+          {
+            wave: 'sawtooth',
+            freqStart: 980,
+            freqEnd: 980,
+            delaySec: 0.28,
+            durationSec: 0.13,
+            gainPeak: 0.095,
+            attackSec: 0.006,
+          },
+          {
+            wave: 'square',
+            freqStart: 740,
+            freqEnd: 740,
+            delaySec: 0.42,
+            durationSec: 0.13,
+            gainPeak: 0.085,
+            attackSec: 0.006,
+          },
+          {
+            wave: 'sawtooth',
+            freqStart: 980,
+            freqEnd: 980,
+            delaySec: 0.56,
+            durationSec: 0.16,
+            gainPeak: 0.095,
+            attackSec: 0.006,
+          },
+        ],
+      };
+
+    case 'glass-bell':
+      return {
+        cycleDurationMs: 1900,
+        steps: [
+          {
+            wave: 'sine',
+            freqStart: 1760,
+            freqEnd: 1760,
+            delaySec: 0,
+            durationSec: 0.95,
+            gainPeak: 0.11,
+            attackSec: 0.005,
+          },
+          {
+            wave: 'sine',
+            freqStart: 2637.02,
+            freqEnd: 2637.02,
+            delaySec: 0,
+            durationSec: 0.68,
+            gainPeak: 0.065,
+            attackSec: 0.004,
+          },
+          {
+            wave: 'sine',
+            freqStart: 3951.07,
+            freqEnd: 3951.07,
+            delaySec: 0.01,
+            durationSec: 0.4,
+            gainPeak: 0.032,
+            attackSec: 0.004,
+          },
+          {
+            wave: 'sine',
+            freqStart: 2093,
+            freqEnd: 2093,
+            delaySec: 0.52,
+            durationSec: 0.9,
+            gainPeak: 0.1,
+            attackSec: 0.005,
+          },
+          {
+            wave: 'sine',
+            freqStart: 3135.96,
+            freqEnd: 3135.96,
+            delaySec: 0.52,
+            durationSec: 0.55,
+            gainPeak: 0.05,
+            attackSec: 0.004,
+          },
+        ],
+      };
+
+    case 'piano-notes':
+      return {
+        cycleDurationMs: 2050,
+        steps: [
+          {
+            wave: 'triangle',
+            freqStart: 261.63, // C4
+            freqEnd: 261.63,
+            delaySec: 0,
+            durationSec: 0.62,
+            gainPeak: 0.15,
+            attackSec: 0.009,
+          },
+          {
+            wave: 'sine',
+            freqStart: 523.25,
+            freqEnd: 523.25,
+            delaySec: 0,
+            durationSec: 0.48,
+            gainPeak: 0.07,
+            attackSec: 0.008,
+          },
+          {
+            wave: 'triangle',
+            freqStart: 329.63, // E4
+            freqEnd: 329.63,
+            delaySec: 0.24,
+            durationSec: 0.58,
+            gainPeak: 0.14,
+            attackSec: 0.009,
+          },
+          {
+            wave: 'triangle',
+            freqStart: 392.0, // G4
+            freqEnd: 392.0,
+            delaySec: 0.48,
+            durationSec: 0.62,
+            gainPeak: 0.14,
+            attackSec: 0.009,
+          },
+          {
+            wave: 'triangle',
+            freqStart: 523.25, // C5 resolution
+            freqEnd: 523.25,
+            delaySec: 0.76,
+            durationSec: 0.86,
+            gainPeak: 0.15,
+            attackSec: 0.01,
+          },
+          {
+            wave: 'sine',
+            freqStart: 659.25, // E5 warm octave bloom
+            freqEnd: 659.25,
+            delaySec: 0.76,
+            durationSec: 0.75,
+            gainPeak: 0.07,
+            attackSec: 0.012,
+          },
+        ],
+      };
+
+    case 'notification-pulse':
+      return {
+        cycleDurationMs: 1650,
+        steps: [
+          {
+            wave: 'sine',
+            freqStart: 440,
+            freqEnd: 659.25,
+            delaySec: 0,
+            durationSec: 0.24,
+            gainPeak: 0.14,
+            attackSec: 0.018,
+          },
+          {
+            wave: 'sine',
+            freqStart: 659.25,
+            freqEnd: 880,
+            delaySec: 0.34,
+            durationSec: 0.22,
+            gainPeak: 0.15,
+            attackSec: 0.015,
+          },
+          {
+            wave: 'triangle',
+            freqStart: 880,
+            freqEnd: 880,
+            delaySec: 0.66,
+            durationSec: 0.26,
+            gainPeak: 0.11,
+            attackSec: 0.016,
+          },
+        ],
+      };
+
+    case 'soft-morning-tone':
+      return {
+        cycleDurationMs: 2350,
+        steps: [
+          {
+            wave: 'sine',
+            freqStart: 293.66, // D4
+            freqEnd: 293.66,
+            delaySec: 0,
+            durationSec: 0.78,
+            gainPeak: 0.12,
+            attackSec: 0.06,
+          },
+          {
+            wave: 'sine',
+            freqStart: 369.99, // F#4
+            freqEnd: 369.99,
+            delaySec: 0.24,
+            durationSec: 0.78,
+            gainPeak: 0.12,
+            attackSec: 0.06,
+          },
+          {
+            wave: 'sine',
+            freqStart: 440.0, // A4
+            freqEnd: 440.0,
+            delaySec: 0.48,
+            durationSec: 0.82,
+            gainPeak: 0.13,
+            attackSec: 0.06,
+          },
+          {
+            wave: 'sine',
+            freqStart: 587.33, // D5
+            freqEnd: 587.33,
+            delaySec: 0.74,
+            durationSec: 0.92,
+            gainPeak: 0.14,
+            attackSec: 0.065,
+          },
+          {
+            wave: 'triangle',
+            freqStart: 739.99, // F#5 sunrise glow
+            freqEnd: 739.99,
+            delaySec: 1.02,
+            durationSec: 0.95,
+            gainPeak: 0.08,
+            attackSec: 0.065,
+          },
+        ],
+      };
+
+    case 'futuristic-alert':
+      return {
+        cycleDurationMs: 1750,
+        steps: [
+          {
+            wave: 'triangle',
+            freqStart: 420,
+            freqEnd: 1260,
+            delaySec: 0,
+            durationSec: 0.22,
+            gainPeak: 0.13,
+            attackSec: 0.01,
+          },
+          {
+            wave: 'sine',
+            freqStart: 1180,
+            freqEnd: 1180,
+            delaySec: 0.26,
+            durationSec: 0.22,
+            gainPeak: 0.12,
+            attackSec: 0.008,
+          },
+          {
+            wave: 'sine',
+            freqStart: 1770,
+            freqEnd: 1770,
+            delaySec: 0.26,
+            durationSec: 0.22,
+            gainPeak: 0.06,
+            attackSec: 0.008,
+          },
+          {
+            wave: 'sawtooth',
+            freqStart: 1020,
+            freqEnd: 540,
+            delaySec: 0.58,
+            durationSec: 0.26,
+            gainPeak: 0.075,
+            attackSec: 0.01,
+          },
+        ],
+      };
+
+    case 'calm-reminder':
+      return {
+        cycleDurationMs: 2300,
+        steps: [
+          {
+            wave: 'sine',
+            freqStart: 392.0, // G4 singing bowl root
+            freqEnd: 392.0,
+            delaySec: 0,
+            durationSec: 1.15,
+            gainPeak: 0.13,
+            attackSec: 0.08,
+          },
+          {
+            wave: 'sine',
+            freqStart: 587.33, // D5 warm fifth
+            freqEnd: 587.33,
+            delaySec: 0.04,
+            durationSec: 1.05,
+            gainPeak: 0.09,
+            attackSec: 0.08,
+          },
+          {
+            wave: 'sine',
+            freqStart: 783.99, // G5 gentle breath overtone
+            freqEnd: 783.99,
+            delaySec: 0.85,
+            durationSec: 1.05,
+            gainPeak: 0.095,
+            attackSec: 0.07,
+          },
+        ],
+      };
+  }
+}
+
+function clearAlarmTimers(): void {
+  if (typeof window !== 'undefined') {
+    if (activeAlarmLoopTimer !== null) {
+      window.clearInterval(activeAlarmLoopTimer);
+      activeAlarmLoopTimer = null;
+    }
+    if (activeAlarmMaxTimer !== null) {
+      window.clearTimeout(activeAlarmMaxTimer);
+      activeAlarmMaxTimer = null;
+    }
+  }
+}
+
+function stopActiveAlarmHandles(ctx: AudioContext | null): void {
+  for (const handle of activeAlarmHandles) {
+    try {
+      if (ctx) {
+        handle.gain.gain.cancelScheduledValues(ctx.currentTime);
+        handle.gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      }
+    } catch {
+      // Ignore cleanup errors
+    }
+    try {
+      if (ctx) {
+        handle.osc.stop(ctx.currentTime + 0.005);
+      } else {
+        handle.osc.stop();
+      }
+    } catch {
+      // Ignore if already stopped
+    }
+  }
+  activeAlarmHandles = [];
+}
+
+function scheduleAlarmPattern(
+  ctx: AudioContext,
+  steps: readonly SoundToneStep[],
+  volumeScale: number,
+): void {
+  stopActiveAlarmHandles(ctx);
+  const now = ctx.currentTime;
+  const spawned: ActiveAudioHandle[] = [];
+
+  for (const step of steps) {
+    const t0 = now + step.delaySec;
+    const tEnd = t0 + step.durationSec;
+
+    const osc = ctx.createOscillator();
+    osc.type = step.wave;
+    osc.frequency.setValueAtTime(step.freqStart, t0);
+    if (step.freqEnd !== step.freqStart) {
+      osc.frequency.exponentialRampToValueAtTime(
+        Math.max(40, step.freqEnd),
+        tEnd,
+      );
+    }
+
+    const peak = Math.max(0.0002, step.gainPeak * volumeScale);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(peak, t0 + step.attackSec);
+    gain.gain.exponentialRampToValueAtTime(0.0001, tEnd);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(t0);
+    osc.stop(tEnd + 0.01);
+    spawned.push({ osc, gain });
+  }
+
+  activeAlarmHandles = spawned;
+}
+
+export function getAlarmPlaybackState(): AlarmPlaybackState {
+  return alarmPlaybackState;
+}
+
+export function subscribeAlarmPlaybackState(
+  listener: () => void,
+): () => void {
+  alarmPlaybackListeners.add(listener);
+  return () => {
+    alarmPlaybackListeners.delete(listener);
+  };
+}
+
+export function stopAllAlarmPlayback(): void {
+  clearAlarmTimers();
+  stopActiveAlarmHandles(sharedAudioContext);
+  if (
+    alarmPlaybackState.mode !== 'idle' ||
+    alarmPlaybackState.alarmId !== null ||
+    alarmPlaybackState.taskId !== null
+  ) {
+    alarmPlaybackState = { mode: 'idle', alarmId: null, taskId: null };
+    notifyAlarmPlaybackListeners();
+  }
+}
+
+export function stopAlarmPreview(): void {
+  if (alarmPlaybackState.mode === 'preview') {
+    stopAllAlarmPlayback();
+  }
+}
+
+export function stopTaskAlarm(): void {
+  stopAllAlarmPlayback();
+}
+
+async function startLoopingAlarm(
+  alarmId: AlarmSoundId,
+  volume: number,
+  mode: 'preview' | 'alarm',
+  taskId: string | null,
+  maxDurationMs: number,
+): Promise<WelcomePlaybackResult> {
+  const effectiveVolume = resolveAlarmVolume(volume);
+  const volumeScale = volumeToGainScale(effectiveVolume);
+  if (volumeScale <= 0) {
+    return { status: 'skipped' };
+  }
+
+  const ctx = getOrCreateAudioContext();
+  if (!ctx) {
+    return { status: 'unsupported' };
+  }
+
+  stopAllAlarmPlayback();
+
+  try {
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
+    if ((ctx.state as string) !== 'running') {
+      return { status: 'blocked' };
+    }
+
+    const profile = getAlarmSoundProfile(alarmId);
+    scheduleAlarmPattern(ctx, profile.steps, volumeScale);
+
+    alarmPlaybackState = {
+      mode,
+      alarmId: resolveAlarmSound(alarmId),
+      taskId,
+    };
+    notifyAlarmPlaybackListeners();
+
+    if (typeof window !== 'undefined') {
+      activeAlarmLoopTimer = window.setInterval(() => {
+        if (!sharedAudioContext || (sharedAudioContext.state as string) !== 'running') {
+          return;
+        }
+        scheduleAlarmPattern(sharedAudioContext, profile.steps, volumeScale);
+      }, profile.cycleDurationMs);
+
+      const safeCap = Math.max(1000, Math.min(MAX_ALARM_PLAYBACK_DURATION_MS, maxDurationMs));
+      activeAlarmMaxTimer = window.setTimeout(() => {
+        stopAllAlarmPlayback();
+      }, safeCap);
+    }
+
+    return { status: 'played' };
+  } catch {
+    stopAllAlarmPlayback();
+    return { status: 'blocked' };
+  }
+}
+
+/**
+ * Plays a live preview of one of the 10 alarm sounds (loops briefly up to 10s
+ * or until the user clicks Stop Preview).
+ */
+export async function playAlarmPreview(
+  alarmId: AlarmSoundId,
+  volume = DEFAULT_ALARM_VOLUME,
+  options?: { maxDurationMs?: number },
+): Promise<WelcomePlaybackResult> {
+  const effectiveVolume = resolveAlarmVolume(volume);
+  return startLoopingAlarm(
+    resolveAlarmSound(alarmId),
+    effectiveVolume > 0 ? effectiveVolume : DEFAULT_ALARM_VOLUME,
+    'preview',
+    null,
+    options?.maxDurationMs ?? 10_000,
+  );
+}
+
+/**
+ * Plays the selected alarm sound continuously until the user stops it or the
+ * safety maximum duration (60s) is reached. Respects global alarm ON/OFF and
+ * independent alarm volume, and is NOT disabled when ordinary UI click sounds are OFF.
+ */
+export async function playTaskAlarm(
+  alarmId: AlarmSoundId,
+  preference: SoundPreference,
+  taskId?: string,
+  options?: { maxDurationMs?: number },
+): Promise<WelcomePlaybackResult> {
+  if (!shouldPlayTaskAlarm(preference)) {
+    return { status: 'skipped' };
+  }
+  const effectiveVolume = resolveAlarmVolume(preference.alarmVolume);
+  return startLoopingAlarm(
+    resolveAlarmSound(alarmId),
+    effectiveVolume,
+    'alarm',
+    taskId ?? null,
+    options?.maxDurationMs ?? MAX_ALARM_PLAYBACK_DURATION_MS,
   );
 }

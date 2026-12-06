@@ -11,6 +11,10 @@ import { LogoIntroOverlay } from '@/components/intro/LogoIntroOverlay';
 import { AppShell } from '@/components/layout/AppShell';
 import type { LiquidGlassOrbState } from '@/components/liquid-glass-orb';
 import { AchievementUnlockBanner } from '@/components/rewards/AchievementUnlockBanner';
+import {
+  FloatingTaskTimerPill,
+  TimerCompletionModal,
+} from '@/components/tasks/TimerCompletionModal';
 import { SettingsModal } from '@/components/theme/SettingsModal';
 import { AcademicPerformanceView } from '@/components/views/AcademicPerformanceView';
 import { AnalyticsView } from '@/components/views/AnalyticsView';
@@ -75,9 +79,14 @@ import {
   XP_VALUES,
 } from '@/lib/rewards';
 import {
+  getAlarmPlaybackState,
   playRewardUnlockSound,
+  playTaskAlarm,
   playWelcomeSound,
+  resolveAlarmSound,
   shouldPlayWelcomeSound,
+  stopTaskAlarm,
+  subscribeAlarmPlaybackState,
 } from '@/lib/sound';
 import {
   loadAcademicPreferences,
@@ -125,7 +134,12 @@ import { applyThemeToDocument } from '@/lib/theme';
 import { recordTopicRevision, toggleTopicCompleted } from '@/lib/subjects';
 import {
   getTodayIsoDate,
+  pauseTaskTimer,
   postponeTaskByDays,
+  reconcileExpiredRunningTimers,
+  resetTaskTimer,
+  restartTaskTimer,
+  startOrResumeTaskTimer,
   toggleTaskCompleted,
 } from '@/lib/tasks';
 import type {
@@ -293,6 +307,12 @@ export function App() {
   } | null>(null);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [orbState, setOrbState] = useState<LiquidGlassOrbState>('idle');
+  const [timerNowMs, setTimerNowMs] = useState(() => Date.now());
+  const [completedTimerQueue, setCompletedTimerQueue] = useState<string[]>([]);
+  const [ringingTaskId, setRingingTaskId] = useState<string | null>(null);
+  const handledCompletionKeysRef = useRef<Set<string>>(new Set());
+  const soundPrefsRef = useRef(soundPrefs);
+  soundPrefsRef.current = soundPrefs;
   const orbTimersRef = useRef<number[]>([]);
   const lastSyncedSignatureRef = useRef<string | null>(null);
   const skipNextCloudSyncRef = useRef(true);
@@ -552,12 +572,16 @@ export function App() {
       }
     }
 
+    const baseWs = dbRes.workspace;
+
     if (dbRes.settings) {
       applyThemeToDocument(dbRes.settings.theme);
       setTheme(dbRes.settings.theme);
       saveThemePreference(dbRes.settings.theme);
 
+      const currentSound = baseWs?.soundPrefs ?? loadSoundPreference();
       const nextSound: SoundPreference = {
+        ...currentSound,
         enabled: dbRes.settings.soundEnabled,
         welcomeDisabled: dbRes.settings.welcomeDisabled,
       };
@@ -575,12 +599,39 @@ export function App() {
         saveIntroPreference(nextIntro);
         return nextIntro;
       });
+    } else if (baseWs?.soundPrefs) {
+      setSoundPrefs(baseWs.soundPrefs);
+      saveSoundPreference(baseWs.soundPrefs);
     }
 
-    const baseWs = dbRes.workspace;
+    const richTaskById = new Map<string, AcademicTask>();
+    for (const localT of loadTasks(session.user.id)) {
+      richTaskById.set(localT.id, localT);
+    }
+    for (const wsT of baseWs?.tasks ?? []) {
+      richTaskById.set(wsT.id, wsT);
+    }
     const resolvedTasks =
       dbRes.tasks && dbRes.tasks.length > 0
-        ? dbRes.tasks
+        ? dbRes.tasks.map((dbTask) => {
+            const rich = richTaskById.get(dbTask.id);
+            if (!rich) return dbTask;
+            return {
+              ...dbTask,
+              description: dbTask.description ?? rich.description,
+              startTime: dbTask.startTime ?? rich.startTime,
+              timerEnabled: dbTask.timerEnabled ?? rich.timerEnabled,
+              timerDurationSeconds:
+                dbTask.timerDurationSeconds ?? rich.timerDurationSeconds,
+              timerRemainingSeconds:
+                dbTask.timerRemainingSeconds ?? rich.timerRemainingSeconds,
+              timerStatus: dbTask.timerStatus ?? rich.timerStatus,
+              timerStartedAt: dbTask.timerStartedAt ?? rich.timerStartedAt,
+              timerCompletedAt:
+                dbTask.timerCompletedAt ?? rich.timerCompletedAt,
+              timerAlarmSound: dbTask.timerAlarmSound ?? rich.timerAlarmSound,
+            };
+          })
         : (baseWs?.tasks ?? loadTasks(session.user.id));
     const resolvedSessions =
       dbRes.sessions && dbRes.sessions.length > 0
@@ -794,6 +845,7 @@ export function App() {
       rewards,
       goals,
       theme,
+      soundPrefs,
       updatedAt: new Date().toISOString(),
     };
     const nextSignature = buildWorkspaceSignature(currentSnapshot);
@@ -837,6 +889,7 @@ export function App() {
     rewards,
     goals,
     theme,
+    soundPrefs,
   ]);
 
   useEffect(() => clearOrbTimers, [clearOrbTimers]);
@@ -1162,6 +1215,7 @@ export function App() {
         rewards,
         goals,
         theme,
+        soundPrefs,
         updatedAt: new Date().toISOString(),
       };
     const merged = mergeGuestWorkspaceIntoAccount({
@@ -1328,6 +1382,14 @@ export function App() {
   function handleUpdateTasks(nextTasks: AcademicTask[]) {
     const nextIds = new Set(nextTasks.map((t) => t.id));
     const removedIds = tasks.filter((t) => !nextIds.has(t.id)).map((t) => t.id);
+    if (removedIds.length > 0) {
+      if (ringingTaskId && removedIds.includes(ringingTaskId)) {
+        stopTaskAlarm();
+      }
+      setCompletedTimerQueue((prev) =>
+        prev.filter((id) => !removedIds.includes(id)),
+      );
+    }
 
     setTasks(nextTasks);
     const savedTasks = saveTasks(nextTasks, activeScopeUserId);
@@ -1404,6 +1466,129 @@ export function App() {
     const res = postponeTaskByDays(tasks, taskId, 1);
     if (!res.ok) return;
     handleUpdateTasks(res.tasks);
+  }
+
+  // Subscribe to Web Audio alarm playback state so ringing badges stay synchronized
+  useEffect(() => {
+    return subscribeAlarmPlaybackState(() => {
+      const state = getAlarmPlaybackState();
+      setRingingTaskId(state.mode === 'alarm' ? state.taskId : null);
+    });
+  }, []);
+
+  // Reconcile running timers continuously via wall-clock elapsed time (survives navigation & reloads)
+  const hasRunningTaskTimer = useMemo(
+    () => tasks.some((t) => Boolean(t.timerEnabled) && t.timerStatus === 'running'),
+    [tasks],
+  );
+
+  useEffect(() => {
+    function tick() {
+      const now = Date.now();
+      setTimerNowMs(now);
+      setTasks((prevTasks) => {
+        const reconciled = reconcileExpiredRunningTimers(prevTasks, now);
+        if (reconciled.expiredTaskIds.length === 0) {
+          return prevTasks;
+        }
+        saveTasks(reconciled.tasks, activeScopeUserId);
+
+        const newlyFinishedIds: string[] = [];
+        for (const expiredId of reconciled.expiredTaskIds) {
+          const finishedTask = reconciled.tasks.find((t) => t.id === expiredId);
+          if (!finishedTask) continue;
+          const completionKey = `${finishedTask.id}:${finishedTask.timerCompletedAt ?? ''}`;
+          if (!handledCompletionKeysRef.current.has(completionKey)) {
+            handledCompletionKeysRef.current.add(completionKey);
+            newlyFinishedIds.push(finishedTask.id);
+          }
+        }
+
+        if (newlyFinishedIds.length > 0) {
+          const primaryTask = reconciled.tasks.find(
+            (t) => t.id === newlyFinishedIds[0],
+          );
+          if (primaryTask) {
+            const prefs = soundPrefsRef.current;
+            const alarmId = resolveAlarmSound(
+              primaryTask.timerAlarmSound ?? prefs.alarmSound,
+            );
+            void playTaskAlarm(alarmId, prefs, primaryTask.id);
+          }
+          setCompletedTimerQueue((prevQ) => [
+            ...prevQ.filter((id) => !newlyFinishedIds.includes(id)),
+            ...newlyFinishedIds,
+          ]);
+        }
+
+        return reconciled.tasks;
+      });
+    }
+
+    tick();
+    if (!hasRunningTaskTimer) {
+      return;
+    }
+    const intervalId = window.setInterval(tick, 250);
+    return () => window.clearInterval(intervalId);
+  }, [hasRunningTaskTimer, activeScopeUserId]);
+
+  function handleStartOrResumeTimer(taskId: string) {
+    if (ringingTaskId === taskId) {
+      stopTaskAlarm();
+    }
+    setCompletedTimerQueue((prev) => prev.filter((id) => id !== taskId));
+    const now = Date.now();
+    setTimerNowMs(now);
+    const nextTasks = startOrResumeTaskTimer(tasks, taskId, now);
+    setTasks(nextTasks);
+    recordPersistenceResult(saveTasks(nextTasks, activeScopeUserId));
+  }
+
+  function handlePauseTimer(taskId: string) {
+    const now = Date.now();
+    setTimerNowMs(now);
+    const nextTasks = pauseTaskTimer(tasks, taskId, now);
+    setTasks(nextTasks);
+    recordPersistenceResult(saveTasks(nextTasks, activeScopeUserId));
+  }
+
+  function handleResetTimer(taskId: string) {
+    if (ringingTaskId === taskId) {
+      stopTaskAlarm();
+    }
+    setCompletedTimerQueue((prev) => prev.filter((id) => id !== taskId));
+    const nextTasks = resetTaskTimer(tasks, taskId);
+    setTasks(nextTasks);
+    recordPersistenceResult(saveTasks(nextTasks, activeScopeUserId));
+  }
+
+  function handleRestartTimer(taskId: string) {
+    stopTaskAlarm();
+    setCompletedTimerQueue((prev) => prev.filter((id) => id !== taskId));
+    const now = Date.now();
+    setTimerNowMs(now);
+    const nextTasks = restartTaskTimer(tasks, taskId, now);
+    setTasks(nextTasks);
+    recordPersistenceResult(saveTasks(nextTasks, activeScopeUserId));
+  }
+
+  function handleStopTimerAlarm() {
+    stopTaskAlarm();
+  }
+
+  function handleDismissCompletedTimer() {
+    stopTaskAlarm();
+    setCompletedTimerQueue((prev) => prev.slice(1));
+  }
+
+  function handleMarkTaskCompleteFromTimerModal(taskId: string) {
+    stopTaskAlarm();
+    setCompletedTimerQueue((prev) => prev.filter((id) => id !== taskId));
+    const target = tasks.find((t) => t.id === taskId);
+    if (target && !target.completed) {
+      handleToggleTaskCompleted(taskId);
+    }
   }
 
   function handleLogStudySession(input: {
@@ -2113,6 +2298,14 @@ export function App() {
                 onToggleTaskCompleted={handleToggleTaskCompleted}
                 onPostponeTask={handlePostponeTask}
                 onNavigate={handleNavigate}
+                nowMs={timerNowMs}
+                soundPrefs={soundPrefs}
+                ringingTaskId={ringingTaskId}
+                onStartOrResumeTimer={handleStartOrResumeTimer}
+                onPauseTimer={handlePauseTimer}
+                onResetTimer={handleResetTimer}
+                onRestartTimer={handleRestartTimer}
+                onStopAlarm={handleStopTimerAlarm}
               />
             )}
             {activeView === 'plan' && (
@@ -2235,6 +2428,47 @@ export function App() {
         isIosSafari={isIosSafariBrowser()}
         onInstallApp={handleInstallApp}
       />
+
+      {entryStage === 'app' && activeView !== 'tasks' && (
+        <FloatingTaskTimerPill
+          task={
+            tasks.find(
+              (t) => Boolean(t.timerEnabled) && t.timerStatus === 'running',
+            ) ??
+            tasks.find(
+              (t) => Boolean(t.timerEnabled) && t.timerStatus === 'paused',
+            ) ??
+            null
+          }
+          nowMs={timerNowMs}
+          onPause={handlePauseTimer}
+          onResume={handleStartOrResumeTimer}
+          onOpenTasks={() => handleNavigate('tasks')}
+        />
+      )}
+
+      {(() => {
+        const completedTask =
+          completedTimerQueue.length > 0
+            ? (tasks.find((t) => t.id === completedTimerQueue[0]) ?? null)
+            : null;
+        if (!completedTask) return null;
+        const completedSubject = subjects.find(
+          (s) => s.id === completedTask.subjectId,
+        )?.name;
+        return (
+          <TimerCompletionModal
+            task={completedTask}
+            subjectName={completedSubject}
+            alarmRinging={ringingTaskId === completedTask.id}
+            defaultAlarmSound={soundPrefs.alarmSound}
+            onStopAlarm={handleStopTimerAlarm}
+            onRestartTimer={handleRestartTimer}
+            onMarkTaskComplete={handleMarkTaskCompleteFromTimerModal}
+            onDismiss={handleDismissCompletedTimer}
+          />
+        );
+      })()}
     </>
   );
 }

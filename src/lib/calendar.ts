@@ -531,10 +531,12 @@ export function buildCalendarFeed(params: {
       source: 'task',
       sourceId: task.id,
       title: task.title,
-      description: `${task.type}${task.category ? ` · ${task.category}` : ''} · ${task.estimatedMinutes} min estimated`,
+      description:
+        task.description?.trim() ||
+        `${task.type}${task.category ? ` · ${task.category}` : ''} · ${task.estimatedMinutes} min estimated`,
       subjectName,
       date: task.dueDate,
-      startTime: null,
+      startTime: task.startTime ?? null,
       endTime: null,
       category: mapTaskTypeToCalendarCategory(task.type),
       priority: task.importance,

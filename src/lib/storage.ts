@@ -5,6 +5,7 @@ import type {
   AcademicTask,
   AchievementId,
   AchievementUnlock,
+  AlarmSoundId,
   AssignmentRecord,
   CalendarEventCategory,
   CalendarEventRecord,
@@ -26,6 +27,7 @@ import type {
   StudySessionKind,
   StudySessionRecord,
   Subject,
+  TaskTimerStatus,
   TaskType,
   ThemeId,
   Topic,
@@ -298,6 +300,17 @@ export function loadTasks(scopeUserId?: string | null): AcademicTask[] {
     if (typeof item.category === 'string' && item.category.trim().length > 0) {
       task.category = item.category;
     }
+    if (typeof item.description === 'string' && item.description.trim().length > 0) {
+      task.description = item.description.trim();
+    }
+    if (
+      typeof item.startTime === 'string' &&
+      /^\d{2}:\d{2}$/.test(item.startTime.trim())
+    ) {
+      task.startTime = item.startTime.trim();
+    } else if (item.startTime === null) {
+      task.startTime = null;
+    }
     if (typeof item.createdAt === 'string' && item.createdAt.trim().length > 0) {
       task.createdAt = item.createdAt;
     }
@@ -311,6 +324,48 @@ export function loadTasks(scopeUserId?: string | null): AcademicTask[] {
       item.postponedCount >= 0
     ) {
       task.postponedCount = Math.floor(item.postponedCount);
+    }
+    if (typeof item.timerEnabled === 'boolean') {
+      task.timerEnabled = item.timerEnabled;
+    }
+    if (
+      typeof item.timerDurationSeconds === 'number' &&
+      Number.isFinite(item.timerDurationSeconds) &&
+      item.timerDurationSeconds > 0
+    ) {
+      task.timerDurationSeconds = Math.round(item.timerDurationSeconds);
+    }
+    if (
+      typeof item.timerRemainingSeconds === 'number' &&
+      Number.isFinite(item.timerRemainingSeconds) &&
+      item.timerRemainingSeconds >= 0
+    ) {
+      task.timerRemainingSeconds = Math.round(item.timerRemainingSeconds);
+    }
+    if (
+      item.timerStatus === 'idle' ||
+      item.timerStatus === 'running' ||
+      item.timerStatus === 'paused' ||
+      item.timerStatus === 'completed'
+    ) {
+      task.timerStatus = item.timerStatus as TaskTimerStatus;
+    }
+    if (
+      typeof item.timerStartedAt === 'number' &&
+      Number.isFinite(item.timerStartedAt)
+    ) {
+      task.timerStartedAt = item.timerStartedAt;
+    } else if (item.timerStartedAt === null) {
+      task.timerStartedAt = null;
+    }
+    if (
+      typeof item.timerCompletedAt === 'string' ||
+      item.timerCompletedAt === null
+    ) {
+      task.timerCompletedAt = item.timerCompletedAt;
+    }
+    if (VALID_ALARM_SOUNDS.includes(item.timerAlarmSound as AlarmSoundId)) {
+      task.timerAlarmSound = item.timerAlarmSound as AlarmSoundId;
     }
     tasks.push(task);
   }
@@ -545,6 +600,19 @@ const VALID_SOUND_THEMES: readonly SoundThemeId[] = [
   'digital',
 ];
 
+const VALID_ALARM_SOUNDS: readonly AlarmSoundId[] = [
+  'gentle-bell',
+  'soft-chime',
+  'digital-beep',
+  'classic-alarm',
+  'glass-bell',
+  'piano-notes',
+  'notification-pulse',
+  'soft-morning-tone',
+  'futuristic-alert',
+  'calm-reminder',
+];
+
 export function loadSoundPreference(): SoundPreference {
   const data = safeReadJson<unknown>(
     STORAGE_KEYS.sound,
@@ -564,7 +632,7 @@ export function loadSoundPreference(): SoundPreference {
       ? Math.max(0, Math.min(100, Math.round(rawVol)))
       : INITIAL_SOUND_PREFERENCE.volume;
 
-  return {
+  const next: SoundPreference = {
     enabled:
       typeof data.enabled === 'boolean'
         ? data.enabled
@@ -576,6 +644,18 @@ export function loadSoundPreference(): SoundPreference {
     theme,
     volume,
   };
+
+  if (typeof data.alarmEnabled === 'boolean') {
+    next.alarmEnabled = data.alarmEnabled;
+  }
+  if (VALID_ALARM_SOUNDS.includes(data.alarmSound as AlarmSoundId)) {
+    next.alarmSound = data.alarmSound as AlarmSoundId;
+  }
+  if (typeof data.alarmVolume === 'number' && Number.isFinite(data.alarmVolume)) {
+    next.alarmVolume = Math.max(0, Math.min(100, Math.round(data.alarmVolume)));
+  }
+
+  return next;
 }
 
 export function saveSoundPreference(pref: SoundPreference): boolean {

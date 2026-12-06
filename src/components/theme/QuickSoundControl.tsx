@@ -8,21 +8,27 @@ import {
 import { createPortal } from 'react-dom';
 import {
   ArrowUpRight,
+  Bell,
+  BellOff,
   Check,
   Play,
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { AlarmSoundSelector } from '@/components/tasks/AlarmSoundSelector';
 import { triggerUiSound } from '@/hooks/useButtonClickSound';
 import {
   DEFAULT_SOUND_VOLUME,
+  isTimerAlarmEnabled,
   playSoundPreview,
+  resolveAlarmSound,
+  resolveAlarmVolume,
   resolveSoundTheme,
   resolveSoundVolume,
   SOUND_THEMES,
 } from '@/lib/sound';
 import { cn } from '@/lib/utils';
-import type { SoundPreference, SoundThemeId } from '@/types/study';
+import type { AlarmSoundId, SoundPreference, SoundThemeId } from '@/types/study';
 
 interface SoundSettingsControlsProps {
   soundPrefs: SoundPreference;
@@ -44,6 +50,9 @@ export function SoundSettingsControls({
 }: SoundSettingsControlsProps) {
   const activeTheme = resolveSoundTheme(soundPrefs.theme);
   const activeVolume = resolveSoundVolume(soundPrefs.volume);
+  const activeAlarmEnabled = isTimerAlarmEnabled(soundPrefs);
+  const activeAlarmSound = resolveAlarmSound(soundPrefs.alarmSound);
+  const activeAlarmVolume = resolveAlarmVolume(soundPrefs.alarmVolume);
   const [savedNotice, setSavedNotice] = useState(false);
   const [previewingTheme, setPreviewingTheme] = useState<SoundThemeId | null>(
     null,
@@ -111,6 +120,36 @@ export function SoundSettingsControls({
       ...soundPrefs,
       theme: activeTheme,
       volume: clamped,
+    });
+  }
+
+  function handleToggleAlarmEnabled() {
+    onUpdateSoundPrefs({
+      ...soundPrefs,
+      alarmEnabled: !activeAlarmEnabled,
+      alarmSound: activeAlarmSound,
+      alarmVolume: activeAlarmVolume,
+    });
+    setSavedNotice(true);
+  }
+
+  function handleSelectAlarmSound(nextAlarm: AlarmSoundId) {
+    onUpdateSoundPrefs({
+      ...soundPrefs,
+      alarmEnabled: activeAlarmEnabled,
+      alarmSound: nextAlarm,
+      alarmVolume: activeAlarmVolume,
+    });
+    setSavedNotice(true);
+  }
+
+  function handleAlarmVolumeChange(nextVol: number) {
+    const clamped = Math.max(0, Math.min(100, Math.round(nextVol)));
+    onUpdateSoundPrefs({
+      ...soundPrefs,
+      alarmEnabled: activeAlarmEnabled,
+      alarmSound: activeAlarmSound,
+      alarmVolume: clamped,
     });
   }
 
@@ -309,6 +348,83 @@ export function SoundSettingsControls({
         />
       </div>
 
+      {/* Task Timer Alarm Integration */}
+      <div className="space-y-3 border-t border-border pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-semibold text-foreground">
+              Task Timer Alarms
+            </p>
+            {!compact && (
+              <p className="text-[11px] text-muted-foreground">
+                Enabled task timers ring independently of UI click sounds; turn off here to mute alarms globally.
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            data-sound-effect="false"
+            onClick={handleToggleAlarmEnabled}
+            aria-pressed={activeAlarmEnabled}
+            className={cn(
+              'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition-colors',
+              activeAlarmEnabled
+                ? 'border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-[var(--tone-info-text)]'
+                : 'border-border bg-card text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {activeAlarmEnabled ? (
+              <>
+                <Bell className="size-3.5" />
+                <span>Alarms ON</span>
+              </>
+            ) : (
+              <>
+                <BellOff className="size-3.5" />
+                <span>Alarms OFF</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Independent Alarm Volume Slider */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-[11px]">
+            <label
+              htmlFor={
+                compact ? 'quick-alarm-volume' : 'settings-alarm-volume'
+              }
+              className="font-medium text-muted-foreground"
+            >
+              Alarm Volume
+            </label>
+            <span className="font-mono font-medium text-foreground tabular-nums">
+              {activeAlarmVolume}%
+            </span>
+          </div>
+          <input
+            id={compact ? 'quick-alarm-volume' : 'settings-alarm-volume'}
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            data-sound-effect="false"
+            value={activeAlarmVolume}
+            onChange={(e) => handleAlarmVolumeChange(Number(e.target.value))}
+            className="h-1.5 w-full cursor-pointer accent-primary"
+          />
+        </div>
+
+        <AlarmSoundSelector
+          id={compact ? 'quick-alarm-sound-select' : 'settings-alarm-sound-select'}
+          label="Default Alarm Sound"
+          value={activeAlarmSound}
+          onChange={handleSelectAlarmSound}
+          volume={activeAlarmVolume}
+          compact={compact}
+        />
+      </div>
+
       {/* Link to Full Sound Settings when inside Quick Control Popup */}
       {compact && onOpenSoundSettings && (
         <div className="border-t border-border pt-2.5">
@@ -441,7 +557,7 @@ export function QuickSoundPopoverButton({
                 ? { bottom: `${coords.bottom}px` }
                 : {}),
             }}
-            className="luminca-glass-card luminca-reveal z-[70] rounded-2xl border bg-popover p-3.5 text-popover-foreground shadow-2xl"
+            className="luminca-glass-card luminca-reveal z-[70] max-h-[min(80dvh,560px)] overflow-y-auto rounded-2xl border bg-popover p-3.5 text-popover-foreground shadow-2xl"
           >
             <div className="mb-2.5 flex items-center justify-between border-b border-border pb-2">
               <span className="text-xs font-semibold text-foreground">

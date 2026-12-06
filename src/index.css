@@ -587,6 +587,39 @@
   animation: lumincaFloatDot 950ms ease-out both;
 }
 
+@keyframes lumincaTimerPulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 4px var(--btn-glow));
+  }
+  50% {
+    filter: drop-shadow(0 0 10px var(--btn-glow));
+  }
+}
+
+@keyframes lumincaTimerCompleteBeacon {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.92);
+    opacity: 0.7;
+  }
+}
+
+.luminca-timer-ring-running {
+  animation: lumincaTimerPulse 2.4s ease-in-out infinite;
+}
+
+.luminca-timer-complete-beacon {
+  animation: lumincaTimerCompleteBeacon 1.6s ease-in-out infinite;
+}
+
 .luminca-no-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -897,6 +930,8 @@
   .luminca-reveal,
   .luminca-celebrate-enter,
   .luminca-sparkle-dot,
+  .luminca-timer-ring-running,
+  .luminca-timer-complete-beacon,
   .luminca-intro-bubble,
   .luminca-intro-logo-stage,
   .luminca-intro-scene,
