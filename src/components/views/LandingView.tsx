@@ -94,12 +94,6 @@ const WORKFLOW_STEPS = [
   },
 ] as const;
 
-const AMBIENT_BUBBLES = [
-  { id: 1, size: 84, left: '6%', top: '16%', delay: '0s', duration: '6.2s' },
-  { id: 2, size: 52, left: '88%', top: '22%', delay: '0.7s', duration: '5.5s' },
-  { id: 3, size: 66, left: '78%', top: '68%', delay: '1.1s', duration: '6.8s' },
-] as const;
-
 export function LandingView({
   onSignIn,
   onCreateAccount,
@@ -126,10 +120,10 @@ export function LandingView({
       data-luminca-theme={themeDef.id}
       className="relative min-h-dvh overflow-x-clip bg-background text-foreground"
     >
-      {/* Topographic backdrop + subtle floating bubbles */}
+      {/* Minimal studio backdrop */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[480px] overflow-hidden opacity-45"
+        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[360px] overflow-hidden opacity-20"
       >
         <TopographicFlow
           key={themeDef.id}
@@ -141,31 +135,14 @@ export function LandingView({
           lineStyle="mixed"
           density={4}
           scale={420}
-          speed={0.35}
+          speed={0.28}
           lineWidth={1}
           opacity={themeDef.topographic.opacity}
           grain={0}
           hover={0}
-          height={480}
+          height={360}
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/70 to-background" />
-
-        {AMBIENT_BUBBLES.map((b) => (
-          <span
-            key={b.id}
-            className="luminca-intro-bubble absolute rounded-full backdrop-blur-md"
-            style={{
-              width: b.size,
-              height: b.size,
-              left: b.left,
-              top: b.top,
-              backgroundColor: `${themeDef.preview.secondaryAccent}44`,
-              border: `1px solid ${themeDef.preview.border}`,
-              animationDelay: b.delay,
-              animationDuration: b.duration,
-            }}
-          />
-        ))}
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/80 to-background" />
       </div>
 
       {/* Header */}

@@ -1634,6 +1634,58 @@ export function App() {
     );
   }
 
+  function handleQuickAddTask(input: {
+    title: string;
+    subjectId: string;
+    dueDate: string;
+    estimatedMinutes: number;
+    importance: ImportanceLevel;
+  }) {
+    let targetSubjectId = input.subjectId;
+    let currentSubjects = subjects;
+    if (!targetSubjectId || !subjects.some((s) => s.id === targetSubjectId)) {
+      const existingGeneral = subjects.find(
+        (s) => s.name.trim().toLowerCase() === 'general',
+      );
+      if (existingGeneral) {
+        targetSubjectId = existingGeneral.id;
+      } else {
+        const newSubject: Subject = {
+          id: createRecordId('subj'),
+          name: 'General',
+          topics: [],
+        };
+        currentSubjects = [...subjects, newSubject];
+        setSubjects(currentSubjects);
+        recordPersistenceResult(
+          saveSubjects(currentSubjects, activeScopeUserId),
+        );
+        targetSubjectId = newSubject.id;
+      }
+    }
+
+    const createdTask: AcademicTask = {
+      id: createRecordId('task'),
+      title: input.title,
+      subjectId: targetSubjectId,
+      type: 'Study Task',
+      category: 'General',
+      dueDate: input.dueDate,
+      estimatedMinutes: input.estimatedMinutes,
+      importance: input.importance,
+      completed: false,
+      completedAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    const nextTasks = [createdTask, ...tasks];
+    setTasks(nextTasks);
+    recordPersistenceResult(saveTasks(nextTasks, activeScopeUserId));
+    if (authSession) {
+      void syncTasksToDb(authSession.user.id, nextTasks, currentSubjects);
+    }
+    runRewardsEvaluation(currentSubjects, nextTasks, sessions);
+  }
+
   function handleUpdateAcademicSemesters(
     nextSemesters: AcademicSemesterRecord[],
     removedId?: string,
@@ -1976,10 +2028,12 @@ export function App() {
           >
             {activeView === 'dashboard' && (
               <DashboardView
+                userName={userProfile?.fullName ?? authSession?.user.fullName}
                 subjects={subjects}
                 tasks={tasks}
                 assignments={assignments}
                 exams={exams}
+                calendarEvents={calendarEvents}
                 topicCount={topicCount}
                 plan={plan}
                 sessions={sessions}
@@ -1987,6 +2041,8 @@ export function App() {
                 themeId={theme}
                 orbState={orbState}
                 onNavigate={handleNavigate}
+                onToggleTaskCompleted={handleToggleTaskCompleted}
+                onQuickAddTask={handleQuickAddTask}
               />
             )}
             {activeView === 'subjects' && (

@@ -287,3 +287,11 @@
 - **Root cause fixed (Dark Mode text)**: `--foreground` was referenced in `@theme inline` and `@layer base` (`var(--foreground)`) without ever being defined in any of the 5 `:root[data-luminca-theme=...]` blocks, causing `text-foreground` and base document text to fall back to browser default `#000000` (black) in Dark Mode. Added `--foreground` cleanly for all 5 themes alongside `--text-primary`, `--text-secondary`, `--bg-primary`, `--bg-secondary`, placeholder rules, and native `<select>` / `<option>` contrast rules.
 - **Tests performed**: `npm test`, `npm run typecheck`, `npm run build` (`browser` verification attempted cleanly on `http://127.0.0.1:5176/`, reported blocked by `DevToolsActivePort` `ENOENT`).
 - **Actual result**: `64/64` tests passing (`0` failed, `0` skipped), `0` TypeScript errors, `vite build` clean.
+
+### Session 23 — Premium UI/UX Redesign & Workspace Simplification (`2026-12-06`)
+- **Milestone**: Notion / Linear / Apple-Inspired Minimal UI Redesign
+- **Prompt used**: `# LUMINCA — PREMIUM UI/UX REDESIGN AND SIMPLIFICATION`
+- **Goal**: Simplify navigation, eliminate visual noise, elevate Light Mode (soft white + subtle grey + obsidian ink) and Dark Mode (deep charcoal + crisp white primary text + `#b8b8b8` secondary text + subtle borders), redesign `DashboardView` around immediate student action (greeting + date, Today's Tasks with 1-click completion, Quick Add Task modal, Progress Overview strip, Upcoming Deadlines, Upcoming Calendar Events, compact `LiquidGlassOrb`), and harmonize card styling across views without losing any existing feature.
+- **Files changed**: `src/index.css`, `src/components/layout/AppShell.tsx`, `src/components/views/DashboardView.tsx`, `src/components/views/TasksView.tsx`, `src/components/views/LandingView.tsx`, `src/App.tsx`, `BUILD_LOG.md`
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
+- **Actual result**: Verified cleanly post-edits (`64/64` passing, `0` TS errors, clean `dist/` bundle).

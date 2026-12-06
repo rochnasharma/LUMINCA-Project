@@ -1,20 +1,20 @@
-import { useMemo } from 'react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
-  BarChart3,
-  BookOpen,
-  ClipboardList,
+  CalendarDays,
+  CheckCircle2,
+  Circle,
   Clock,
   Flame,
+  GraduationCap,
   ListOrdered,
-  Trophy,
+  Plus,
+  X,
 } from 'lucide-react';
-import { ChromaticButton } from '@/components/chromatic-button';
 import {
   LiquidGlassOrb,
   type LiquidGlassOrbState,
 } from '@/components/liquid-glass-orb';
-import { SoapBubbleButton } from '@/components/soap-bubble';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,19 +25,25 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import {
-  computeLevelProgress,
-  computeStudyStreaks,
-  getIsoWeekKey,
-} from '@/lib/rewards';
+  buildCalendarFeed,
+  formatFullDateLabel,
+  formatShortDateLabel,
+  formatTimeDisplay,
+  getUpcomingCalendarSummary,
+} from '@/lib/calendar';
 import { computeExamCountdown } from '@/lib/exams';
+import { computeLevelProgress, computeStudyStreaks, getIsoWeekKey } from '@/lib/rewards';
 import { getDeadlineInfo, getTodayIsoDate } from '@/lib/tasks';
 import { resolveThemeDefinition } from '@/lib/theme';
+import { cn } from '@/lib/utils';
 import type {
   AcademicTask,
   AppView,
   AssignmentRecord,
+  CalendarEventRecord,
   DailyPlan,
   ExamRecord,
+  ImportanceLevel,
   RewardsState,
   StudySessionRecord,
   Subject,
@@ -45,10 +51,12 @@ import type {
 } from '@/types/study';
 
 interface DashboardViewProps {
+  userName?: string;
   subjects: Subject[];
   tasks: AcademicTask[];
   assignments?: AssignmentRecord[];
   exams?: ExamRecord[];
+  calendarEvents?: CalendarEventRecord[];
   topicCount: number;
   plan: DailyPlan;
   sessions: StudySessionRecord[];
@@ -56,30 +64,120 @@ interface DashboardViewProps {
   themeId: ThemeId;
   orbState: LiquidGlassOrbState;
   onNavigate: (view: AppView) => void;
+  onToggleTaskCompleted?: (taskId: string) => void;
+  onQuickAddTask?: (input: {
+    title: string;
+    subjectId: string;
+    dueDate: string;
+    estimatedMinutes: number;
+    importance: ImportanceLevel;
+  }) => void;
+}
+
+function getGreetingPrefix(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
 }
 
 export function DashboardView({
+  userName,
   subjects,
   tasks,
   assignments = [],
   exams = [],
-  topicCount,
+  calendarEvents = [],
   plan,
   sessions,
   rewards,
   themeId,
   orbState,
   onNavigate,
+  onToggleTaskCompleted,
+  onQuickAddTask,
 }: DashboardViewProps) {
   const themeDef = useMemo(() => resolveThemeDefinition(themeId), [themeId]);
-  const subjectCount = subjects.length;
-  const taskCount = tasks.length;
-  const pendingCount = useMemo(
-    () => tasks.filter((task) => !task.completed).length,
+  const todayIso = getTodayIsoDate();
+  const todayFormatted = useMemo(() => formatFullDateLabel(todayIso), [todayIso]);
+
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [quickTitle, setQuickTitle] = useState('');
+  const [quickSubjectId, setQuickSubjectId] = useState(
+    () => subjects[0]?.id ?? '',
+  );
+  const [quickDueDate, setQuickDueDate] = useState(todayIso);
+  const [quickMinutes, setQuickMinutes] = useState('45');
+  const [quickImportance, setQuickImportance] =
+    useState<ImportanceLevel>('Medium');
+  const [quickError, setQuickError] = useState<string | null>(null);
+  const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (subjects.length > 0 && !subjects.some((s) => s.id === quickSubjectId)) {
+      setQuickSubjectId(subjects[0].id);
+    }
+  }, [subjects, quickSubjectId]);
+
+  useEffect(() => {
+    if (!quickAddOpen) return;
+    function onEsc(e: KeyboardEvent) {
+      if (e.key === 'Escape') setQuickAddOpen(false);
+    }
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [quickAddOpen]);
+
+  useEffect(() => {
+    if (!feedbackBanner) return;
+    const t = window.setTimeout(() => setFeedbackBanner(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [feedbackBanner]);
+
+  const subjectMap = useMemo(
+    () => new Map(subjects.map((subject) => [subject.id, subject.name])),
+    [subjects],
+  );
+  const taskMap = useMemo(
+    () => new Map(tasks.map((task) => [task.id, task])),
     [tasks],
   );
-  const completedCount = taskCount - pendingCount;
-  const todayIso = getTodayIsoDate();
+
+  const pendingTasks = useMemo(
+    () => tasks.filter((task) => !task.completed),
+    [tasks],
+  );
+  const completedCount = tasks.length - pendingTasks.length;
+
+  // Prioritize today's tasks, overdue items, or planned items cleanly
+  const todaysActionableTasks = useMemo(() => {
+    const dueTodayOrOverdue = tasks.filter(
+      (t) => !t.completed && t.dueDate <= todayIso,
+    );
+    const recentlyCompletedToday = tasks.filter(
+      (t) =>
+        t.completed &&
+        (t.dueDate === todayIso ||
+          (t.completedAt && t.completedAt.startsWith(todayIso))),
+    );
+    const plannedOther = plan.items
+      .map((p) => taskMap.get(p.taskId))
+      .filter(
+        (t): t is AcademicTask =>
+          Boolean(t) &&
+          !t!.completed &&
+          !dueTodayOrOverdue.some((d) => d.id === t!.id),
+      );
+
+    const combined = [
+      ...dueTodayOrOverdue,
+      ...plannedOther,
+      ...recentlyCompletedToday,
+    ];
+    if (combined.length > 0) return combined.slice(0, 6);
+    return pendingTasks.slice(0, 5);
+  }, [tasks, todayIso, plan.items, taskMap, pendingTasks]);
+
   const levelInfo = useMemo(
     () => computeLevelProgress(rewards.totalXp),
     [rewards.totalXp],
@@ -96,84 +194,187 @@ export function DashboardView({
         .reduce((sum, s) => sum + s.minutes, 0),
     [sessions, activeWeekKey],
   );
-
-  const subjectMap = useMemo(
-    () => new Map(subjects.map((subject) => [subject.id, subject.name])),
-    [subjects],
-  );
-  const taskMap = useMemo(
-    () => new Map(tasks.map((task) => [task.id, task])),
-    [tasks],
+  const weeklyGoalPercent = Math.min(
+    100,
+    Math.round((weekMinutes / Math.max(1, rewards.weeklyGoalMinutes)) * 100),
   );
 
-  const scheduledPreview = useMemo(
+  const calendarSummary = useMemo(() => {
+    const feed = buildCalendarFeed({
+      calendarEvents,
+      tasks,
+      assignments,
+      exams,
+      sessions,
+      subjects,
+    });
+    return getUpcomingCalendarSummary(feed, todayIso);
+  }, [calendarEvents, tasks, assignments, exams, sessions, subjects, todayIso]);
+
+  const upcomingDeadlines = useMemo(() => {
+    const combined: Array<{
+      id: string;
+      title: string;
+      subject: string;
+      date: string;
+      badge: string;
+      urgent: boolean;
+      targetView: AppView;
+    }> = [];
+
+    for (const exam of exams) {
+      if (exam.completed) continue;
+      const countdown = computeExamCountdown(exam, todayIso);
+      combined.push({
+        id: `exam:${exam.id}`,
+        title: exam.title,
+        subject:
+          exam.subjectName || subjectMap.get(exam.subjectId) || 'Exam',
+        date: exam.examDate,
+        badge: countdown.label,
+        urgent: countdown.daysRemaining !== null && countdown.daysRemaining <= 3,
+        targetView: 'exams',
+      });
+    }
+
+    for (const assign of assignments) {
+      if (assign.completed) continue;
+      const info = getDeadlineInfo(assign.deadline, todayIso);
+      combined.push({
+        id: `assign:${assign.id}`,
+        title: assign.title,
+        subject: subjectMap.get(assign.subjectId) || 'Assignment',
+        date: assign.deadline,
+        badge: info.label,
+        urgent: info.tone === 'overdue' || info.tone === 'today',
+        targetView: 'tasks',
+      });
+    }
+
+    for (const task of pendingTasks) {
+      const info = getDeadlineInfo(task.dueDate, todayIso);
+      combined.push({
+        id: `task:${task.id}`,
+        title: task.title,
+        subject: subjectMap.get(task.subjectId) || task.type,
+        date: task.dueDate,
+        badge: info.label,
+        urgent: info.tone === 'overdue' || info.tone === 'today',
+        targetView: 'tasks',
+      });
+    }
+
+    return combined
+      .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+      .slice(0, 5);
+  }, [exams, assignments, pendingTasks, subjectMap, todayIso]);
+
+  const upcomingCalendarEvents = useMemo(
     () =>
-      plan.items
-        .map((item) => ({ item, task: taskMap.get(item.taskId) }))
-        .filter(
-          (entry): entry is { item: DailyPlan['items'][number]; task: AcademicTask } =>
-            Boolean(entry.task),
-        ),
-    [plan.items, taskMap],
+      [...calendarSummary.todayEvents, ...calendarSummary.tomorrowEvents].slice(
+        0,
+        5,
+      ),
+    [calendarSummary],
   );
 
-  const hasPlan = scheduledPreview.length > 0;
+  function handleQuickTaskToggle(task: AcademicTask) {
+    if (!onToggleTaskCompleted) return;
+    const willComplete = !task.completed;
+    onToggleTaskCompleted(task.id);
+    if (willComplete) {
+      setFeedbackBanner(`Completed "${task.title}"`);
+    }
+  }
+
+  function handleQuickAddSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const title = quickTitle.trim();
+    if (!title) {
+      setQuickError('Please enter a task title.');
+      return;
+    }
+    const mins = Number(quickMinutes);
+    if (!Number.isFinite(mins) || mins < 5) {
+      setQuickError('Estimated minutes must be at least 5.');
+      return;
+    }
+    if (!onQuickAddTask) return;
+
+    onQuickAddTask({
+      title,
+      subjectId: quickSubjectId,
+      dueDate: quickDueDate || todayIso,
+      estimatedMinutes: Math.round(mins),
+      importance: quickImportance,
+    });
+    setQuickTitle('');
+    setQuickError(null);
+    setQuickAddOpen(false);
+    setFeedbackBanner(`Added "${title}" to your tasks.`);
+  }
+
+  const displayName = userName?.trim() ? `, ${userName.trim()}` : '';
 
   return (
-    <div className="space-y-8">
-      {/* Hero Banner */}
-      <section className="luminca-hero-surface relative overflow-hidden rounded-3xl p-5 sm:p-6 md:p-7 lg:p-8">
-        <div className="flex flex-col items-center gap-6 md:flex-row md:items-center md:justify-between md:gap-6 lg:gap-10">
-          <div className="w-full min-w-0 flex-1 space-y-5">
-            <div className="space-y-3">
-              <Badge
+    <div className="space-y-6">
+      {/* Clean Workspace Greeting Header */}
+      <section className="luminca-hero-surface rounded-2xl p-5 sm:p-6">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-muted-foreground">
+              {todayFormatted}
+            </p>
+            <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+              {getGreetingPrefix()}
+              {displayName}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {pendingTasks.length === 0
+                ? 'Your schedule is clear. Add a task or open your calendar to plan ahead.'
+                : `${pendingTasks.length} pending ${pendingTasks.length === 1 ? 'task' : 'tasks'} · ${completedCount} completed`}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2 pt-2">
+              {onQuickAddTask && (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    setQuickDueDate(todayIso);
+                    setQuickError(null);
+                    setQuickAddOpen(true);
+                  }}
+                  className="h-9 rounded-xl bg-[var(--cta-bg)] px-4 text-xs font-semibold text-[var(--cta-fg)] shadow-2xs hover:bg-[var(--cta-hover-bg)]"
+                >
+                  <Plus className="size-4" />
+                  Quick Add Task
+                </Button>
+              )}
+
+              <Button
+                type="button"
                 variant="outline"
-                className="border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] px-3 py-1 text-xs font-medium text-[var(--tone-info-text)]"
-              >
-                Personalised Study Prioritisation
-              </Badge>
-              <h1 className="max-w-xl text-2xl leading-tight font-semibold tracking-tight text-foreground sm:text-3xl lg:text-[2rem] lg:leading-[1.18]">
-                Decide what to study next, within the time you have today.
-              </h1>
-              <p className="max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-[15px]">
-                Add your subjects and topic confidence, capture academic tasks
-                with due dates, and generate a prioritised daily plan that stays
-                within your available minutes.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <ChromaticButton
-                type="button"
                 onClick={() => onNavigate('plan')}
-                color={themeDef.isDark ? '#0284c7' : themeDef.preview.text}
-                color2={themeDef.charts.series[0]}
-                color3={themeDef.charts.series[2]}
-                borderRadius={18}
-                intensity={0.95}
-                entrance="none"
-                className="h-11 min-h-[44px] cursor-pointer px-5 text-sm font-medium text-white transition-transform duration-200 motion-safe:active:scale-[0.985]"
+                className="h-9 rounded-xl border-border bg-card px-3.5 text-xs font-medium text-foreground hover:bg-accent"
               >
-                <span>Open Daily Plan</span>
-                <ArrowRight className="size-4" />
-              </ChromaticButton>
+                <ListOrdered className="size-3.5 text-primary" />
+                Open Daily Plan
+              </Button>
 
-              <SoapBubbleButton
+              <Button
                 type="button"
-                radius={18}
-                tint={themeDef.bubble.logoTint}
-                soapColor={themeDef.bubble.logoSoap}
-                iridescence={themeDef.isDark ? 1.5 : 0.8}
-                oilOpacity={0.65}
-                onClick={() => onNavigate('subjects')}
-                className="h-11 !min-h-[44px] !px-5 text-sm font-medium text-foreground transition-transform duration-200 motion-safe:active:scale-[0.985]"
+                variant="outline"
+                onClick={() => onNavigate('calendar')}
+                className="h-9 rounded-xl border-border bg-card px-3.5 text-xs font-medium text-foreground hover:bg-accent"
               >
-                Add Subjects
-              </SoapBubbleButton>
+                <CalendarDays className="size-3.5 text-primary" />
+                Calendar
+              </Button>
             </div>
           </div>
 
-          <div className="pointer-events-none flex w-44 shrink-0 select-none items-center justify-center sm:w-56 md:w-auto">
+          {/* Tasteful studio Liquid Glass Orb status indicator */}
+          <div className="pointer-events-none hidden shrink-0 select-none sm:flex sm:items-center sm:justify-center">
             <LiquidGlassOrb
               baseColor={themeDef.orb.baseColor}
               colorA={themeDef.orb.colorA}
@@ -181,10 +382,10 @@ export function DashboardView({
               colorC={themeDef.orb.colorC}
               seed={145}
               startTime={18}
-              speed={1.5}
-              distortion={0.8}
+              speed={1.25}
+              distortion={0.75}
               clusterCount={7.2}
-              clusterIntensity={3}
+              clusterIntensity={2.8}
               clusterSize={22.5}
               scale={0.23}
               spotSize={1.15}
@@ -197,7 +398,7 @@ export function DashboardView({
               caustics={0}
               dispersion={1}
               colorDistribution={0}
-              grain={themeDef.isDark ? 0.3 : 0.2}
+              grain={themeDef.isDark ? 0.25 : 0.18}
               grainSize={1}
               paused={false}
               animateDistortion={true}
@@ -207,8 +408,8 @@ export function DashboardView({
               thinkingAnimation="ripples"
               searchingAnimation="lens"
               preserveWhites={true}
-              animateEntrance={true}
-              size={250}
+              animateEntrance={false}
+              size={108}
               audioLevel={0}
               aria-label={`Study planner status: ${orbState}`}
             />
@@ -216,390 +417,465 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* Core MVP Workflow Cards */}
-      <section aria-labelledby="journey-heading" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2
-              id="journey-heading"
-              className="text-base font-semibold text-foreground sm:text-lg"
-            >
-              Study Planning Workflow
-            </h2>
-            <p className="text-xs text-muted-foreground sm:text-sm">
-              Three core inputs power your ordered daily plan.
-            </p>
-          </div>
-          <span className="font-mono text-xs text-muted-foreground tabular-nums">
-            {subjectCount} subjects · {topicCount} topics · {taskCount} tasks
-          </span>
+      {feedbackBanner && (
+        <div
+          role="status"
+          className="luminca-reveal flex items-center gap-2 rounded-xl border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] px-4 py-2.5 text-xs font-medium text-[var(--tone-success-text)]"
+        >
+          <CheckCircle2 className="size-4 shrink-0" />
+          <span>{feedbackBanner}</span>
         </div>
+      )}
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <Card className="luminca-glass-card luminca-glass-card-interactive h-full justify-between py-5">
-            <CardHeader className="gap-2 px-5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex size-9 items-center justify-center rounded-lg border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-[var(--tone-success-text)]">
-                  <BookOpen className="size-4" />
-                </span>
-                <Badge
-                  variant="secondary"
-                  className="border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] font-mono text-[11px] text-[var(--tone-success-text)] tabular-nums"
-                >
-                  {subjectCount} subjects · {topicCount} topics
-                </Badge>
-              </div>
-              <CardTitle className="pt-1 text-base text-foreground">
-                1. Subjects &amp; Confidence
-              </CardTitle>
-              <CardDescription className="text-xs leading-relaxed text-muted-foreground">
-                Organise subjects, add topics under each subject, and assign
-                Low, Medium, or High confidence.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="px-5">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => onNavigate('subjects')}
-                className="h-9 w-full justify-between border border-border bg-muted text-foreground hover:bg-accent"
-              >
-                <span>Manage Subjects</span>
-                <ArrowRight className="size-3.5 text-[var(--tone-info-text)]" />
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card className="luminca-glass-card luminca-glass-card-interactive h-full justify-between py-5">
-            <CardHeader className="gap-2 px-5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex size-9 items-center justify-center rounded-lg border border-[var(--tone-violet-border)] bg-[var(--tone-violet-bg)] text-[var(--tone-violet-text)]">
-                  <ClipboardList className="size-4" />
-                </span>
-                <Badge
-                  variant="secondary"
-                  className="border border-[var(--tone-violet-border)] bg-[var(--tone-violet-bg)] font-mono text-[11px] text-[var(--tone-violet-text)] tabular-nums"
-                >
-                  {taskCount} tasks
-                </Badge>
-              </div>
-              <CardTitle className="pt-1 text-base text-foreground">
-                2. Academic Tasks
-              </CardTitle>
-              <CardDescription className="text-xs leading-relaxed text-muted-foreground">
-                Log assignments, quizzes, and study tasks linked to a subject
-                with due dates, duration, and importance.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="px-5">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => onNavigate('tasks')}
-                className="h-9 w-full justify-between border border-border bg-muted text-foreground hover:bg-accent"
-              >
-                <span>Manage Tasks</span>
-                <ArrowRight className="size-3.5 text-[var(--tone-info-text)]" />
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card className="luminca-glass-card luminca-glass-card-interactive h-full justify-between py-5">
-            <CardHeader className="gap-2 px-5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex size-9 items-center justify-center rounded-lg border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-[var(--tone-info-text)]">
-                  <Clock className="size-4" />
-                </span>
-                <Badge
-                  variant="secondary"
-                  className="border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] font-mono text-[11px] text-[var(--tone-info-text)] tabular-nums"
-                >
-                  {plan.availableMinutes > 0
-                    ? `${plan.totalAllocatedMinutes}/${plan.availableMinutes}m`
-                    : 'No time set'}
-                </Badge>
-              </div>
-              <CardTitle className="pt-1 text-base text-foreground">
-                3. Today&apos;s Daily Plan
-              </CardTitle>
-              <CardDescription className="text-xs leading-relaxed text-muted-foreground">
-                Set available minutes and generate a prioritised study sequence
-                that never exceeds your budget.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="px-5">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => onNavigate('plan')}
-                className="h-9 w-full justify-between border border-border bg-muted text-foreground hover:bg-accent"
-              >
-                <span>Generate Plan</span>
-                <ArrowRight className="size-3.5 text-[var(--tone-info-text)]" />
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-      </section>
-
-      {/* Today's Priority Overview */}
-      <section aria-labelledby="queue-heading">
-        <Card className="luminca-glass-card">
-          <CardHeader className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1">
-              <CardTitle className="flex items-center gap-2 text-base text-foreground">
-                <ListOrdered className="size-4 text-[var(--tone-info-text)]" />
-                <span id="queue-heading">Today&apos;s Priority Overview</span>
-              </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground">
-                Live summary of your stored subjects, academic tasks, and
-                available study time.
-              </CardDescription>
-            </div>
-            <Badge
-              variant="outline"
-              className="w-fit border-[var(--tone-gold-border)] bg-[var(--tone-gold-bg)] font-mono text-xs text-[var(--tone-gold-text)] tabular-nums"
-            >
-              Available: {plan.availableMinutes} min
-            </Badge>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-xl border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)]/80 px-4 py-3 transition-colors duration-200 hover:bg-[var(--tone-success-bg)]">
-                <dt className="text-xs text-[var(--tone-success-text)]">Subjects</dt>
-                <dd className="mt-1 font-mono text-lg font-semibold text-foreground tabular-nums">
-                  {subjectCount}
-                </dd>
-              </div>
-              <div className="rounded-xl border border-[var(--tone-violet-border)] bg-[var(--tone-violet-bg)]/80 px-4 py-3 transition-colors duration-200 hover:bg-[var(--tone-violet-bg)]">
-                <dt className="text-xs text-[var(--tone-violet-text)]">
-                  Pending / Completed
-                </dt>
-                <dd className="mt-1 font-mono text-lg font-semibold text-foreground tabular-nums">
-                  {pendingCount} / {completedCount}
-                </dd>
-              </div>
-              <div className="rounded-xl border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)]/80 px-4 py-3 transition-colors duration-200 hover:bg-[var(--tone-info-bg)]">
-                <dt className="text-xs text-[var(--tone-info-text)]">
-                  Logged This Week
-                </dt>
-                <dd className="mt-1 font-mono text-lg font-semibold text-foreground tabular-nums">
-                  {weekMinutes}/{rewards.weeklyGoalMinutes}m
-                </dd>
-              </div>
-              <div className="rounded-xl border border-[var(--tone-gold-border)] bg-[var(--tone-gold-bg)]/80 px-4 py-3 transition-colors duration-200 hover:bg-[var(--tone-gold-bg)]">
-                <dt className="text-xs text-[var(--tone-gold-text)]">
-                  Available Today
-                </dt>
-                <dd className="mt-1 font-mono text-lg font-semibold text-foreground tabular-nums">
-                  {plan.availableMinutes} min
-                </dd>
-              </div>
-            </dl>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted px-4 py-3 text-xs">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                  <Trophy className="size-3.5 text-[var(--tone-gold-text)]" />
-                  <span>
-                    Level {levelInfo.level}: {levelInfo.title} ({levelInfo.totalXp}{' '}
-                    XP)
+      {/* Minimalist Progress Overview Strip */}
+      <section aria-label="Progress overview">
+        <Card className="luminca-glass-card py-4">
+          <CardContent className="px-5">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div>
+                <p className="text-[11px] font-medium text-muted-foreground">
+                  Tasks Done
+                </p>
+                <p className="mt-1 font-mono text-xl font-semibold text-foreground tabular-nums">
+                  {completedCount}
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {' '}
+                    / {tasks.length}
                   </span>
-                </span>
-                <span className="inline-flex items-center gap-1 font-mono text-[var(--tone-danger-text)]">
-                  <Flame className="size-3.5" />
-                  <span>{streaks.currentStreak}d streak</span>
-                </span>
+                </p>
               </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  onClick={() => onNavigate('rewards')}
-                  className="h-7 border-border bg-card px-2.5 text-[11px] text-foreground hover:bg-accent"
-                >
-                  <Trophy className="size-3 text-[var(--tone-gold-text)]" />
-                  <span>Rewards</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  onClick={() => onNavigate('analytics')}
-                  className="h-7 border-border bg-card px-2.5 text-[11px] text-foreground hover:bg-accent"
-                >
-                  <BarChart3 className="size-3 text-[var(--tone-info-text)]" />
-                  <span>Analytics &amp; Report</span>
-                </Button>
+
+              <div>
+                <p className="text-[11px] font-medium text-muted-foreground">
+                  Weekly Focus
+                </p>
+                <p className="mt-1 font-mono text-xl font-semibold text-foreground tabular-nums">
+                  {weekMinutes}m
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {' '}
+                    / {rewards.weeklyGoalMinutes}m
+                  </span>
+                </p>
+              </div>
+
+              <div>
+                <p className="text-[11px] font-medium text-muted-foreground">
+                  Study Streak
+                </p>
+                <p className="mt-1 flex items-center gap-1 font-mono text-xl font-semibold text-foreground tabular-nums">
+                  <Flame className="size-4 text-[var(--tone-warning-text)]" />
+                  <span>{streaks.currentStreak}d</span>
+                </p>
+              </div>
+
+              <div>
+                <p className="text-[11px] font-medium text-muted-foreground">
+                  Level &amp; XP
+                </p>
+                <p className="mt-1 font-mono text-xl font-semibold text-foreground tabular-nums">
+                  Lv.{levelInfo.level}
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {' '}
+                    · {levelInfo.totalXp} XP
+                  </span>
+                </p>
               </div>
             </div>
 
-            {hasPlan ? (
-              <div className="space-y-3">
-                <ol className="space-y-2">
-                  {scheduledPreview.slice(0, 3).map(({ item, task }, index) => (
-                    <li
-                      key={item.taskId}
-                      className="flex flex-col gap-2 rounded-xl border border-border bg-muted/80 px-4 py-3 transition-colors duration-200 hover:border-[var(--ring)] hover:bg-card sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex size-6 shrink-0 items-center justify-center rounded-md border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] font-mono text-xs font-semibold text-[var(--tone-info-text)] tabular-nums">
-                          {index + 1}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-medium text-foreground">
-                            {task.title}
-                          </p>
-                          <p className="truncate text-xs text-muted-foreground">
-                            {subjectMap.get(task.subjectId) ?? 'Subject'} ·{' '}
-                            {item.reasons[0]}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="shrink-0 font-mono text-xs font-medium text-[var(--tone-info-text)] tabular-nums">
-                        {item.allocatedMinutes} min
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>
-                    {scheduledPreview.length} study{' '}
-                    {scheduledPreview.length === 1 ? 'block' : 'blocks'}{' '}
-                    scheduled ({plan.totalAllocatedMinutes} /{' '}
-                    {plan.availableMinutes} min)
-                  </span>
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    onClick={() => onNavigate('plan')}
-                    className="h-auto p-0 text-[var(--tone-info-text)]"
-                  >
-                    View full plan
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col items-start justify-between gap-4 rounded-xl border border-dashed border-border bg-muted/70 p-5 sm:flex-row sm:items-center">
-                <div className="space-y-1">
-                  <p className="text-sm font-medium text-foreground">
-                    No daily study plan generated yet
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Start with Step 1 to add your subjects and topic confidence,
-                    then add tasks and your available study minutes.
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => onNavigate(taskCount > 0 ? 'plan' : 'subjects')}
-                  className="h-9 shrink-0 bg-[var(--cta-bg)] px-4 text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
-                >
-                  {taskCount > 0 ? 'Generate Daily Plan' : 'Start Step 1'}
-                </Button>
-              </div>
-            )}
+            <div className="mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--progress-track)]">
+              <div
+                className="h-full rounded-full bg-primary transition-all duration-300"
+                style={{ width: `${weeklyGoalPercent}%` }}
+              />
+            </div>
           </CardContent>
         </Card>
       </section>
 
-      {(assignments.length > 0 || exams.length > 0) && (
-        <section aria-labelledby="upcoming-assessments-heading">
-          <Card className="luminca-glass-card">
-            <CardHeader className="flex flex-col gap-2 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Main Two-Column Actionable Workspace */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left: Today's Tasks */}
+        <section className="lg:col-span-7">
+          <Card className="luminca-glass-card h-full py-5">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-border px-5 pb-3.5">
               <div>
-                <CardTitle
-                  id="upcoming-assessments-heading"
-                  className="text-base text-foreground"
-                >
-                  Upcoming Assignments &amp; Exams
+                <CardTitle className="text-base text-foreground">
+                  Today&apos;s Tasks
                 </CardTitle>
                 <CardDescription className="text-xs text-muted-foreground">
-                  Synced coursework deadlines and exam schedules across your subjects.
+                  Check off completed items directly from your dashboard.
                 </CardDescription>
               </div>
-                <div className="flex gap-1.5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onNavigate('exams')}
-                    className="h-8 text-xs"
-                  >
-                    Exam Countdown
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onNavigate('grades')}
-                    className="h-8 text-xs"
-                  >
-                    CGPA Tracker
-                  </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onNavigate('tasks')}
+                className="h-8 gap-1 text-xs font-medium text-primary hover:bg-accent"
+              >
+                <span>All Tasks</span>
+                <ArrowRight className="size-3.5" />
+              </Button>
+            </CardHeader>
+
+            <CardContent className="space-y-2.5 px-5 pt-4">
+              {todaysActionableTasks.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-border bg-muted/40 p-6 text-center">
+                  <p className="text-sm font-medium text-foreground">
+                    No tasks scheduled right now
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Capture a study task, assignment, or quiz to get started.
+                  </p>
+                  {onQuickAddTask && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setQuickAddOpen(true)}
+                      className="mt-3 h-8 rounded-lg bg-[var(--cta-bg)] px-3 text-xs font-medium text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
+                    >
+                      <Plus className="size-3.5" />
+                      Add Your First Task
+                    </Button>
+                  )}
                 </div>
-              </CardHeader>
-            <CardContent className="grid grid-cols-1 gap-2.5 pt-4 sm:grid-cols-2">
-              {assignments
-                .filter((a) => !a.completed)
-                .slice(0, 3)
-                .map((item) => {
-                  const info = getDeadlineInfo(item.deadline, todayIso);
+              ) : (
+                todaysActionableTasks.map((task) => {
+                  const deadline = getDeadlineInfo(task.dueDate, todayIso);
                   return (
                     <div
-                      key={item.id}
-                      className="rounded-xl border border-border bg-muted/75 px-3.5 py-2.5 text-xs"
+                      key={task.id}
+                      className={cn(
+                        'flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5 transition-colors hover:border-[var(--ring)]/55',
+                        task.completed && 'opacity-65',
+                      )}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate font-medium text-foreground">
-                          {item.title}
-                        </span>
-                        <Badge variant="outline" className="text-[10px]">
-                          Assignment
-                        </Badge>
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => handleQuickTaskToggle(task)}
+                          aria-label={
+                            task.completed
+                              ? `Mark ${task.title} incomplete`
+                              : `Mark ${task.title} completed`
+                          }
+                          className="shrink-0 cursor-pointer text-muted-foreground transition-colors hover:text-[var(--tone-success-text)]"
+                        >
+                          {task.completed ? (
+                            <CheckCircle2 className="size-4.5 text-[var(--tone-success-text)]" />
+                          ) : (
+                            <Circle className="size-4.5" />
+                          )}
+                        </button>
+                        <div className="min-w-0">
+                          <p
+                            className={cn(
+                              'truncate text-sm font-medium text-foreground',
+                              task.completed && 'line-through',
+                            )}
+                          >
+                            {task.title}
+                          </p>
+                          <p className="truncate text-[11px] text-muted-foreground">
+                            {subjectMap.get(task.subjectId) ?? 'General'} ·{' '}
+                            {deadline.label}
+                          </p>
+                        </div>
                       </div>
-                      <p className="mt-1 font-mono text-[11px] text-muted-foreground">
-                        {subjectMap.get(item.subjectId) ?? 'General'} · {info.label} (
-                        {item.deadline})
-                      </p>
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+                        <Clock className="size-3" />
+                        {task.estimatedMinutes}m
+                      </span>
                     </div>
                   );
-                })}
-              {exams
-                .filter((e) => !e.completed)
-                .slice(0, 3)
-                .map((exam) => {
-                  const info = computeExamCountdown(exam, todayIso);
-                  return (
-                    <div
-                      key={exam.id}
-                      className="rounded-xl border border-[var(--tone-violet-border)] bg-[var(--tone-violet-bg)]/45 px-3.5 py-2.5 text-xs"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate font-medium text-foreground">
-                          {exam.title}
-                        </span>
-                        <Badge variant="outline" className="text-[10px]">
-                          Exam
-                        </Badge>
-                      </div>
-                      <p className="mt-1 font-mono text-[11px] text-muted-foreground">
-                        {exam.subjectName || subjectMap.get(exam.subjectId) || 'General'} · {info.label} (
-                        {exam.examDate}
-                        {exam.startTime ? ` ${exam.startTime}` : ''})
-                      </p>
-                    </div>
-                  );
-                })}
+                })
+              )}
             </CardContent>
           </Card>
         </section>
+
+        {/* Right: Upcoming Deadlines & Calendar Events */}
+        <section className="space-y-6 lg:col-span-5">
+          {/* Upcoming Deadlines */}
+          <Card className="luminca-glass-card py-5">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-border px-5 pb-3">
+              <div>
+                <CardTitle className="text-base text-foreground">
+                  Upcoming Deadlines
+                </CardTitle>
+                <CardDescription className="text-xs text-muted-foreground">
+                  Nearest coursework and exams
+                </CardDescription>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onNavigate('exams')}
+                className="h-8 gap-1 text-xs font-medium text-primary hover:bg-accent"
+              >
+                <GraduationCap className="size-3.5" />
+                <span>Exams</span>
+              </Button>
+            </CardHeader>
+
+            <CardContent className="space-y-2 px-5 pt-3.5">
+              {upcomingDeadlines.length === 0 ? (
+                <p className="py-3 text-center text-xs text-muted-foreground">
+                  No upcoming assignments or exam dates.
+                </p>
+              ) : (
+                upcomingDeadlines.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onNavigate(item.targetView)}
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-left transition-colors hover:border-[var(--ring)]/55"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium text-foreground">
+                        {item.title}
+                      </p>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {item.subject} · {formatShortDateLabel(item.date)}
+                      </p>
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'shrink-0 text-[10px]',
+                        item.urgent
+                          ? 'border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] text-[var(--tone-danger-text)]'
+                          : 'text-muted-foreground',
+                      )}
+                    >
+                      {item.badge}
+                    </Badge>
+                  </button>
+                ))
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Upcoming Calendar Events */}
+          <Card className="luminca-glass-card py-5">
+            <CardHeader className="flex flex-row items-center justify-between border-b border-border px-5 pb-3">
+              <div>
+                <CardTitle className="text-base text-foreground">
+                  Upcoming Calendar Events
+                </CardTitle>
+                <CardDescription className="text-xs text-muted-foreground">
+                  Today &amp; tomorrow
+                </CardDescription>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onNavigate('calendar')}
+                className="h-8 gap-1 text-xs font-medium text-primary hover:bg-accent"
+              >
+                <span>Calendar</span>
+                <ArrowRight className="size-3.5" />
+              </Button>
+            </CardHeader>
+
+            <CardContent className="space-y-2 px-5 pt-3.5">
+              {upcomingCalendarEvents.length === 0 ? (
+                <p className="py-3 text-center text-xs text-muted-foreground">
+                  No events on your calendar for today or tomorrow.
+                </p>
+              ) : (
+                upcomingCalendarEvents.map((ev) => (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    onClick={() => onNavigate('calendar')}
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-left transition-colors hover:border-[var(--ring)]/55"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium text-foreground">
+                        {ev.title}
+                      </p>
+                      <p className="truncate text-[11px] text-muted-foreground">
+                        {formatShortDateLabel(ev.date)} ·{' '}
+                        {formatTimeDisplay(ev.startTime)} · {ev.category}
+                      </p>
+                    </div>
+                  </button>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </section>
+      </div>
+
+      {/* Quick Add Task Modal */}
+      {quickAddOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setQuickAddOpen(false);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="quick-add-task-title"
+            className="luminca-glass-card luminca-reveal w-full max-w-md rounded-2xl border p-5 sm:p-6"
+          >
+            <div className="flex items-center justify-between border-b border-border pb-3.5">
+              <div>
+                <h2
+                  id="quick-add-task-title"
+                  className="text-base font-semibold text-foreground"
+                >
+                  Quick Add Task
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Adds cleanly to Tasks, Daily Plan, and Calendar.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => setQuickAddOpen(false)}
+                aria-label="Close quick add"
+              >
+                <X className="size-4" />
+              </Button>
+            </div>
+
+            <form onSubmit={handleQuickAddSubmit} className="mt-4 space-y-3.5">
+              {quickError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] px-3 py-2 text-xs text-[var(--tone-danger-text)]"
+                >
+                  {quickError}
+                </div>
+              )}
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="quick-task-title"
+                  className="text-xs font-medium text-foreground"
+                >
+                  Task name
+                </label>
+                <input
+                  id="quick-task-title"
+                  type="text"
+                  autoFocus
+                  value={quickTitle}
+                  onChange={(e) => setQuickTitle(e.target.value)}
+                  placeholder="e.g., Read Chapter 4 notes"
+                  className="luminca-input h-10 w-full rounded-xl px-3 text-sm"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {subjects.length > 0 && (
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="quick-task-subject"
+                      className="text-xs font-medium text-foreground"
+                    >
+                      Subject
+                    </label>
+                    <select
+                      id="quick-task-subject"
+                      value={quickSubjectId}
+                      onChange={(e) => setQuickSubjectId(e.target.value)}
+                      className="luminca-input h-10 w-full rounded-xl px-3 text-sm"
+                    >
+                      {subjects.map((sub) => (
+                        <option key={sub.id} value={sub.id}>
+                          {sub.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="quick-task-due"
+                    className="text-xs font-medium text-foreground"
+                  >
+                    Due date
+                  </label>
+                  <input
+                    id="quick-task-due"
+                    type="date"
+                    value={quickDueDate}
+                    onChange={(e) => setQuickDueDate(e.target.value)}
+                    className="luminca-input h-10 w-full rounded-xl px-3 font-mono text-xs tabular-nums"
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="quick-task-mins"
+                    className="text-xs font-medium text-foreground"
+                  >
+                    Minutes
+                  </label>
+                  <input
+                    id="quick-task-mins"
+                    type="number"
+                    min={5}
+                    max={480}
+                    value={quickMinutes}
+                    onChange={(e) => setQuickMinutes(e.target.value)}
+                    className="luminca-input h-10 w-full rounded-xl px-3 font-mono text-xs tabular-nums"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="quick-task-priority"
+                    className="text-xs font-medium text-foreground"
+                  >
+                    Priority
+                  </label>
+                  <select
+                    id="quick-task-priority"
+                    value={quickImportance}
+                    onChange={(e) =>
+                      setQuickImportance(e.target.value as ImportanceLevel)
+                    }
+                    className="luminca-input h-10 w-full rounded-xl px-3 text-sm"
+                  >
+                    <option value="High">High</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Low">Low</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t border-border pt-3.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setQuickAddOpen(false)}
+                  className="h-9 rounded-xl px-4 text-xs font-medium"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  className="h-9 rounded-xl bg-[var(--cta-bg)] px-4 text-xs font-semibold text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
+                >
+                  Add Task
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

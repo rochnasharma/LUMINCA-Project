@@ -530,10 +530,10 @@ export function TasksView({
         </div>
       </div>
 
-      {/* StudySync-Adapted Summary KPI Strip */}
+      {/* Summary KPI Strip */}
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-[var(--tone-success-border)] bg-[var(--tone-success-bg)]/75 px-5 py-4">
-          <dt className="font-mono text-[11px] font-medium tracking-wide text-[var(--tone-success-text)] uppercase">
+        <div className="luminca-glass-card rounded-2xl border px-5 py-4">
+          <dt className="text-[11px] font-medium text-muted-foreground">
             Active Tasks
           </dt>
           <dd className="mt-1 font-mono text-2xl font-semibold text-foreground tabular-nums">
@@ -545,8 +545,8 @@ export function TasksView({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[var(--tone-violet-border)] bg-[var(--tone-violet-bg)]/75 px-5 py-4">
-          <dt className="font-mono text-[11px] font-medium tracking-wide text-[var(--tone-violet-text)] uppercase">
+        <div className="luminca-glass-card rounded-2xl border px-5 py-4">
+          <dt className="text-[11px] font-medium text-muted-foreground">
             Due Within 7 Days
           </dt>
           <dd className="mt-1 font-mono text-2xl font-semibold text-foreground tabular-nums">
@@ -557,8 +557,8 @@ export function TasksView({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-[var(--tone-gold-border)] bg-[var(--tone-gold-bg)]/80 px-5 py-4">
-          <dt className="font-mono text-[11px] font-medium tracking-wide text-[var(--tone-gold-text)] uppercase">
+        <div className="luminca-glass-card rounded-2xl border px-5 py-4">
+          <dt className="text-[11px] font-medium text-muted-foreground">
             Total Study Load
           </dt>
           <dd className="mt-1 font-mono text-2xl font-semibold text-foreground tabular-nums">
