@@ -5,7 +5,6 @@ import {
   Compass,
   Eye,
   EyeOff,
-  Loader2,
   Lock,
 } from 'lucide-react';
 import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
@@ -238,17 +237,12 @@ export function ResetPasswordView({
                 {!successMessage && (
                   <Button
                     type="submit"
-                    disabled={loading}
+                    loading={loading}
                     className="h-10 w-full bg-[var(--cta-bg)] text-sm font-medium text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
                   >
-                    {loading ? (
-                      <>
-                        <Loader2 className="size-4 animate-spin" />
-                        <span>Updating Password...</span>
-                      </>
-                    ) : (
-                      <span>Save New Password</span>
-                    )}
+                    <span>
+                      {loading ? 'Updating Password...' : 'Save New Password'}
+                    </span>
                   </Button>
                 )}
               </form>

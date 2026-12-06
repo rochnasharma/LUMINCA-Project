@@ -30,6 +30,7 @@ export function ThemeSwitcher({
               key={item.id}
               type="button"
               data-sound-effect="theme-switch"
+              data-btn-minimal="true"
               onClick={() => onSelectTheme(item.id)}
               aria-label={`Switch to ${item.label}`}
               aria-pressed={isSelected}

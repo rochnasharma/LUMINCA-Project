@@ -631,6 +631,7 @@ export function DashboardView({
                   <button
                     key={item.id}
                     type="button"
+                    data-btn-flat="true"
                     onClick={() => onNavigate(item.targetView)}
                     className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-left transition-colors hover:border-[var(--ring)]/55"
                   >
@@ -692,6 +693,7 @@ export function DashboardView({
                   <button
                     key={ev.id}
                     type="button"
+                    data-btn-flat="true"
                     onClick={() => onNavigate('calendar')}
                     className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 text-left transition-colors hover:border-[var(--ring)]/55"
                   >

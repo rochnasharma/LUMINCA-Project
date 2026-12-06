@@ -169,3 +169,34 @@ test('index.html includes FOUC-prevention bootstrap for luminca.v1.theme', () =>
   assert.ok(html.includes(STORAGE_KEYS.theme));
   assert.ok(html.includes('dataset.lumincaTheme'));
 });
+
+test('All five themes define button glow, sweep, hover/active shadows, loading, success, and reduced-motion rules', () => {
+  const css = fs.readFileSync(path.resolve(process.cwd(), 'src/index.css'), 'utf8');
+  const buttonSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/ui/button.tsx'),
+    'utf8',
+  );
+
+  for (const token of [
+    '--btn-glow:',
+    '--btn-hover-border:',
+    '--btn-sweep:',
+    '--btn-shadow:',
+    '--btn-shadow-hover:',
+    '--btn-shadow-active:',
+    '--btn-success-glow:',
+  ]) {
+    const matches = css.match(new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) ?? [];
+    assert.ok(
+      matches.length >= 5,
+      `Expected ${token} in all 5 themes, found ${matches.length}`,
+    );
+  }
+
+  assert.ok(css.includes('lumincaBtnLoadingPulse'));
+  assert.ok(css.includes('.luminca-btn-success'));
+  assert.ok(css.includes(':focus-visible'));
+  assert.ok(css.includes('@media (prefers-reduced-motion: reduce)'));
+  assert.ok(buttonSrc.includes('loading'));
+  assert.ok(buttonSrc.includes('success'));
+});

@@ -311,3 +311,11 @@
 - **Files changed**: `src/components/intro/GlassSpheresBackdrop.tsx`, `src/components/intro/LogoIntroOverlay.tsx`, `src/components/views/LandingView.tsx`, `src/index.css`, `src/__tests__/intro-and-orb.test.ts`, `BUILD_LOG.md`
 - **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
 - **Actual result**: `65/65` tests passing, `0` TS errors, `vite build` clean.
+
+### Session 26 — Theme-Adaptive Universal Button Motion System (`2026-12-06`)
+- **Milestone**: Unified Cross-Theme Button Hover, Glow, Light Sweep, Press, Loading & Success System
+- **Prompt used**: `# Upgrade the animations of ALL buttons throughout my LUMINCA application in EVERY available theme and mode.`
+- **Goal**: Give every button across Dark Mode (icy-blue glow, translucent rims), Light Mode (soft shadows, pearl highlights), and Pastel themes (`yellow`, `pink`, `blue`) smooth 60 FPS GPU hover lift, subtle diagonal light sweep, tactile press-down, icon glide/scale, loading shimmer, subtle success confirmation glow, accessible keyboard focus rings, and full `prefers-reduced-motion` safety.
+- **Files changed**: `src/index.css`, `src/components/ui/button.tsx`, `src/components/theme/ThemeSwitcher.tsx`, `src/components/theme/SettingsModal.tsx`, `src/components/views/SignInView.tsx`, `src/components/views/RegisterView.tsx`, `src/components/views/ForgotPasswordView.tsx`, `src/components/views/ResetPasswordView.tsx`, `src/components/views/LandingView.tsx`, `src/components/views/DashboardView.tsx`, `src/components/intro/LogoIntroOverlay.tsx`, `src/__tests__/theme.test.ts`, `BUILD_LOG.md`
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
+- **Actual result**: Verified cleanly post-edits (`66/66` passing, `0` TS errors, clean `dist/` bundle).

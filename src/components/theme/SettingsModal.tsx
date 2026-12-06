@@ -4,7 +4,6 @@ import {
   BellOff,
   CheckCircle2,
   Download,
-  Loader2,
   LogIn,
   LogOut,
   Palette,
@@ -281,17 +280,17 @@ export function SettingsModal({
                   <Button
                     type="submit"
                     size="sm"
-                    disabled={savingProfile}
+                    loading={savingProfile}
+                    success={Boolean(profileStatus?.ok)}
                     className="h-9 bg-[var(--cta-bg)] px-3.5 text-xs text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
                   >
-                    {savingProfile ? (
-                      <>
-                        <Loader2 className="size-3.5 animate-spin" />
-                        <span>Saving...</span>
-                      </>
-                    ) : (
-                      <span>Update Profile</span>
-                    )}
+                    <span>
+                      {savingProfile
+                        ? 'Saving...'
+                        : profileStatus?.ok
+                          ? 'Saved'
+                          : 'Update Profile'}
+                    </span>
                   </Button>
                 </div>
                 {profileStatus && (

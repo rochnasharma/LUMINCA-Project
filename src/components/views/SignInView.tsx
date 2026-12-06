@@ -9,7 +9,6 @@ import {
   EyeOff,
   HardDrive,
   Info,
-  Loader2,
   Lock,
   Mail,
 } from 'lucide-react';
@@ -299,10 +298,10 @@ export function SignInView({
 
                 <Button
                   type="submit"
-                  disabled={loading}
+                  loading={loading}
+                  success={Boolean(successNotice)}
                   className="h-11 w-full rounded-xl bg-[var(--cta-bg)] text-sm font-medium text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
                 >
-                  {loading && <Loader2 className="size-4 animate-spin" />}
                   <span>{loading ? 'Signing in...' : 'Sign In'}</span>
                 </Button>
               </form>

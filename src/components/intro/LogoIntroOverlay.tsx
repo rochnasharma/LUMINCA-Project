@@ -243,7 +243,7 @@ export function LogoIntroOverlay({
           <button
             type="button"
             onClick={finishIntro}
-            className="group relative inline-flex min-h-[48px] cursor-pointer items-center gap-2.5 overflow-hidden rounded-full border px-8 py-3 text-sm font-semibold shadow-lg backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl active:scale-[0.98]"
+            className="luminca-btn luminca-btn-sweep group relative inline-flex min-h-[48px] cursor-pointer items-center gap-2.5 rounded-full border px-8 py-3 text-sm font-semibold shadow-lg backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl active:scale-[0.98]"
             style={{
               background: isDark
                 ? 'linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(56, 189, 248, 0.22))'

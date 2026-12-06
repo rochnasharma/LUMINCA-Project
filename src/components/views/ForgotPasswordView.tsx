@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Compass,
   Info,
-  Loader2,
   Mail,
 } from 'lucide-react';
 import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
@@ -215,10 +214,10 @@ export function ForgotPasswordView({
 
                 <Button
                   type="submit"
-                  disabled={loading}
+                  loading={loading}
+                  success={Boolean(successMessage)}
                   className="h-11 w-full rounded-xl bg-[var(--cta-bg)] text-sm font-medium text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
                 >
-                  {loading && <Loader2 className="size-4 animate-spin" />}
                   <span>{loading ? 'Sending...' : 'Send Reset Link'}</span>
                 </Button>
               </form>

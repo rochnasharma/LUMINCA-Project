@@ -188,7 +188,7 @@ export function LandingView({
               type="button"
               onClick={onContinueGuest}
               data-sound-effect="modal-open"
-              className="group relative inline-flex min-h-[48px] cursor-pointer items-center gap-2.5 overflow-hidden rounded-full border px-8 py-3 text-sm font-semibold shadow-lg backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl active:scale-[0.98]"
+              className="luminca-btn luminca-btn-sweep group relative inline-flex min-h-[48px] cursor-pointer items-center gap-2.5 rounded-full border px-8 py-3 text-sm font-semibold shadow-lg backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl active:scale-[0.98]"
               style={{
                 background: isDark
                   ? 'linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(226, 232, 240, 0.9))'

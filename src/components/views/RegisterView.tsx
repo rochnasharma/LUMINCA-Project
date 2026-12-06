@@ -8,7 +8,6 @@ import {
   Eye,
   EyeOff,
   Info,
-  Loader2,
   Lock,
   Mail,
   User,
@@ -346,10 +345,10 @@ export function RegisterView({
 
                 <Button
                   type="submit"
-                  disabled={loading}
+                  loading={loading}
+                  success={Boolean(successMessage)}
                   className="h-11 w-full rounded-xl bg-[var(--cta-bg)] text-sm font-medium text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
                 >
-                  {loading && <Loader2 className="size-4 animate-spin" />}
                   <span>
                     {loading ? 'Creating account...' : 'Create Account'}
                   </span>
