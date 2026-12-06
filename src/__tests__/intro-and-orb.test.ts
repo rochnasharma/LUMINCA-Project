@@ -173,3 +173,32 @@ test('PWA manifest, service worker, icons, and Vercel SPA exclusions are valid',
   assert.equal(rewritePattern.test('/assets/app.js'), false);
   assert.equal(rewritePattern.test('/dashboard'), true);
 });
+
+test('Cinematic opening intro, LandingView copy, GlassSpheresBackdrop, and reduced motion rules are intact', () => {
+  const overlaySrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/intro/LogoIntroOverlay.tsx'),
+    'utf8',
+  );
+  const landingSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/views/LandingView.tsx'),
+    'utf8',
+  );
+  const spheresSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/intro/GlassSpheresBackdrop.tsx'),
+    'utf8',
+  );
+  const cssSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/index.css'),
+    'utf8',
+  );
+
+  assert.ok(overlaySrc.includes('Make space for what matters.'));
+  assert.ok(overlaySrc.includes('Get Started'));
+  assert.ok(landingSrc.includes('Make space for what matters.'));
+  assert.ok(landingSrc.includes('Explore LUMINCA'));
+  assert.ok(spheresSrc.includes('translate3d'));
+  assert.ok(spheresSrc.includes('prefersReducedMotion'));
+  assert.ok(cssSrc.includes('luminca-sphere-drift'));
+  assert.ok(cssSrc.includes('luminca-stagger-up'));
+  assert.ok(cssSrc.includes('prefers-reduced-motion'));
+});

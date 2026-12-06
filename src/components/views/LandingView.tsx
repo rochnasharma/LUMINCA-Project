@@ -1,22 +1,17 @@
+import { type CSSProperties } from 'react';
 import {
   ArrowRight,
-  BookOpen,
-  ClipboardList,
-  Clock,
+  CalendarDays,
   Compass,
-  HardDrive,
+  GraduationCap,
   ListOrdered,
   LogIn,
   Settings,
-  Sparkles,
   UserPlus,
 } from 'lucide-react';
+import { GlassSpheresBackdrop } from '@/components/intro/GlassSpheresBackdrop';
 import { LiquidGlassLogo } from '@/components/liquid-glass-logo';
 import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
-import { TopographicFlow } from '@/components/topographic-flow';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { prefersReducedMotion } from '@/lib/intro';
 import { resolveThemeDefinition } from '@/lib/theme';
 import type { ThemeId } from '@/types/study';
@@ -34,63 +29,27 @@ interface LandingViewProps {
   };
 }
 
-const HIGHLIGHTS = [
+const EXPERIENCE_PILLARS = [
   {
-    step: 'Must-Have 01',
-    title: 'Subjects, Topics & Confidence',
+    eyebrow: '01 · Clarity',
+    title: 'Prioritized Daily Queue',
     description:
-      'Organise every course into topics and rate Low, Medium, or High confidence so weak areas stay visible.',
-    icon: BookOpen,
-    surfaceClass: 'border-[var(--tone-success-border)] bg-[var(--tone-success-bg)]',
-    iconClass:
-      'border-[var(--tone-success-border)] bg-card/80 text-[var(--tone-success-text)]',
-  },
-  {
-    step: 'Must-Have 02',
-    title: 'Academic Tasks & Deadlines',
-    description:
-      'Track assignments, quizzes, and study tasks with due dates, estimated durations, and importance levels.',
-    icon: ClipboardList,
-    surfaceClass: 'border-[var(--tone-violet-border)] bg-[var(--tone-violet-bg)]',
-    iconClass:
-      'border-[var(--tone-violet-border)] bg-card/80 text-[var(--tone-violet-text)]',
-  },
-  {
-    step: 'Must-Have 03',
-    title: 'Prioritised Daily Plan',
-    description:
-      'Enter the minutes you have today and generate an ordered sequence that never exceeds your available time.',
+      'Focus strictly on what fits your study window today — ranked transparently by deadline, priority, and topic confidence.',
     icon: ListOrdered,
-    surfaceClass: 'border-[var(--tone-info-border)] bg-[var(--tone-info-bg)]',
-    iconClass:
-      'border-[var(--tone-info-border)] bg-card/80 text-[var(--tone-info-text)]',
-  },
-] as const;
-
-const WORKFLOW_STEPS = [
-  {
-    number: '01',
-    title: 'Add subjects and topic confidence',
-    detail:
-      'Group topics under each course and mark Low, Medium, or High confidence.',
   },
   {
-    number: '02',
-    title: 'Capture assignments, quizzes & tasks',
-    detail:
-      'Link each task to a subject with its due date, duration in minutes, and importance.',
+    eyebrow: '02 · Rhythm',
+    title: 'Unified Academic Calendar',
+    description:
+      'Every task, assignment deadline, exam date, and study block lives together across Monthly, Weekly, and Daily timelines.',
+    icon: CalendarDays,
   },
   {
-    number: '03',
-    title: 'Enter available minutes today',
-    detail:
-      'Use quick time presets or enter your exact study window for the day.',
-  },
-  {
-    number: '04',
-    title: 'Follow your time-capped study plan',
-    detail:
-      'Deterministic scoring puts urgent, high-importance, and low-confidence work first.',
+    eyebrow: '03 · Momentum',
+    title: 'Exam Countdown & CGPA',
+    description:
+      'Monitor exam readiness checklists alongside weighted GPA and cumulative CGPA targets without spreadsheet clutter.',
+    icon: GraduationCap,
   },
 ] as const;
 
@@ -104,9 +63,10 @@ export function LandingView({
   counts,
 }: LandingViewProps) {
   const themeDef = resolveThemeDefinition(themeId);
+  const isDark = themeDef.isDark;
 
   function handleExplore() {
-    const target = document.getElementById('how-luminca-works');
+    const target = document.getElementById('explore-luminca');
     if (!target) return;
     target.scrollIntoView({
       behavior: prefersReducedMotion() ? 'auto' : 'smooth',
@@ -116,53 +76,26 @@ export function LandingView({
 
   return (
     <div
-      data-theme={themeDef.isDark ? 'dark' : 'light'}
+      data-theme={isDark ? 'dark' : 'light'}
       data-luminca-theme={themeDef.id}
       className="relative min-h-dvh overflow-x-clip bg-background text-foreground"
     >
-      {/* Minimal studio backdrop */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[360px] overflow-hidden opacity-20"
-      >
-        <TopographicFlow
-          key={themeDef.id}
-          animateEntrance={false}
-          preset={themeDef.topographic.preset}
-          backgroundColor={themeDef.topographic.backgroundColor}
-          lineColor={themeDef.topographic.lineColor}
-          accentColor={themeDef.topographic.accentColor}
-          lineStyle="mixed"
-          density={4}
-          scale={420}
-          speed={0.28}
-          lineWidth={1}
-          opacity={themeDef.topographic.opacity}
-          grain={0}
-          hover={0}
-          height={360}
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/80 to-background" />
-      </div>
+      {/* Interactive layered glass spheres & ambient atmospheric wash */}
+      <GlassSpheresBackdrop themeId={themeId} interactive />
 
-      {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-6 lg:px-8">
+      {/* Minimal Floating Header */}
+      <header className="sticky top-0 z-30 border-b border-border/50 bg-background/75 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-xl border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)]">
-              <Compass className="size-4 text-[var(--tone-info-text)]" />
+            <div className="flex size-8 items-center justify-center rounded-lg border border-border bg-card shadow-2xs">
+              <Compass className="size-4 text-primary" />
             </div>
-            <div>
-              <span className="text-sm font-semibold tracking-wider text-foreground">
-                LUMINCA
-              </span>
-              <span className="ml-2 hidden text-xs text-muted-foreground sm:inline">
-                Personalised Study Planner
-              </span>
-            </div>
+            <span className="text-sm font-semibold tracking-[0.22em] text-foreground">
+              LUMINCA
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             <ThemeSwitcher
               theme={themeId}
               onSelectTheme={onSelectTheme}
@@ -170,239 +103,211 @@ export function LandingView({
             />
             <button
               type="button"
+              data-sound-effect="modal-open"
               onClick={onOpenSettings}
               aria-label="Open theme and sound settings"
-              className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:text-foreground"
+              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border bg-card/85 text-muted-foreground transition-colors hover:text-foreground"
             >
               <Settings className="size-4" />
             </button>
-            <Button
+            <button
               type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handleExplore}
-              className="hidden h-9 text-xs text-muted-foreground hover:bg-muted hover:text-foreground md:inline-flex"
-            >
-              Explore Features
-            </Button>
-            <Button
-              type="button"
-              size="sm"
               onClick={onSignIn}
-              className="h-9 bg-[var(--cta-bg)] px-3.5 text-xs font-medium text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
+              className="hidden h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent sm:inline-flex"
             >
+              <LogIn className="size-3.5" />
               <span>Sign In</span>
-            </Button>
+            </button>
           </div>
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-6xl space-y-14 px-4 py-8 sm:px-6 md:py-12 lg:px-8">
-        {/* Hero Authentication Welcome Card */}
-        <section className="luminca-hero-surface luminca-reveal rounded-3xl p-5 sm:p-8 lg:p-10">
-          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10">
-            <div className="space-y-6 lg:col-span-7">
-              <div className="space-y-3">
-                <Badge
-                  variant="outline"
-                  className="border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] px-3 py-1 text-xs font-medium text-[var(--tone-info-text)]"
-                >
-                  <Sparkles className="size-3" />
-                  <span>Your Goals. Your Growth. Your LUMINCA.</span>
-                </Badge>
+      {/* Main Cinematic Hero Introduction Stage */}
+      <main className="relative z-10">
+        <section className="mx-auto flex min-h-[calc(100dvh-64px)] max-w-4xl flex-col items-center justify-center px-4 py-12 text-center sm:px-6">
+          {/* Optical Liquid Glass Emblem */}
+          <div
+            className="luminca-stagger-up mb-8 flex size-32 items-center justify-center overflow-hidden rounded-[32px] border p-2.5 shadow-xl backdrop-blur-xl sm:size-36 sm:rounded-[36px]"
+            style={{
+              animationDelay: '60ms',
+              backgroundColor: isDark
+                ? 'rgba(27, 29, 34, 0.78)'
+                : 'rgba(255, 255, 255, 0.85)',
+              borderColor: isDark
+                ? 'rgba(255, 255, 255, 0.14)'
+                : 'rgba(255, 255, 255, 0.94)',
+              boxShadow: isDark
+                ? 'inset 0 1px 1px rgba(255,255,255,0.2), 0 24px 60px rgba(0,0,0,0.48)'
+                : 'inset 0 2px 3px rgba(255,255,255,0.95), 0 20px 54px rgba(15,23,42,0.06)',
+            }}
+          >
+            <LiquidGlassLogo
+              key={themeDef.id}
+              logo={isDark ? '/logo.svg' : '/logo-mark.svg'}
+              theme={isDark ? 'dark' : 'light'}
+              background={isDark ? '#14171f' : themeDef.preview.secondary}
+              tileColor={isDark ? '#1b1d22' : themeDef.preview.card}
+              logoColor={isDark ? '#ffffff' : themeDef.preview.text}
+              ending="logo"
+              style={{ height: 118 }}
+              aria-label="LUMINCA Liquid Glass Brand Mark"
+            />
+          </div>
 
-                <h1 className="text-3xl leading-[1.12] font-semibold tracking-tight text-foreground sm:text-4xl lg:text-[2.75rem]">
-                  LUMINCA
-                </h1>
+          {/* Distinctive Brand Wordmark */}
+          <p
+            className="luminca-stagger-up text-xs font-semibold tracking-[0.34em] text-muted-foreground uppercase sm:text-sm"
+            style={{ animationDelay: '180ms' } as CSSProperties}
+          >
+            LUMINCA
+          </p>
 
-                <p className="max-w-xl text-base leading-relaxed font-medium text-foreground/90 sm:text-lg">
-                  Your personal space to plan, focus, learn and grow.
-                </p>
+          {/* Editorial Display Tagline */}
+          <h1
+            className="luminca-stagger-up mt-3 max-w-3xl text-4xl font-semibold tracking-[-0.03em] text-foreground sm:text-5xl lg:text-[3.65rem] lg:leading-[1.08]"
+            style={{ animationDelay: '280ms' } as CSSProperties}
+          >
+            Make space for what matters.
+          </h1>
 
-                <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-                  Organise courses and topic confidence, stay ahead of assignments
-                  and deadlines, and follow a prioritised daily queue tailored to
-                  your exact available minutes.
-                </p>
-              </div>
+          {/* Refined Supporting Statement */}
+          <p
+            className="luminca-stagger-up mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg"
+            style={{ animationDelay: '380ms' } as CSSProperties}
+          >
+            Your studies, your goals, your time — beautifully organized in one
+            place.
+          </p>
 
-              {/* Primary Auth Actions + Continue as Guest */}
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button
-                    type="button"
-                    onClick={onSignIn}
-                    className="h-11 min-h-[44px] flex-1 rounded-xl bg-[var(--cta-bg)] px-6 text-sm font-medium text-[var(--cta-fg)] shadow-sm hover:bg-[var(--cta-hover-bg)] sm:flex-none"
-                  >
-                    <LogIn className="size-4" />
-                    <span>Sign In</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={onCreateAccount}
-                    className="h-11 min-h-[44px] flex-1 rounded-xl border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] px-6 text-sm font-medium text-[var(--tone-info-text)] hover:opacity-90 sm:flex-none"
-                  >
-                    <UserPlus className="size-4" />
-                    <span>Create Account</span>
-                  </Button>
-                </div>
+          {/* Sculpted Primary & Secondary Action Bar */}
+          <div
+            className="luminca-stagger-up mt-9 flex flex-wrap items-center justify-center gap-3.5"
+            style={{ animationDelay: '480ms' } as CSSProperties}
+          >
+            <button
+              type="button"
+              onClick={onContinueGuest}
+              data-sound-effect="modal-open"
+              className="group relative inline-flex min-h-[48px] cursor-pointer items-center gap-2.5 overflow-hidden rounded-full border px-8 py-3 text-sm font-semibold shadow-lg backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl active:scale-[0.98]"
+              style={{
+                background: isDark
+                  ? 'linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(226, 232, 240, 0.9))'
+                  : 'linear-gradient(135deg, #18181b, #27272a)',
+                borderColor: isDark
+                  ? 'rgba(255, 255, 255, 0.45)'
+                  : 'rgba(24, 24, 27, 0.16)',
+                color: isDark ? '#121215' : '#ffffff',
+                boxShadow: isDark
+                  ? 'inset 0 1px 1px rgba(255, 255, 255, 0.9), 0 12px 36px rgba(56, 189, 248, 0.22)'
+                  : 'inset 0 1px 1px rgba(255, 255, 255, 0.22), 0 14px 32px rgba(24, 24, 27, 0.16)',
+              }}
+            >
+              <span>Get Started</span>
+              <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+            </button>
 
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={onContinueGuest}
-                    data-click-sound="false"
-                    className="h-10 rounded-xl border border-border bg-card/75 px-4 text-xs font-medium text-foreground hover:bg-muted sm:text-sm"
-                  >
-                    <span>Continue as Guest</span>
-                    <ArrowRight className="size-3.5" />
-                  </Button>
+            <button
+              type="button"
+              onClick={handleExplore}
+              className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-full border border-border bg-card/75 px-7 py-3 text-sm font-medium text-foreground backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 hover:bg-card"
+            >
+              <span>Explore LUMINCA</span>
+            </button>
+          </div>
 
-                  {(counts.subjects > 0 || counts.tasks > 0) && (
-                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <HardDrive className="size-3.5 text-[var(--tone-info-text)]" />
-                      <span>
-                        <strong className="font-mono text-foreground tabular-nums">
-                          {counts.subjects}
-                        </strong>{' '}
-                        subjects,{' '}
-                        <strong className="font-mono text-foreground tabular-nums">
-                          {counts.tasks}
-                        </strong>{' '}
-                        tasks saved locally
-                      </span>
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="lg:col-span-5">
-              <div className="overflow-hidden rounded-2xl border border-border bg-[var(--surface-secondary)] p-4 shadow-xs">
-                <LiquidGlassLogo
-                  key={themeDef.id}
-                  logo={themeDef.isDark ? '/logo.svg' : '/logo-mark.svg'}
-                  theme={themeDef.isDark ? 'dark' : 'light'}
-                  background={themeDef.preview.secondary}
-                  tileColor={themeDef.preview.card}
-                  logoColor={themeDef.preview.text}
-                  ending="logo"
-                  style={{ height: 260 }}
-                  aria-label="LUMINCA Liquid Glass Brand Mark"
-                />
-                <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground">
-                  <span>Guest-ready &amp; Supabase account sync</span>
-                  <span className="font-mono text-foreground">v1.0</span>
-                </div>
-              </div>
-            </div>
+          {/* Account Sync Quick Links */}
+          <div
+            className="luminca-stagger-up mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground"
+            style={{ animationDelay: '580ms' } as CSSProperties}
+          >
+            <button
+              type="button"
+              onClick={onSignIn}
+              className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-foreground transition-colors hover:text-primary"
+            >
+              <LogIn className="size-3.5" />
+              <span>Sign In to Cloud Account</span>
+            </button>
+            <span aria-hidden="true" className="opacity-35">
+              ·
+            </span>
+            <button
+              type="button"
+              onClick={onCreateAccount}
+              className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-foreground transition-colors hover:text-primary"
+            >
+              <UserPlus className="size-3.5" />
+              <span>Create Account</span>
+            </button>
+            {(counts.subjects > 0 || counts.tasks > 0) && (
+              <>
+                <span aria-hidden="true" className="opacity-35">
+                  ·
+                </span>
+                <span className="font-mono tabular-nums">
+                  {counts.subjects} subjects · {counts.tasks} tasks ready locally
+                </span>
+              </>
+            )}
           </div>
         </section>
 
-        {/* Three Must-Have Highlights */}
-        <section aria-labelledby="features-heading" className="space-y-6">
-          <div className="max-w-2xl space-y-1.5">
-            <h2
-              id="features-heading"
-              className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl"
-            >
-              Built around three focused essentials
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              No cluttered feeds or synthetic AI scores — just subjects,
-              deadlines, topic confidence, and a transparent daily study queue.
+        {/* Quiet Editorial Overview Section */}
+        <section
+          id="explore-luminca"
+          aria-labelledby="explore-luminca-heading"
+          className="mx-auto max-w-5xl scroll-mt-20 px-4 py-16 sm:px-6 lg:px-8"
+        >
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="text-[11px] font-semibold tracking-[0.26em] text-muted-foreground uppercase">
+              Designed for Calm Focus
             </p>
+            <h2
+              id="explore-luminca-heading"
+              className="mt-2.5 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl"
+            >
+              Everything a student needs. Nothing in your way.
+            </h2>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {HIGHLIGHTS.map((item) => {
-              const Icon = item.icon;
+          <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {EXPERIENCE_PILLARS.map((pillar) => {
+              const Icon = pillar.icon;
               return (
-                <Card
-                  key={item.step}
-                  className={`luminca-glass-card-interactive border ${item.surfaceClass}`}
+                <div
+                  key={pillar.eyebrow}
+                  className="luminca-glass-card luminca-glass-card-interactive flex flex-col justify-between rounded-2xl border p-6"
                 >
-                  <CardHeader className="space-y-2.5">
+                  <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`inline-flex size-10 items-center justify-center rounded-xl border ${item.iconClass}`}
-                      >
-                        <Icon className="size-4" />
+                      <span className="inline-flex size-10 items-center justify-center rounded-xl border border-border bg-muted text-primary">
+                        <Icon className="size-4.5" />
                       </span>
                       <span className="font-mono text-[11px] font-medium text-muted-foreground">
-                        {item.step}
+                        {pillar.eyebrow}
                       </span>
                     </div>
-                    <CardTitle className="text-base text-foreground">
-                      {item.title}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                      {item.description}
+                    <h3 className="mt-5 text-base font-semibold text-foreground">
+                      {pillar.title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                      {pillar.description}
                     </p>
-                  </CardContent>
-                </Card>
+                  </div>
+                </div>
               );
             })}
           </div>
         </section>
-
-        {/* How LUMINCA Works */}
-        <section
-          id="how-luminca-works"
-          aria-labelledby="how-works-heading"
-          className="scroll-mt-20 space-y-6"
-        >
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="space-y-1.5">
-              <h2
-                id="how-works-heading"
-                className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl"
-              >
-                How LUMINCA works
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Move from scattered coursework to an ordered daily session in
-                four straightforward steps.
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--tone-gold-border)] bg-[var(--tone-gold-bg)] px-3 py-1 font-mono text-xs text-[var(--tone-gold-text)]">
-              <Clock className="size-3.5" />
-              <span>40% Urgency · 25% Importance · 25% Confidence · 10% Fit</span>
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {WORKFLOW_STEPS.map((step) => (
-              <div
-                key={step.number}
-                className="luminca-glass-card luminca-glass-card-interactive rounded-2xl border p-5"
-              >
-                <span className="inline-flex rounded-lg border border-border bg-muted px-2.5 py-1 font-mono text-xs font-semibold text-[var(--tone-info-text)]">
-                  Step {step.number}
-                </span>
-                <h3 className="mt-3 text-sm font-semibold text-foreground">
-                  {step.title}
-                </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                  {step.detail}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
       </main>
 
-      <footer className="relative z-10 border-t border-border bg-[var(--surface-secondary)]/70">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:px-6 lg:px-8">
+      <footer className="relative z-10 border-t border-border/60 bg-background/70 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
           <div className="flex items-center gap-2 font-medium text-foreground">
-            <Compass className="size-3.5 text-[var(--tone-info-text)]" />
-            <span>LUMINCA · Your Goals. Your Growth.</span>
+            <Compass className="size-3.5 text-primary" />
+            <span>LUMINCA</span>
           </div>
-          <span>Guest mode preserves all data in localStorage safely.</span>
+          <span>Make space for what matters.</span>
         </div>
       </footer>
     </div>

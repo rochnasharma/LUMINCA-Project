@@ -303,3 +303,11 @@
 - **Files changed**: `src/types/study.ts`, `src/lib/storage.ts`, `src/lib/sound.ts`, `src/hooks/useButtonClickSound.ts`, `src/components/theme/QuickSoundControl.tsx`, `src/components/theme/SettingsModal.tsx`, `src/components/theme/ThemeSwitcher.tsx`, `src/components/layout/AppShell.tsx`, `src/components/views/DashboardView.tsx`, `src/components/views/CalendarView.tsx`, `src/App.tsx`, `src/__tests__/rewards-analytics-sound.test.ts`, `BUILD_LOG.md`
 - **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
 - **Actual result**: `64/64` tests passing, `0` TS errors, `vite build` clean.
+
+### Session 25 — Premium Cinematic Opening Intro & Editorial Introduction Page (`2026-12-06`)
+- **Milestone**: Apple / Awwwards-Inspired Glassmorphic Opening Experience
+- **Prompt used**: `# LUMINCA — PREMIUM CINEMATIC INTRODUCTION PAGE REDESIGN`
+- **Goal**: Elevate `LogoIntroOverlay.tsx` and `LandingView.tsx` with a choreographed atmospheric entry sequence, translucent optical glass spheres (`GlassSpheresBackdrop.tsx`) with 60 FPS GPU `translate3d` drifting & cursor parallax across Light and Dark modes, staggered typography (*"Make space for what matters."*, *"Your studies, your goals, your time — beautifully organized in one place."*), sculpted **"Get Started"** & **"Explore LUMINCA"** actions, and strict `prefers-reduced-motion` safety.
+- **Files changed**: `src/components/intro/GlassSpheresBackdrop.tsx`, `src/components/intro/LogoIntroOverlay.tsx`, `src/components/views/LandingView.tsx`, `src/index.css`, `src/__tests__/intro-and-orb.test.ts`, `BUILD_LOG.md`
+- **Tests performed**: `npm test`, `npm run typecheck`, `npm run build`
+- **Actual result**: `65/65` tests passing, `0` TS errors, `vite build` clean.
