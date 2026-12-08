@@ -9,6 +9,7 @@ import type {
   AssignmentRecord,
   AuthUser,
   AuthWorkspaceSnapshot,
+  BrandLogoConfig,
   CalendarEventCategory,
   CalendarEventRecord,
   DailyPlan,
@@ -31,6 +32,11 @@ import type {
   UserProfile,
   UserSettingsRecord,
 } from '../types/study.ts';
+import {
+  BRAND_ASSETS_BUCKET,
+  DEFAULT_BRAND_LOGO_CONFIG,
+  normalizeBrandLogoConfig,
+} from './branding.ts';
 import {
   ensureUuid,
   getSupabaseClient,
@@ -535,6 +541,10 @@ export function mapUserSettingsRowToModel(
         ? row.notification_enabled
         : true,
     weeklyGoalMinutes,
+    logoConfig:
+      row.logo_config && typeof row.logo_config === 'object'
+        ? normalizeBrandLogoConfig(row.logo_config)
+        : undefined,
     updatedAt:
       typeof row.updated_at === 'string' ? row.updated_at : undefined,
   };
@@ -910,18 +920,37 @@ export async function upsertUserSettingsInDb(
   const supabase = getSupabaseClient(configOverride);
   if (!supabase) return { ok: false, error: 'Supabase client is not configured.' };
 
-  const { error } = await supabase.from('user_settings').upsert(
-    {
-      user_id: userId,
-      theme: settings.theme,
-      sound_enabled: settings.soundEnabled,
-      welcome_disabled: settings.welcomeDisabled,
-      returning_visit_mode: settings.returningVisitMode,
-      notification_enabled: settings.notificationEnabled,
-      weekly_goal_minutes: Math.max(15, Math.round(settings.weeklyGoalMinutes)),
-    },
-    { onConflict: 'user_id' },
-  );
+  const basePayload = {
+    user_id: userId,
+    theme: settings.theme,
+    sound_enabled: settings.soundEnabled,
+    welcome_disabled: settings.welcomeDisabled,
+    returning_visit_mode: settings.returningVisitMode,
+    notification_enabled: settings.notificationEnabled,
+    weekly_goal_minutes: Math.max(15, Math.round(settings.weeklyGoalMinutes)),
+  };
+
+  const fullPayload =
+    settings.logoConfig !== undefined
+      ? { ...basePayload, logo_config: settings.logoConfig }
+      : basePayload;
+
+  let { error } = await supabase
+    .from('user_settings')
+    .upsert(fullPayload, { onConflict: 'user_id' });
+
+  if (
+    error &&
+    settings.logoConfig !== undefined &&
+    (error.code === '42703' ||
+      error.code === 'PGRST204' ||
+      Boolean(error.message?.toLowerCase().includes('logo_config')))
+  ) {
+    const retry = await supabase
+      .from('user_settings')
+      .upsert(basePayload, { onConflict: 'user_id' });
+    error = retry.error;
+  }
 
   if (error && !isMissingRelationError(error)) {
     return {
@@ -930,6 +959,98 @@ export async function upsertUserSettingsInDb(
     };
   }
   return { ok: true };
+}
+
+export async function uploadBrandLogoToStorage(
+  userId: string,
+  variant: 'light' | 'dark',
+  file: File,
+  configOverride?: Partial<SupabasePublicConfig>,
+): Promise<{
+  ok: boolean;
+  storagePath?: string;
+  signedUrl?: string;
+  error?: string;
+}> {
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase || !userId) {
+    return { ok: false, error: 'Supabase client is not configured.' };
+  }
+
+  const extMatch = /\.([a-zA-Z0-9]+)$/.exec(file.name || '');
+  const ext = extMatch ? extMatch[1].toLowerCase() : 'png';
+  const storagePath = `${userId}/logo-${variant}-${Date.now()}.${ext}`;
+
+  const { error: uploadErr } = await supabase.storage
+    .from(BRAND_ASSETS_BUCKET)
+    .upload(storagePath, file, {
+      upsert: true,
+      contentType: file.type || 'image/png',
+      cacheControl: '3600',
+    });
+
+  if (uploadErr) {
+    return {
+      ok: false,
+      error: formatDbError(uploadErr, 'Could not upload custom logo to cloud storage.'),
+    };
+  }
+
+  const { data: signedData } = await supabase.storage
+    .from(BRAND_ASSETS_BUCKET)
+    .createSignedUrl(storagePath, 60 * 60 * 24 * 30);
+
+  return {
+    ok: true,
+    storagePath,
+    signedUrl: signedData?.signedUrl || undefined,
+  };
+}
+
+export async function deleteBrandLogoFromStorage(
+  storagePath: string,
+  configOverride?: Partial<SupabasePublicConfig>,
+): Promise<DbActionResult> {
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase || !storagePath) return { ok: false };
+  const { error } = await supabase.storage
+    .from(BRAND_ASSETS_BUCKET)
+    .remove([storagePath]);
+  if (error) {
+    return { ok: false, error: formatDbError(error, 'Could not remove logo file.') };
+  }
+  return { ok: true };
+}
+
+export async function resolveSignedBrandAssetUrls(
+  config: BrandLogoConfig,
+  configOverride?: Partial<SupabasePublicConfig>,
+): Promise<BrandLogoConfig> {
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase || config.mode !== 'custom') return config;
+
+  const normalized = normalizeBrandLogoConfig(config);
+  const nextLight = normalized.customLight ? { ...normalized.customLight } : null;
+  const nextDark = normalized.customDark ? { ...normalized.customDark } : null;
+
+  await Promise.all(
+    [nextLight, nextDark].map(async (asset) => {
+      if (!asset?.storagePath) return;
+      const { data } = await supabase.storage
+        .from(BRAND_ASSETS_BUCKET)
+        .createSignedUrl(asset.storagePath, 60 * 60 * 24 * 30);
+      if (data?.signedUrl) {
+        asset.src = data.signedUrl;
+      }
+    }),
+  );
+
+  return normalizeBrandLogoConfig({
+    ...DEFAULT_BRAND_LOGO_CONFIG,
+    ...normalized,
+    customLight: nextLight,
+    customDark: nextDark,
+  });
 }
 
 export async function syncTasksToDb(

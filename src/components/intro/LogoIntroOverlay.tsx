@@ -1,7 +1,9 @@
 import { type CSSProperties, useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { BrandLogoMark } from '@/components/brand/BrandLogo';
 import { GlassSpheresBackdrop } from '@/components/intro/GlassSpheresBackdrop';
 import { LiquidGlassLogo } from '@/components/liquid-glass-logo';
+import { DEFAULT_BRAND_LOGO_CONFIG } from '@/lib/branding';
 import {
   markIntroSeenInSession,
   prefersReducedMotion,
@@ -10,11 +12,12 @@ import {
 import { playWelcomeSound, shouldPlayWelcomeSound } from '@/lib/sound';
 import { resolveThemeDefinition } from '@/lib/theme';
 import { cn } from '@/lib/utils';
-import type { SoundPreference, ThemeId } from '@/types/study';
+import type { BrandLogoConfig, SoundPreference, ThemeId } from '@/types/study';
 
 interface LogoIntroOverlayProps {
   themeId: ThemeId;
   soundPrefs: SoundPreference;
+  brandConfig?: BrandLogoConfig;
   mode?: Exclude<IntroPlaybackMode, 'none'>;
   forceWelcomeAudio?: boolean;
   onComplete: () => void;
@@ -28,6 +31,7 @@ const SHORT_AUTO_COMPLETE_MS = 1550;
 export function LogoIntroOverlay({
   themeId,
   soundPrefs,
+  brandConfig = DEFAULT_BRAND_LOGO_CONFIG,
   mode = 'full',
   forceWelcomeAudio = false,
   onComplete,
@@ -147,7 +151,7 @@ export function LogoIntroOverlay({
           className="text-[11px] font-semibold tracking-[0.26em] uppercase"
           style={{ color: mutedTextColor }}
         >
-          LUMINCA
+          {brandConfig.brandText || 'LUMINCA'}
         </span>
 
         <button
@@ -172,32 +176,68 @@ export function LogoIntroOverlay({
       <div className="relative z-10 mx-auto my-auto flex w-full max-w-2xl flex-col items-center text-center">
         {/* Beat 1: Refractive Logo Vessel */}
         <div className="luminca-intro-logo-stage relative flex flex-col items-center">
-          <div
-            className="relative flex size-[156px] items-center justify-center overflow-hidden rounded-[36px] border p-3 shadow-2xl backdrop-blur-xl sm:size-[188px] sm:rounded-[42px]"
-            style={{
-              backgroundColor: isDark
-                ? 'rgba(24, 27, 34, 0.76)'
-                : 'rgba(255, 255, 255, 0.84)',
-              borderColor: isDark
-                ? 'rgba(255, 255, 255, 0.16)'
-                : 'rgba(255, 255, 255, 0.92)',
-              boxShadow: isDark
-                ? 'inset 0 1px 1px rgba(255, 255, 255, 0.22), 0 28px 70px rgba(0, 0, 0, 0.55)'
-                : `inset 0 2px 3px rgba(255, 255, 255, 0.95), 0 24px 60px rgba(15, 23, 42, 0.08)`,
-            }}
-          >
-            <LiquidGlassLogo
-              key={themeDef.id}
-              logo={isDark ? '/logo.svg' : '/logo-mark.svg'}
-              theme={isDark ? 'dark' : 'light'}
-              background={isDark ? '#14171f' : themeDef.preview.secondary}
-              tileColor={isDark ? '#1b1d22' : themeDef.preview.card}
-              logoColor={textColor}
-              ending="logo"
-              style={{ height: 156 }}
-              aria-label="LUMINCA Liquid Glass Brand Mark"
-            />
-          </div>
+          {brandConfig.mode === 'custom' ||
+          brandConfig.builtInId !== 'guiding-star' ? (
+            <div
+              className={cn(
+                'relative flex min-h-[156px] min-w-[156px] items-center justify-center overflow-hidden rounded-[36px] border p-4 shadow-2xl backdrop-blur-xl sm:min-h-[188px] sm:min-w-[188px] sm:rounded-[42px]',
+                brandConfig.introAnimationEnabled &&
+                  !reducedMotion &&
+                  'luminca-brand-reveal luminca-brand-sheen',
+              )}
+              style={{
+                backgroundColor: isDark
+                  ? 'rgba(24, 27, 34, 0.76)'
+                  : 'rgba(255, 255, 255, 0.84)',
+                borderColor: isDark
+                  ? 'rgba(255, 255, 255, 0.16)'
+                  : 'rgba(255, 255, 255, 0.92)',
+                boxShadow: isDark
+                  ? 'inset 0 1px 1px rgba(255, 255, 255, 0.22), 0 28px 70px rgba(0, 0, 0, 0.55)'
+                  : `inset 0 2px 3px rgba(255, 255, 255, 0.95), 0 24px 60px rgba(15, 23, 42, 0.08)`,
+              }}
+            >
+              <BrandLogoMark
+                config={brandConfig}
+                themeId={themeId}
+                context="intro"
+                showText={false}
+                animateReveal={brandConfig.introAnimationEnabled}
+              />
+            </div>
+          ) : (
+            <div
+              className={cn(
+                'relative flex size-[156px] items-center justify-center overflow-hidden rounded-[36px] border p-3 shadow-2xl backdrop-blur-xl sm:size-[188px] sm:rounded-[42px]',
+                brandConfig.introAnimationEnabled &&
+                  !reducedMotion &&
+                  'luminca-brand-sheen',
+              )}
+              style={{
+                backgroundColor: isDark
+                  ? 'rgba(24, 27, 34, 0.76)'
+                  : 'rgba(255, 255, 255, 0.84)',
+                borderColor: isDark
+                  ? 'rgba(255, 255, 255, 0.16)'
+                  : 'rgba(255, 255, 255, 0.92)',
+                boxShadow: isDark
+                  ? 'inset 0 1px 1px rgba(255, 255, 255, 0.22), 0 28px 70px rgba(0, 0, 0, 0.55)'
+                  : `inset 0 2px 3px rgba(255, 255, 255, 0.95), 0 24px 60px rgba(15, 23, 42, 0.08)`,
+              }}
+            >
+              <LiquidGlassLogo
+                key={themeDef.id}
+                logo={isDark ? '/logo.svg' : '/logo-mark.svg'}
+                theme={isDark ? 'dark' : 'light'}
+                background={isDark ? '#14171f' : themeDef.preview.secondary}
+                tileColor={isDark ? '#1b1d22' : themeDef.preview.card}
+                logoColor={textColor}
+                ending="logo"
+                style={{ height: 156 }}
+                aria-label={`${brandConfig.brandText || 'LUMINCA'} Liquid Glass Brand Mark`}
+              />
+            </div>
+          )}
         </div>
 
         {/* Beat 2: Brand Wordmark + Signature Tagline */}
@@ -209,12 +249,20 @@ export function LogoIntroOverlay({
               : 'pointer-events-none translate-y-3 opacity-0',
           )}
         >
-          <p
-            className="text-xs font-semibold tracking-[0.34em] uppercase"
-            style={{ color: mutedTextColor }}
-          >
-            LUMINCA
-          </p>
+          {brandConfig.showWordmark !== false && (
+            <p
+              className={cn(
+                'text-xs font-semibold tracking-[0.34em] uppercase',
+                brandConfig.introAnimationEnabled &&
+                  !reducedMotion &&
+                  scene >= 2 &&
+                  'luminca-brand-wordmark-enter',
+              )}
+              style={{ color: mutedTextColor }}
+            >
+              {brandConfig.brandText || 'LUMINCA'}
+            </p>
+          )}
           <h1
             className="text-3xl font-semibold tracking-tight sm:text-4xl lg:text-[2.75rem]"
             style={{ color: textColor }}

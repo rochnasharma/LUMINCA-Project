@@ -16,14 +16,18 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { BrandLogoSettings } from '@/components/brand/BrandLogoSettings';
 import { SoundSettingsControls } from '@/components/theme/QuickSoundControl';
 import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
 import { Button } from '@/components/ui/button';
 import { isSupabaseConfigured } from '@/lib/auth';
+import { DEFAULT_BRAND_LOGO_CONFIG } from '@/lib/branding';
 import { resolveThemeDefinition } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import type {
   AuthSession,
+  BrandCustomAsset,
+  BrandLogoConfig,
   IntroPreference,
   ReturningVisitMode,
   SoundPreference,
@@ -36,6 +40,14 @@ interface SettingsModalProps {
   onClose: () => void;
   theme: ThemeId;
   onSelectTheme: (theme: ThemeId) => void;
+  brandConfig?: BrandLogoConfig;
+  onUpdateBrandConfig?: (next: BrandLogoConfig) => void;
+  onUploadCustomAsset?: (
+    variant: 'light' | 'dark',
+    file: File,
+    fallbackAsset: BrandCustomAsset,
+  ) => Promise<BrandCustomAsset>;
+  onRemoveCustomAsset?: (variant: 'light' | 'dark' | 'all') => Promise<void> | void;
   soundPrefs: SoundPreference;
   soundBlocked?: boolean;
   onUpdateSoundPrefs: (next: SoundPreference) => void;
@@ -57,7 +69,7 @@ interface SettingsModalProps {
   isInstalledApp?: boolean;
   isIosSafari?: boolean;
   onInstallApp?: () => void;
-  focusSection?: 'sound' | 'theme' | null;
+  focusSection?: 'sound' | 'theme' | 'brand' | null;
 }
 
 export function SettingsModal({
@@ -65,6 +77,10 @@ export function SettingsModal({
   onClose,
   theme,
   onSelectTheme,
+  brandConfig = DEFAULT_BRAND_LOGO_CONFIG,
+  onUpdateBrandConfig,
+  onUploadCustomAsset,
+  onRemoveCustomAsset,
   soundPrefs,
   soundBlocked = false,
   onUpdateSoundPrefs,
@@ -87,6 +103,7 @@ export function SettingsModal({
   focusSection = null,
 }: SettingsModalProps) {
   const audioSectionRef = useRef<HTMLElement>(null);
+  const brandSectionRef = useRef<HTMLDivElement>(null);
   const [profileNameDraft, setProfileNameDraft] = useState(
     () => userProfile?.fullName ?? authSession?.user.fullName ?? '',
   );
@@ -132,6 +149,17 @@ export function SettingsModal({
     if (!open || focusSection !== 'sound') return;
     const raf = window.requestAnimationFrame(() => {
       audioSectionRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [open, focusSection]);
+
+  useEffect(() => {
+    if (!open || focusSection !== 'brand') return;
+    const raf = window.requestAnimationFrame(() => {
+      brandSectionRef.current?.scrollIntoView({
         behavior: 'smooth',
         block: 'start',
       });
@@ -209,6 +237,20 @@ export function SettingsModal({
               variant="cards"
             />
           </section>
+
+          {/* Brand Identity & Custom Logo Section */}
+          {onUpdateBrandConfig && (
+            <div ref={brandSectionRef}>
+              <BrandLogoSettings
+                brandConfig={brandConfig}
+                theme={theme}
+                onUpdateBrandConfig={onUpdateBrandConfig}
+                onUploadCustomAsset={onUploadCustomAsset}
+                onRemoveCustomAsset={onRemoveCustomAsset}
+                isSignedIn={Boolean(authSession?.user)}
+              />
+            </div>
+          )}
 
           {/* Sound Effects Section (Promoted directly under Themes for instant visibility) */}
           <section

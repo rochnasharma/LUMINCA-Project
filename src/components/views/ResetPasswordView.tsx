@@ -2,11 +2,11 @@ import { type FormEvent, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
-  Compass,
   Eye,
   EyeOff,
   Lock,
 } from 'lucide-react';
+import { BrandLogoMark } from '@/components/brand/BrandLogo';
 import { GlassSpheresBackdrop } from '@/components/intro/GlassSpheresBackdrop';
 import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
 import { TopographicFlow } from '@/components/topographic-flow';
@@ -20,11 +20,12 @@ import {
 } from '@/components/ui/card';
 import { updatePasswordWithSupabase } from '@/lib/auth';
 import { resolveThemeDefinition } from '@/lib/theme';
-import type { ThemeId } from '@/types/study';
+import type { BrandLogoConfig, ThemeId } from '@/types/study';
 
 interface ResetPasswordViewProps {
   themeId: ThemeId;
   onSelectTheme: (theme: ThemeId) => void;
+  brandConfig?: BrandLogoConfig;
   onSuccessContinue: () => void;
   onBackToSignIn: () => void;
 }
@@ -32,6 +33,7 @@ interface ResetPasswordViewProps {
 export function ResetPasswordView({
   themeId,
   onSelectTheme,
+  brandConfig,
   onSuccessContinue,
   onBackToSignIn,
 }: ResetPasswordViewProps) {
@@ -96,14 +98,11 @@ export function ResetPasswordView({
       <GlassSpheresBackdrop themeId={themeId} variant="auth" />
 
       <header className="relative z-10 mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2.5 px-4 py-4 sm:px-6 sm:py-5">
-        <div className="flex items-center gap-2">
-          <div className="flex size-8 items-center justify-center rounded-lg border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)]">
-            <Compass className="size-4 text-[var(--tone-info-text)]" />
-          </div>
-          <span className="text-sm font-semibold tracking-wider text-foreground">
-            LUMINCA
-          </span>
-        </div>
+        <BrandLogoMark
+          config={brandConfig}
+          themeId={themeId}
+          context="auth"
+        />
 
         <ThemeSwitcher
           theme={themeId}

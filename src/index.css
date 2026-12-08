@@ -1378,6 +1378,78 @@ html[data-theme-switching='true'] :where(button, [data-slot='button']) {
     border-color: var(--tone-success-border);
     box-shadow: var(--btn-success-glow), var(--btn-shadow);
   }
+
+  /* Custom & built-in Brand Logo intro reveal (calm luxury motion) */
+  @keyframes lumincaBrandReveal {
+    0% {
+      opacity: 0;
+      transform: scale(0.92) translateY(6px);
+      filter: blur(4px);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      filter: blur(0);
+    }
+  }
+
+  @keyframes lumincaBrandWordmarkEnter {
+    0% {
+      opacity: 0;
+      letter-spacing: 0.24em;
+      transform: translateY(4px);
+    }
+    100% {
+      opacity: 1;
+      letter-spacing: 0.14em;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes lumincaBrandSheen {
+    0% {
+      transform: translateX(-140%) skewX(-18deg);
+      opacity: 0;
+    }
+    30% {
+      opacity: 0.45;
+    }
+    70% {
+      opacity: 0.28;
+    }
+    100% {
+      transform: translateX(190%) skewX(-18deg);
+      opacity: 0;
+    }
+  }
+
+  .luminca-brand-reveal {
+    animation: lumincaBrandReveal 780ms var(--ease-premium, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  }
+
+  .luminca-brand-wordmark-enter {
+    animation: lumincaBrandWordmarkEnter 840ms var(--ease-premium, cubic-bezier(0.22, 1, 0.36, 1)) 140ms both;
+  }
+
+  .luminca-brand-sheen {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .luminca-brand-sheen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 48%;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.34),
+      transparent
+    );
+    animation: lumincaBrandSheen 1.6s cubic-bezier(0.22, 1, 0.36, 1) 240ms 1 both;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1392,6 +1464,9 @@ html[data-theme-switching='true'] :where(button, [data-slot='button']) {
   .luminca-intro-logo-stage,
   .luminca-intro-scene,
   .luminca-intro-progress-bar,
+  .luminca-brand-reveal,
+  .luminca-brand-wordmark-enter,
+  .luminca-brand-sheen::after,
   .luminca-sphere-drift,
   .luminca-aura-float,
   .luminca-backdrop-enter,

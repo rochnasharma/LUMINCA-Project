@@ -46,7 +46,9 @@ import {
   updateProfileWithSupabase,
 } from '@/lib/auth';
 import {
+  deleteBrandLogoFromStorage,
   fetchCompleteUserData,
+  resolveSignedBrandAssetUrls,
   subscribeToUserWorkspaceChanges,
   syncAcademicSemestersToDb,
   syncAcademicSubjectsToDb,
@@ -58,10 +60,15 @@ import {
   syncRevisionTasksToDb,
   syncStudySessionsToDb,
   syncTasksToDb,
+  uploadBrandLogoToStorage,
   upsertAcademicPreferencesInDb,
   upsertUserSettingsInDb,
   upsertWorkspaceEnvelopeInDb,
 } from '@/lib/database';
+import {
+  applyBrandFavicon,
+  normalizeBrandLogoConfig,
+} from '@/lib/branding';
 import { getSupabaseClient } from '@/lib/supabase';
 import {
   shouldShowIntroOnLaunch,
@@ -95,6 +102,7 @@ import {
   loadAcademicSemesters,
   loadAcademicSubjects,
   loadAssignments,
+  loadBrandLogoConfig,
   loadCalendarEvents,
   loadDailyPlan,
   loadExams,
@@ -116,6 +124,7 @@ import {
   saveAcademicSemesters,
   saveAcademicSubjects,
   saveAssignments,
+  saveBrandLogoConfig,
   saveCalendarEvents,
   saveDailyPlan,
   saveExams,
@@ -170,6 +179,8 @@ import type {
   AssignmentRecord,
   AuthSession,
   AuthWorkspaceSnapshot,
+  BrandCustomAsset,
+  BrandLogoConfig,
   CalendarEventCategory,
   CalendarEventRecord,
   DailyPlan,
@@ -314,9 +325,12 @@ export function App() {
     loadNotificationEnabled(activeScopeUserId),
   );
   const [theme, setTheme] = useState<ThemeId>(() => loadThemePreference());
+  const [brandConfig, setBrandConfig] = useState<BrandLogoConfig>(() =>
+    loadBrandLogoConfig(activeScopeUserId),
+  );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsFocusSection, setSettingsFocusSection] = useState<
-    'sound' | 'theme' | null
+    'sound' | 'theme' | 'brand' | null
   >(null);
   const [installPromptEvent, setInstallPromptEvent] =
     useState<BeforeInstallPromptEvent | null>(null);
@@ -356,6 +370,10 @@ export function App() {
   useEffect(() => {
     applyThemeToDocument(theme);
   }, [theme]);
+
+  useEffect(() => {
+    applyBrandFavicon(brandConfig, theme);
+  }, [brandConfig, theme]);
 
   useEffect(() => {
     function handleBeforeInstallPrompt(event: Event) {
@@ -457,6 +475,7 @@ export function App() {
       rewards: snapshot.rewards,
       goals: snapshot.goals,
       theme: snapshot.theme,
+      brandConfig: snapshot.brandConfig,
     });
   }
 
@@ -501,6 +520,7 @@ export function App() {
       rewards: nextRewards,
       goals: nextGoals,
       theme: ws.theme,
+      brandConfig: ws.brandConfig,
     });
     skipNextCloudSyncRef.current = true;
 
@@ -545,6 +565,12 @@ export function App() {
       setTheme(ws.theme);
       saveThemePreference(ws.theme);
     }
+
+    if (ws.brandConfig) {
+      const normalizedBrand = normalizeBrandLogoConfig(ws.brandConfig);
+      setBrandConfig(normalizedBrand);
+      saveBrandLogoConfig(normalizedBrand, scopeUserId);
+    }
   }
 
   function reloadStateFromScope(scopeUserId: string | null) {
@@ -571,6 +597,7 @@ export function App() {
       loadSoundPreference().alarmSound,
     );
     const scopedNotifications = loadNotificationEnabled(scopeUserId);
+    const scopedBrand = loadBrandLogoConfig(scopeUserId);
 
     skipNextCloudSyncRef.current = true;
     setSubjects(scopedSubjects);
@@ -590,6 +617,7 @@ export function App() {
     setGoals(scopedGoals);
     setStudyTimer(scopedStudyTimer);
     setNotificationEnabled(scopedNotifications);
+    setBrandConfig(scopedBrand);
   }
 
   const hydrateFromDatabase = useCallback(async (session: AuthSession) => {
@@ -648,6 +676,18 @@ export function App() {
     } else if (baseWs?.soundPrefs) {
       setSoundPrefs(baseWs.soundPrefs);
       saveSoundPreference(baseWs.soundPrefs);
+    }
+
+    const rawRemoteBrand = dbRes.settings?.logoConfig ?? baseWs?.brandConfig;
+    let resolvedBrandConfig = rawRemoteBrand
+      ? normalizeBrandLogoConfig(rawRemoteBrand)
+      : loadBrandLogoConfig(session.user.id);
+    if (rawRemoteBrand) {
+      resolvedBrandConfig = await resolveSignedBrandAssetUrls(
+        resolvedBrandConfig,
+      );
+      setBrandConfig(resolvedBrandConfig);
+      saveBrandLogoConfig(resolvedBrandConfig, session.user.id);
     }
 
     const richTaskById = new Map<string, AcademicTask>();
@@ -756,6 +796,7 @@ export function App() {
           : (baseWs?.rewards ?? loadRewardsState(session.user.id)),
         goals: baseWs?.goals ?? loadStudyGoals(session.user.id),
         theme: dbRes.settings?.theme ?? baseWs?.theme,
+        brandConfig: resolvedBrandConfig,
         soundPrefs: baseWs?.soundPrefs,
         studyTimer:
           baseWs?.studyTimer ??
@@ -895,6 +936,7 @@ export function App() {
       rewards,
       goals,
       theme,
+      brandConfig,
       soundPrefs,
       studyTimer,
       updatedAt: new Date().toISOString(),
@@ -940,6 +982,7 @@ export function App() {
     rewards,
     goals,
     theme,
+    brandConfig,
     soundPrefs,
     studyTimer,
   ]);
@@ -1074,6 +1117,7 @@ export function App() {
     returningVisitMode?: ReturningVisitMode;
     notificationEnabled?: boolean;
     weeklyGoalMinutes?: number;
+    logoConfig?: BrandLogoConfig;
   }) {
     if (!authSession) return;
     void upsertUserSettingsInDb(authSession.user.id, {
@@ -1087,9 +1131,66 @@ export function App() {
         overrides?.notificationEnabled ?? notificationEnabled,
       weeklyGoalMinutes:
         overrides?.weeklyGoalMinutes ?? rewards.weeklyGoalMinutes,
+      logoConfig: overrides?.logoConfig ?? brandConfig,
     }).then((res) => {
       if (!res.ok && res.error) setDbSyncError(res.error);
     });
+  }
+
+  function handleUpdateBrandConfig(nextConfig: BrandLogoConfig) {
+    const normalized = normalizeBrandLogoConfig({
+      ...nextConfig,
+      updatedAt: new Date().toISOString(),
+    });
+    setBrandConfig(normalized);
+    recordPersistenceResult(saveBrandLogoConfig(normalized, activeScopeUserId));
+    persistSettingsToCloud({ logoConfig: normalized });
+  }
+
+  async function handleUploadCustomLogo(
+    variant: 'light' | 'dark',
+    file: File,
+    fallbackAsset: BrandCustomAsset,
+  ): Promise<BrandCustomAsset> {
+    if (!authSession) return fallbackAsset;
+    const oldPath =
+      variant === 'light'
+        ? brandConfig.customLight?.storagePath
+        : brandConfig.customDark?.storagePath;
+    const uploadRes = await uploadBrandLogoToStorage(
+      authSession.user.id,
+      variant,
+      file,
+    );
+    if (uploadRes.ok && uploadRes.storagePath) {
+      if (oldPath && oldPath !== uploadRes.storagePath) {
+        void deleteBrandLogoFromStorage(oldPath);
+      }
+      return {
+        ...fallbackAsset,
+        src: uploadRes.signedUrl || fallbackAsset.src,
+        storagePath: uploadRes.storagePath,
+      };
+    }
+    return fallbackAsset;
+  }
+
+  async function handleRemoveCustomLogo(variant: 'light' | 'dark' | 'all') {
+    if (!authSession) return;
+    const targets: string[] = [];
+    if (
+      (variant === 'light' || variant === 'all') &&
+      brandConfig.customLight?.storagePath
+    ) {
+      targets.push(brandConfig.customLight.storagePath);
+    }
+    if (
+      (variant === 'dark' || variant === 'all') &&
+      brandConfig.customDark?.storagePath
+    ) {
+      targets.push(brandConfig.customDark.storagePath);
+    }
+    await Promise.all(targets.map((path) => deleteBrandLogoFromStorage(path)));
   }
 
   function handleUpdateSoundPrefs(nextPref: SoundPreference) {
@@ -1246,6 +1347,7 @@ export function App() {
           rewards: guestRewards,
           goals: guestGoals,
           theme,
+          brandConfig: loadBrandLogoConfig(null),
           updatedAt: new Date().toISOString(),
         },
         accountWorkspace: params.accountWorkspace,
@@ -1278,6 +1380,7 @@ export function App() {
         rewards,
         goals,
         theme,
+        brandConfig,
         soundPrefs,
         updatedAt: new Date().toISOString(),
       };
@@ -2327,6 +2430,7 @@ export function App() {
         <LogoIntroOverlay
           themeId={theme}
           soundPrefs={soundPrefs}
+          brandConfig={brandConfig}
           mode={introOverlay.mode}
           forceWelcomeAudio={introOverlay.forceAudio}
           onComplete={handleIntroComplete}
@@ -2339,6 +2443,7 @@ export function App() {
           counts={{ subjects: subjects.length, tasks: tasks.length }}
           themeId={theme}
           onSelectTheme={handleSelectTheme}
+          brandConfig={brandConfig}
           onOpenSettings={() => {
             setSettingsFocusSection(null);
             setSettingsOpen(true);
@@ -2359,6 +2464,7 @@ export function App() {
         <SignInView
           themeId={theme}
           onSelectTheme={handleSelectTheme}
+          brandConfig={brandConfig}
           onBack={() => setEntryStage('landing')}
           onGoRegister={() => setEntryStage('register')}
           onGoForgotPassword={() => setEntryStage('forgot-password')}
@@ -2371,6 +2477,7 @@ export function App() {
         <RegisterView
           themeId={theme}
           onSelectTheme={handleSelectTheme}
+          brandConfig={brandConfig}
           onBack={() => setEntryStage('landing')}
           onGoSignIn={() => setEntryStage('signin')}
           onContinueGuest={handleContinueAsGuest}
@@ -2382,6 +2489,7 @@ export function App() {
         <ForgotPasswordView
           themeId={theme}
           onSelectTheme={handleSelectTheme}
+          brandConfig={brandConfig}
           onBackToSignIn={() => setEntryStage('signin')}
           onBackHome={() => setEntryStage('landing')}
         />
@@ -2391,6 +2499,7 @@ export function App() {
         <ResetPasswordView
           themeId={theme}
           onSelectTheme={handleSelectTheme}
+          brandConfig={brandConfig}
           onSuccessContinue={() => setEntryStage(authSession ? 'app' : 'signin')}
           onBackToSignIn={() => setEntryStage('signin')}
         />
@@ -2400,6 +2509,7 @@ export function App() {
         <SignInView
           themeId={theme}
           onSelectTheme={handleSelectTheme}
+          brandConfig={brandConfig}
           onBack={() => setEntryStage('landing')}
           onGoRegister={() => setEntryStage('register')}
           onGoForgotPassword={() => setEntryStage('forgot-password')}
@@ -2417,6 +2527,7 @@ export function App() {
           onSignOut={handleSignOut}
           themeId={theme}
           onSelectTheme={handleSelectTheme}
+          brandConfig={brandConfig}
           onOpenSettings={() => {
             setSettingsFocusSection(null);
             setSettingsOpen(true);
@@ -2736,6 +2847,10 @@ export function App() {
         }}
         theme={theme}
         onSelectTheme={handleSelectTheme}
+        brandConfig={brandConfig}
+        onUpdateBrandConfig={handleUpdateBrandConfig}
+        onUploadCustomAsset={handleUploadCustomLogo}
+        onRemoveCustomAsset={handleRemoveCustomLogo}
         soundPrefs={soundPrefs}
         soundBlocked={soundBlocked}
         onUpdateSoundPrefs={handleUpdateSoundPrefs}

@@ -2,20 +2,21 @@ import { type CSSProperties } from 'react';
 import {
   ArrowRight,
   CalendarDays,
-  Compass,
   GraduationCap,
   ListOrdered,
   LogIn,
   Settings,
   UserPlus,
 } from 'lucide-react';
+import { BrandLogoMark } from '@/components/brand/BrandLogo';
 import { GlassSpheresBackdrop } from '@/components/intro/GlassSpheresBackdrop';
 import { LiquidGlassLogo } from '@/components/liquid-glass-logo';
 import { QuickSoundPopoverButton } from '@/components/theme/QuickSoundControl';
 import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
+import { DEFAULT_BRAND_LOGO_CONFIG } from '@/lib/branding';
 import { prefersReducedMotion } from '@/lib/intro';
 import { resolveThemeDefinition } from '@/lib/theme';
-import type { SoundPreference, ThemeId } from '@/types/study';
+import type { BrandLogoConfig, SoundPreference, ThemeId } from '@/types/study';
 
 interface LandingViewProps {
   onSignIn: () => void;
@@ -23,6 +24,7 @@ interface LandingViewProps {
   onContinueGuest: () => void;
   themeId: ThemeId;
   onSelectTheme: (theme: ThemeId) => void;
+  brandConfig?: BrandLogoConfig;
   onOpenSettings: () => void;
   onOpenSoundSettings?: () => void;
   soundPrefs: SoundPreference;
@@ -63,6 +65,7 @@ export function LandingView({
   onContinueGuest,
   themeId,
   onSelectTheme,
+  brandConfig = DEFAULT_BRAND_LOGO_CONFIG,
   onOpenSettings,
   onOpenSoundSettings,
   soundPrefs,
@@ -93,14 +96,11 @@ export function LandingView({
       {/* Minimal Floating Header */}
       <header className="sticky top-0 z-30 border-b border-border/50 bg-background/75 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2.5">
-            <div className="flex size-8 items-center justify-center rounded-lg border border-border bg-card shadow-2xs">
-              <Compass className="size-4 text-primary" />
-            </div>
-            <span className="text-sm font-semibold tracking-[0.22em] text-foreground">
-              LUMINCA
-            </span>
-          </div>
+          <BrandLogoMark
+            config={brandConfig}
+            themeId={themeId}
+            context="header"
+          />
 
           <div className="flex items-center gap-2">
             <ThemeSwitcher
@@ -140,41 +140,70 @@ export function LandingView({
       <main className="relative z-10">
         <section className="mx-auto flex min-h-[calc(100dvh-64px)] max-w-4xl flex-col items-center justify-center px-4 py-12 text-center sm:px-6">
           {/* Optical Liquid Glass Emblem */}
-          <div
-            className="luminca-stagger-up mb-8 flex size-32 items-center justify-center overflow-hidden rounded-[32px] border p-2.5 shadow-xl backdrop-blur-xl sm:size-36 sm:rounded-[36px]"
-            style={{
-              animationDelay: '60ms',
-              backgroundColor: isDark
-                ? 'rgba(27, 29, 34, 0.78)'
-                : 'rgba(255, 255, 255, 0.85)',
-              borderColor: isDark
-                ? 'rgba(255, 255, 255, 0.14)'
-                : 'rgba(255, 255, 255, 0.94)',
-              boxShadow: isDark
-                ? 'inset 0 1px 1px rgba(255,255,255,0.2), 0 24px 60px rgba(0,0,0,0.48)'
-                : 'inset 0 2px 3px rgba(255,255,255,0.95), 0 20px 54px rgba(15,23,42,0.06)',
-            }}
-          >
-            <LiquidGlassLogo
-              key={themeDef.id}
-              logo={isDark ? '/logo.svg' : '/logo-mark.svg'}
-              theme={isDark ? 'dark' : 'light'}
-              background={isDark ? '#14171f' : themeDef.preview.secondary}
-              tileColor={isDark ? '#1b1d22' : themeDef.preview.card}
-              logoColor={isDark ? '#ffffff' : themeDef.preview.text}
-              ending="logo"
-              style={{ height: 118 }}
-              aria-label="LUMINCA Liquid Glass Brand Mark"
-            />
-          </div>
+          {brandConfig.mode === 'custom' ||
+          brandConfig.builtInId !== 'guiding-star' ? (
+            <div
+              className="luminca-stagger-up mb-8 flex min-h-32 min-w-32 items-center justify-center overflow-hidden rounded-[32px] border p-3.5 shadow-xl backdrop-blur-xl sm:min-h-36 sm:min-w-36 sm:rounded-[36px]"
+              style={{
+                animationDelay: '60ms',
+                backgroundColor: isDark
+                  ? 'rgba(27, 29, 34, 0.78)'
+                  : 'rgba(255, 255, 255, 0.85)',
+                borderColor: isDark
+                  ? 'rgba(255, 255, 255, 0.14)'
+                  : 'rgba(255, 255, 255, 0.94)',
+                boxShadow: isDark
+                  ? 'inset 0 1px 1px rgba(255,255,255,0.2), 0 24px 60px rgba(0,0,0,0.48)'
+                  : 'inset 0 2px 3px rgba(255,255,255,0.95), 0 20px 54px rgba(15,23,42,0.06)',
+              }}
+            >
+              <BrandLogoMark
+                config={brandConfig}
+                themeId={themeId}
+                context="hero"
+                showText={false}
+                animateReveal={brandConfig.introAnimationEnabled}
+              />
+            </div>
+          ) : (
+            <div
+              className="luminca-stagger-up mb-8 flex size-32 items-center justify-center overflow-hidden rounded-[32px] border p-2.5 shadow-xl backdrop-blur-xl sm:size-36 sm:rounded-[36px]"
+              style={{
+                animationDelay: '60ms',
+                backgroundColor: isDark
+                  ? 'rgba(27, 29, 34, 0.78)'
+                  : 'rgba(255, 255, 255, 0.85)',
+                borderColor: isDark
+                  ? 'rgba(255, 255, 255, 0.14)'
+                  : 'rgba(255, 255, 255, 0.94)',
+                boxShadow: isDark
+                  ? 'inset 0 1px 1px rgba(255,255,255,0.2), 0 24px 60px rgba(0,0,0,0.48)'
+                  : 'inset 0 2px 3px rgba(255,255,255,0.95), 0 20px 54px rgba(15,23,42,0.06)',
+              }}
+            >
+              <LiquidGlassLogo
+                key={themeDef.id}
+                logo={isDark ? '/logo.svg' : '/logo-mark.svg'}
+                theme={isDark ? 'dark' : 'light'}
+                background={isDark ? '#14171f' : themeDef.preview.secondary}
+                tileColor={isDark ? '#1b1d22' : themeDef.preview.card}
+                logoColor={isDark ? '#ffffff' : themeDef.preview.text}
+                ending="logo"
+                style={{ height: 118 }}
+                aria-label={`${brandConfig.brandText || 'LUMINCA'} Liquid Glass Brand Mark`}
+              />
+            </div>
+          )}
 
           {/* Distinctive Brand Wordmark */}
-          <p
-            className="luminca-stagger-up text-xs font-semibold tracking-[0.34em] text-muted-foreground uppercase sm:text-sm"
-            style={{ animationDelay: '180ms' } as CSSProperties}
-          >
-            LUMINCA
-          </p>
+          {brandConfig.showWordmark !== false && (
+            <p
+              className="luminca-stagger-up text-xs font-semibold tracking-[0.34em] text-muted-foreground uppercase sm:text-sm"
+              style={{ animationDelay: '180ms' } as CSSProperties}
+            >
+              {brandConfig.brandText || 'LUMINCA'}
+            </p>
+          )}
 
           {/* Editorial Display Tagline */}
           <h1
@@ -317,10 +346,11 @@ export function LandingView({
 
       <footer className="relative z-10 border-t border-border/60 bg-background/70 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2 font-medium text-foreground">
-            <Compass className="size-3.5 text-primary" />
-            <span>LUMINCA</span>
-          </div>
+          <BrandLogoMark
+            config={brandConfig}
+            themeId={themeId}
+            context="footer"
+          />
           <span>Make space for what matters.</span>
         </div>
       </footer>

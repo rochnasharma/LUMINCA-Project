@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   ArrowRight,
   CheckCircle2,
-  Compass,
   Eye,
   EyeOff,
   HardDrive,
@@ -12,6 +11,7 @@ import {
   Lock,
   Mail,
 } from 'lucide-react';
+import { BrandLogoMark } from '@/components/brand/BrandLogo';
 import { GlassSpheresBackdrop } from '@/components/intro/GlassSpheresBackdrop';
 import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
 import { TopographicFlow } from '@/components/topographic-flow';
@@ -28,6 +28,7 @@ import { resolveThemeDefinition } from '@/lib/theme';
 import type {
   AuthSession,
   AuthWorkspaceSnapshot,
+  BrandLogoConfig,
   ThemeId,
 } from '@/types/study';
 
@@ -43,6 +44,7 @@ interface SignInViewProps {
   }) => void;
   themeId: ThemeId;
   onSelectTheme: (theme: ThemeId) => void;
+  brandConfig?: BrandLogoConfig;
 }
 
 export function SignInView({
@@ -53,6 +55,7 @@ export function SignInView({
   onAuthSuccess,
   themeId,
   onSelectTheme,
+  brandConfig,
 }: SignInViewProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -150,14 +153,11 @@ export function SignInView({
           variant="compact"
         />
 
-        <div className="flex items-center gap-2">
-          <div className="flex size-8 items-center justify-center rounded-lg border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)]">
-            <Compass className="size-4 text-[var(--tone-info-text)]" />
-          </div>
-          <span className="text-sm font-semibold tracking-wider text-foreground">
-            LUMINCA
-          </span>
-        </div>
+        <BrandLogoMark
+          config={brandConfig}
+          themeId={themeId}
+          context="auth"
+        />
       </header>
 
       <main className="relative z-10 flex flex-1 items-center justify-center px-4 pb-10 sm:px-6">

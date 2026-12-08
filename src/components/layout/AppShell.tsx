@@ -12,7 +12,6 @@ import {
   BookOpen,
   CalendarDays,
   ClipboardList,
-  Compass,
   GraduationCap,
   LayoutDashboard,
   ListOrdered,
@@ -23,6 +22,7 @@ import {
   Trophy,
   UserCheck,
 } from 'lucide-react';
+import { BrandLogoMark } from '@/components/brand/BrandLogo';
 import { GlassSpheresBackdrop } from '@/components/intro/GlassSpheresBackdrop';
 import { SoapBubbleMaterial } from '@/components/soap-bubble';
 import { QuickSoundPopoverButton } from '@/components/theme/QuickSoundControl';
@@ -34,6 +34,7 @@ import { cn } from '@/lib/utils';
 import type {
   AppView,
   AuthSession,
+  BrandLogoConfig,
   SoundPreference,
   ThemeId,
 } from '@/types/study';
@@ -133,6 +134,7 @@ interface AppShellProps {
   onSignOut: () => void;
   themeId: ThemeId;
   onSelectTheme: (theme: ThemeId) => void;
+  brandConfig?: BrandLogoConfig;
   onOpenSettings: () => void;
   onOpenSoundSettings?: () => void;
   soundPrefs: SoundPreference;
@@ -191,6 +193,7 @@ export function AppShell({
   onSignOut,
   themeId,
   onSelectTheme,
+  brandConfig,
   onOpenSettings,
   onOpenSoundSettings,
   soundPrefs,
@@ -329,17 +332,13 @@ export function AppShell({
                 onClick={() => onNavigate('dashboard')}
                 className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:bg-accent/70 focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
               >
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[var(--prominent-border,var(--border))] bg-[var(--glass-card-bg)] shadow-2xs">
-                  <Compass className="size-4 text-primary" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold tracking-wider text-foreground">
-                    LUMINCA
-                  </div>
-                  <div className="truncate text-[11px] text-muted-foreground">
-                    Study Workspace
-                  </div>
-                </div>
+                <BrandLogoMark
+                  config={brandConfig}
+                  themeId={themeId}
+                  context="sidebar"
+                  subtitle="Study Workspace"
+                  className="w-full"
+                />
               </button>
 
               {/* Grouped Liquid Glass Navigation with Sliding Active Bubble */}
@@ -513,12 +512,11 @@ export function AppShell({
                 onClick={() => onNavigate('dashboard')}
                 className="flex shrink-0 cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-left text-foreground hover:bg-accent/60"
               >
-                <div className="flex size-7 items-center justify-center rounded-lg border border-border bg-[var(--glass-card-bg)]">
-                  <Compass className="size-4 text-primary" />
-                </div>
-                <span className="text-sm font-semibold tracking-wider text-foreground">
-                  LUMINCA
-                </span>
+                <BrandLogoMark
+                  config={brandConfig}
+                  themeId={themeId}
+                  context="header"
+                />
               </button>
 
               {/* Tablet Horizontal Navigation (768px - 1023px) */}

@@ -3,10 +3,10 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
-  Compass,
   Info,
   Mail,
 } from 'lucide-react';
+import { BrandLogoMark } from '@/components/brand/BrandLogo';
 import { GlassSpheresBackdrop } from '@/components/intro/GlassSpheresBackdrop';
 import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
 import { TopographicFlow } from '@/components/topographic-flow';
@@ -20,13 +20,14 @@ import {
 } from '@/components/ui/card';
 import { isSupabaseConfigured, requestPasswordRecovery } from '@/lib/auth';
 import { resolveThemeDefinition } from '@/lib/theme';
-import type { ThemeId } from '@/types/study';
+import type { BrandLogoConfig, ThemeId } from '@/types/study';
 
 interface ForgotPasswordViewProps {
   onBackToSignIn: () => void;
   onBackHome: () => void;
   themeId: ThemeId;
   onSelectTheme: (theme: ThemeId) => void;
+  brandConfig?: BrandLogoConfig;
 }
 
 export function ForgotPasswordView({
@@ -34,6 +35,7 @@ export function ForgotPasswordView({
   onBackHome,
   themeId,
   onSelectTheme,
+  brandConfig,
 }: ForgotPasswordViewProps) {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
@@ -125,12 +127,11 @@ export function ForgotPasswordView({
           onClick={onBackHome}
           className="flex cursor-pointer items-center gap-2"
         >
-          <div className="flex size-8 items-center justify-center rounded-lg border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)]">
-            <Compass className="size-4 text-[var(--tone-info-text)]" />
-          </div>
-          <span className="text-sm font-semibold tracking-wider text-foreground">
-            LUMINCA
-          </span>
+          <BrandLogoMark
+            config={brandConfig}
+            themeId={themeId}
+            context="auth"
+          />
         </button>
       </header>
 

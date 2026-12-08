@@ -243,6 +243,43 @@ export interface UserProfile {
   updatedAt: string;
 }
 
+export type BuiltInLogoId =
+  | 'moon-star'
+  | 'l-monogram'
+  | 'orbit'
+  | 'bloom'
+  | 'guiding-star'
+  | 'wordmark'
+  | 'classic-luxury';
+
+export interface BrandCustomAsset {
+  src: string;
+  storagePath?: string;
+  mimeType: string;
+  fileName?: string;
+  sizeBytes?: number;
+}
+
+export interface BrandLogoConfig {
+  mode: 'builtin' | 'custom';
+  builtInId: BuiltInLogoId;
+  brandText: string;
+  showWordmark: boolean;
+  sizeScale: number;
+  iconSizePx: number;
+  wordmarkSizePx: number;
+  spacingPx: number;
+  arrangement: 'horizontal' | 'vertical';
+  alignment: 'default' | 'left' | 'center';
+  backgroundStyle: 'glass' | 'solid' | 'minimal' | 'none';
+  positionMode: 'default' | 'flush' | 'elevated';
+  introAnimationEnabled: boolean;
+  customLight?: BrandCustomAsset | null;
+  customDark?: BrandCustomAsset | null;
+  customTintMode: 'original' | 'theme';
+  updatedAt?: string;
+}
+
 export interface UserSettingsRecord {
   theme: ThemeId;
   soundEnabled: boolean;
@@ -250,6 +287,7 @@ export interface UserSettingsRecord {
   returningVisitMode: ReturningVisitMode;
   notificationEnabled: boolean;
   weeklyGoalMinutes: number;
+  logoConfig?: BrandLogoConfig;
   updatedAt?: string;
 }
 
@@ -343,6 +381,7 @@ export interface AuthWorkspaceSnapshot {
   theme?: ThemeId;
   soundPrefs?: SoundPreference;
   studyTimer?: StudyTimerRuntimeState;
+  brandConfig?: BrandLogoConfig;
   updatedAt: string;
 }
 

@@ -7,6 +7,7 @@ import type {
   AchievementUnlock,
   AlarmSoundId,
   AssignmentRecord,
+  BrandLogoConfig,
   CalendarEventCategory,
   CalendarEventRecord,
   ConfidenceLevel,
@@ -38,6 +39,10 @@ import type {
   UnscheduledTask,
 } from '../types/study.ts';
 import {
+  DEFAULT_BRAND_LOGO_CONFIG,
+  normalizeBrandLogoConfig,
+} from './branding.ts';
+import {
   DEFAULT_THEME_ID,
   isValidThemeId,
   normalizeThemeId,
@@ -67,6 +72,7 @@ export const STORAGE_KEYS = {
   notifications: 'luminca.v1.notifications',
   goals: 'luminca.v1.goals',
   theme: 'luminca.v1.theme',
+  brandLogo: 'luminca.v1.brandLogo',
   intro: 'luminca.v1.intro',
   auth: 'luminca.v1.auth',
 } as const;
@@ -735,6 +741,30 @@ export function saveThemePreference(theme: ThemeId): boolean {
   } catch {
     return false;
   }
+}
+
+export function loadBrandLogoConfig(
+  scopeUserId?: string | null,
+): BrandLogoConfig {
+  const raw = safeReadJson<unknown>(
+    getScopedStorageKey(STORAGE_KEYS.brandLogo, scopeUserId),
+    DEFAULT_BRAND_LOGO_CONFIG,
+  );
+  return normalizeBrandLogoConfig(raw);
+}
+
+export function saveBrandLogoConfig(
+  config: BrandLogoConfig,
+  scopeUserId?: string | null,
+): boolean {
+  const normalized = normalizeBrandLogoConfig({
+    ...config,
+    updatedAt: config.updatedAt || new Date().toISOString(),
+  });
+  return safeWriteJson(
+    getScopedStorageKey(STORAGE_KEYS.brandLogo, scopeUserId),
+    normalized,
+  );
 }
 
 export function loadIntroPreference(): IntroPreference {

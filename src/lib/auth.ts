@@ -913,6 +913,7 @@ export function mergeGuestWorkspaceIntoAccount(params: {
       acc.academicPreferences ?? params.guest.academicPreferences,
     goals: goalsOut,
     theme: acc.theme ?? params.guest.theme,
+    brandConfig: acc.brandConfig ?? params.guest.brandConfig,
     rewards: {
       totalXp,
       level: levelInfo.level,
