@@ -55,23 +55,23 @@ export function AlarmSoundSelector({
   }
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="box-border w-full max-w-full min-w-0 space-y-2">
+      <div className="flex w-full max-w-full min-w-0 flex-wrap items-center justify-between gap-2">
         <label
           htmlFor={id}
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground"
+          className="inline-flex min-w-0 items-center gap-1.5 text-xs font-medium text-foreground"
         >
-          <Bell className="size-3.5 text-[var(--tone-info-text)]" />
-          <span>{label}</span>
+          <Bell className="size-3.5 shrink-0 text-[var(--tone-info-text)]" />
+          <span className="break-words">{label}</span>
         </label>
-        <span className="inline-flex items-center gap-1 rounded-full border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] px-2 py-0.5 text-[10px] font-medium text-[var(--tone-info-text)]">
-          <Check className="size-2.5" />
-          <span>Selected: {activeDef.name}</span>
+        <span className="inline-flex max-w-full items-center gap-1 rounded-full border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] px-2 py-0.5 text-[10px] font-medium text-[var(--tone-info-text)]">
+          <Check className="size-2.5 shrink-0" />
+          <span className="truncate">Selected: {activeDef.name}</span>
         </span>
       </div>
 
       {/* Alarm Dropdown + Play/Stop Preview Controls */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div className="luminca-alarm-preview-row">
         <select
           id={id}
           aria-label={label}
@@ -81,7 +81,7 @@ export function AlarmSoundSelector({
             const nextId = resolveAlarmSound(e.target.value);
             onChange(nextId);
           }}
-          className="luminca-input h-9 flex-1 cursor-pointer rounded-xl px-3 text-xs font-medium"
+          className="luminca-input luminca-sound-selector h-9 cursor-pointer rounded-xl px-3 text-xs font-medium"
         >
           {ALARM_SOUNDS.map((alarm) => (
             <option
@@ -94,14 +94,14 @@ export function AlarmSoundSelector({
           ))}
         </select>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="luminca-alarm-preview-actions">
           <button
             type="button"
             data-sound-effect="false"
             onClick={() => handlePreview(activeAlarmId)}
-            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-border bg-card px-2.5 text-xs font-medium whitespace-nowrap text-foreground transition-colors hover:bg-accent sm:px-3"
           >
-            <Play className="size-3 fill-current text-[var(--tone-info-text)]" />
+            <Play className="size-3 shrink-0 fill-current text-[var(--tone-info-text)]" />
             <span>Play Preview</span>
           </button>
 
@@ -112,13 +112,13 @@ export function AlarmSoundSelector({
             onClick={() => stopAlarmPreview()}
             aria-label="Stop alarm preview"
             className={cn(
-              'inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors',
+              'inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-2.5 text-xs font-medium whitespace-nowrap transition-colors sm:px-3',
               isPreviewingActive
                 ? 'border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] text-[var(--tone-danger-text)] hover:opacity-90'
                 : 'cursor-not-allowed border-border bg-muted/50 text-muted-foreground opacity-60',
             )}
           >
-            <Square className="size-3 fill-current" />
+            <Square className="size-3 shrink-0 fill-current" />
             <span>Stop Preview</span>
           </button>
         </div>
@@ -176,7 +176,7 @@ export function AlarmSoundSelector({
                   >
                     {isSelected ? <Check className="size-2.5" /> : idx + 1}
                   </span>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="truncate text-xs font-semibold text-foreground">
                       {alarm.name}
                     </div>

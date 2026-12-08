@@ -284,7 +284,7 @@ export function TimerView({
       : timerState.customBreakMinutes || 5;
 
   return (
-    <div className="space-y-6">
+    <div className="box-border w-full max-w-full min-w-0 space-y-6">
       {/* Header + Mode Switcher + Notification Permission Pill */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1.5">
@@ -741,9 +741,9 @@ export function TimerView({
       </Card>
 
       {/* Configuration & Alarm Studio Grid */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid w-full max-w-full min-w-0 grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Duration Presets, Custom Hours/Mins, Pomodoro or Break Settings */}
-        <Card className="luminca-glass-card lg:col-span-6">
+        <Card className="luminca-glass-card min-w-0 lg:col-span-6">
           <CardHeader className="border-b border-border pb-4">
             <CardTitle className="flex items-center gap-2 text-base text-foreground">
               <SlidersHorizontal className="size-4 text-primary" />
@@ -1058,12 +1058,12 @@ export function TimerView({
         </Card>
 
         {/* Right: 10 Selectable Alarm Sounds, Volume, Preview & Test */}
-        <Card className="luminca-glass-card lg:col-span-6">
-          <CardHeader className="border-b border-border pb-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
+        <Card className="luminca-glass-card min-w-0 lg:col-span-6">
+          <CardHeader className="border-b border-border px-4 pb-4 sm:px-6">
+            <div className="flex w-full max-w-full min-w-0 flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
                 <CardTitle className="flex items-center gap-2 text-base text-foreground">
-                  <Bell className="size-4 text-primary" />
+                  <Bell className="size-4 shrink-0 text-primary" />
                   <span>Alarm Sound &amp; Volume</span>
                 </CardTitle>
                 <CardDescription className="text-xs text-muted-foreground">
@@ -1085,7 +1085,7 @@ export function TimerView({
                 }
                 aria-pressed={alarmEnabled}
                 className={cn(
-                  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors',
+                  'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold whitespace-nowrap transition-colors',
                   alarmEnabled
                     ? 'border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] text-[var(--tone-info-text)]'
                     : 'border-border bg-card text-muted-foreground hover:text-foreground',
@@ -1106,10 +1106,10 @@ export function TimerView({
             </div>
           </CardHeader>
 
-          <CardContent className="space-y-4 pt-5">
+          <CardContent className="box-border w-full max-w-full min-w-0 space-y-4 px-4 pt-5 sm:px-6">
             {/* Alarm Volume Slider + Test Alarm Button */}
-            <div className="flex flex-col gap-3 rounded-2xl border border-border bg-muted/45 p-3.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="box-border flex w-full max-w-full min-w-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-muted/45 p-3.5">
+              <div className="min-w-[160px] flex-1 space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <label
                     htmlFor="timer-view-alarm-volume"
@@ -1141,7 +1141,7 @@ export function TimerView({
                 />
               </div>
 
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   variant="outline"
