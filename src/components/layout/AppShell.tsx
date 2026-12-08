@@ -321,7 +321,7 @@ export function AppShell({
       >
         <div className="relative z-10 flex min-h-screen flex-col lg:flex-row">
           {/* Desktop Sidebar (>=1024px) */}
-          <aside className="luminca-glass-nav hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col lg:justify-between lg:overflow-y-auto lg:border-r lg:px-3.5 lg:py-5">
+          <aside className="luminca-glass-nav box-border hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col lg:justify-between lg:overflow-y-auto lg:border-r lg:px-3 lg:py-5">
             <div className="space-y-6">
               {/* Minimal Brand Lockup */}
               <button
@@ -414,30 +414,32 @@ export function AppShell({
             </div>
 
             {/* Clean Footer Dock */}
-            <div className="mt-6 space-y-2 border-t border-border pt-4">
-              <div className="flex items-center justify-between gap-1 rounded-xl border border-border bg-card/85 px-2.5 py-2">
+            <div className="mt-6 box-border w-full max-w-full min-w-0 space-y-2 overflow-visible border-t border-border pt-4">
+              <div className="luminca-sidebar-footer rounded-xl border border-border bg-[var(--glass-card-bg)]">
                 <ThemeSwitcher
                   theme={themeId}
                   onSelectTheme={onSelectTheme}
                   variant="compact"
+                  menuPlacement="up"
+                  className="min-w-0 flex-1"
                 />
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
                     data-sound-effect="modal-open"
                     onClick={onOpenSettings}
                     aria-label="Open settings"
                     title="Settings"
-                    className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                    className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border/70 bg-background/60 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
                   >
-                    <Settings className="size-3.5" />
+                    <Settings className="size-4" />
                   </button>
                   <QuickSoundPopoverButton
                     soundPrefs={soundPrefs}
                     onUpdateSoundPrefs={onUpdateSoundPrefs}
                     onOpenSoundSettings={onOpenSoundSettings ?? onOpenSettings}
                     align="sidebar-up"
-                    buttonClassName="size-7 border-border/70 bg-background/75 hover:bg-accent"
+                    buttonClassName="size-8 shrink-0 rounded-xl border-border/70 bg-background/60 hover:bg-accent"
                   />
                 </div>
               </div>
@@ -627,13 +629,15 @@ export function AppShell({
                 theme={themeId}
                 onSelectTheme={onSelectTheme}
                 variant="compact"
+                menuPlacement="down"
+                className="w-auto shrink-0"
               />
             </div>
           </header>
 
           {/* Main Workspace Container */}
           <main className="min-w-0 flex-1 pb-24 md:pb-12">
-            <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 md:px-8 md:py-8">
+            <div className="mx-auto box-border w-full max-w-5xl min-w-0 px-4 py-6 sm:px-6 md:px-8 md:py-8">
               {children}
             </div>
           </main>

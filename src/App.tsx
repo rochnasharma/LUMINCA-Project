@@ -2553,7 +2553,7 @@ export function App() {
             style={
               { '--view-shift-x': `${navState.shiftX}px` } as CSSProperties
             }
-            className="luminca-view-enter"
+            className="luminca-view-enter w-full max-w-full min-w-0"
           >
             {activeView === 'dashboard' && (
               <DashboardView

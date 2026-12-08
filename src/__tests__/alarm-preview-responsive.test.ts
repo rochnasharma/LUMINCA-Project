@@ -81,3 +81,34 @@ test('AlarmSoundSelector, Card primitives, and TimerView preserve containment an
     ),
   );
 });
+
+test('Sidebar footer prevents Settings gear clipping and replaces dot row with compact Liquid Glass Theme dropdown', () => {
+  const css = readRel('src/index.css');
+  const shell = readRel('src/components/layout/AppShell.tsx');
+  const switcher = readRel('src/components/theme/ThemeSwitcher.tsx');
+
+  // Sidebar footer CSS layout rules
+  assert.ok(css.includes('.luminca-sidebar-footer'));
+  const footerBlock = css.slice(css.indexOf('.luminca-sidebar-footer'));
+  assert.ok(footerBlock.includes('display: flex'));
+  assert.ok(footerBlock.includes('align-items: center'));
+  assert.ok(footerBlock.includes('justify-content: space-between'));
+  assert.ok(footerBlock.includes('overflow: visible'));
+  assert.ok(footerBlock.includes('box-sizing: border-box'));
+
+  // AppShell wires luminca-sidebar-footer with flex-1 compact Theme dropdown and shrink-0 Settings button
+  assert.ok(shell.includes('luminca-sidebar-footer'));
+  assert.ok(shell.includes('aria-label="Open settings"'));
+  assert.ok(shell.includes('shrink-0'));
+
+  // Compact Theme dropdown displays Theme ▾ trigger, listbox options, and maps all 5 existing themes
+  assert.ok(switcher.includes('CompactThemeDropdown'));
+  assert.ok(switcher.includes('aria-haspopup="listbox"'));
+  assert.ok(switcher.includes('createPortal'));
+  assert.ok(switcher.includes('Dark Workspace'));
+  assert.ok(switcher.includes('Soft Cream'));
+  assert.ok(switcher.includes('Powder Blue'));
+  assert.ok(switcher.includes('Studio White'));
+  assert.ok(switcher.includes('Baby Pink'));
+});
+

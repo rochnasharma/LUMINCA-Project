@@ -55,7 +55,7 @@ export function AlarmSoundSelector({
   }
 
   return (
-    <div className="box-border w-full max-w-full min-w-0 space-y-2">
+    <div className="@container box-border w-full max-w-full min-w-0 space-y-2">
       <div className="flex w-full max-w-full min-w-0 flex-wrap items-center justify-between gap-2">
         <label
           htmlFor={id}
@@ -139,7 +139,7 @@ export function AlarmSoundSelector({
         <div
           role="radiogroup"
           aria-label="Available alarm sounds"
-          className="grid grid-cols-1 gap-1.5 pt-1 sm:grid-cols-2"
+          className="grid w-full max-w-full min-w-0 grid-cols-1 gap-1.5 pt-1 @[430px]:grid-cols-2"
         >
           {ALARM_SOUNDS.map((alarm, idx) => {
             const isSelected = activeAlarmId === alarm.id;

@@ -799,7 +799,7 @@
 }
 
 .luminca-sound-selector {
-  flex: 1 1 160px;
+  flex: 1 1 180px;
   width: 100%;
   min-width: 0;
   max-width: 100%;
@@ -822,6 +822,19 @@
 .luminca-alarm-preview-actions > button {
   flex-shrink: 0;
   white-space: nowrap;
+}
+
+.luminca-sidebar-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  box-sizing: border-box;
+  overflow: visible;
 }
 
 @keyframes lumincaIntroBubbleFloat {
