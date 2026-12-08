@@ -130,12 +130,14 @@ const SPHERES: readonly GlassSphereSpec[] = [
 interface GlassSpheresBackdropProps {
   themeId: ThemeId;
   interactive?: boolean;
+  variant?: 'hero' | 'workspace' | 'auth';
   className?: string;
 }
 
 export function GlassSpheresBackdrop({
   themeId,
   interactive = true,
+  variant = 'hero',
   className = '',
 }: GlassSpheresBackdropProps) {
   const themeDef = resolveThemeDefinition(themeId);
@@ -179,12 +181,20 @@ export function GlassSpheresBackdrop({
 
   const accentHex = isDark ? '#38bdf8' : themeDef.preview.primaryAccent;
   const secondaryHex = isDark ? '#60a5fa' : themeDef.preview.secondaryAccent;
+  const variantOpacity =
+    variant === 'workspace'
+      ? isDark
+        ? 'opacity-70'
+        : 'opacity-65'
+      : variant === 'auth'
+        ? 'opacity-85'
+        : '';
 
   return (
     <div
       ref={containerRef}
       aria-hidden="true"
-      className={`pointer-events-none fixed inset-0 overflow-hidden select-none ${className}`}
+      className={`pointer-events-none fixed inset-0 overflow-hidden select-none ${variantOpacity} ${className}`}
       style={
         {
           '--parallax-x': '0',
@@ -248,7 +258,9 @@ export function GlassSpheresBackdrop({
                   '--drift-duration': `${sphere.durationSec}s`,
                   animationDelay: `${sphere.delaySec}s`,
                   filter:
-                    sphere.blurPx > 0 ? `blur(${sphere.blurPx}px)` : undefined,
+                    variant !== 'workspace' && sphere.blurPx > 0
+                      ? `blur(${sphere.blurPx}px)`
+                      : undefined,
                   background: isDark
                     ? `radial-gradient(120% 120% at 28% 24%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.08) 26%, rgba(24, 28, 38, 0.42) 64%, rgba(12, 14, 18, 0.72) 100%)`
                     : `radial-gradient(120% 120% at 28% 24%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.58) 34%, ${tint}22 70%, rgba(255, 255, 255, 0.42) 100%)`,

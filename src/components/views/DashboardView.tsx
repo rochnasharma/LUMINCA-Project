@@ -848,7 +848,7 @@ export function DashboardView({
       {/* Responsive Quick Add Task Modal */}
       {quickAddOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) requestQuickClose();
           }}
@@ -1013,7 +1013,7 @@ export function DashboardView({
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-card/95 px-4 py-3.5 backdrop-blur-md sm:px-6">
+              <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-[var(--glass-card-bg)] px-4 py-3.5 sm:px-6">
                 <Button
                   type="button"
                   variant="outline"
@@ -1039,7 +1039,7 @@ export function DashboardView({
                 aria-modal="true"
                 aria-labelledby="quick-discard-title"
                 aria-describedby="quick-discard-desc"
-                className="absolute inset-0 z-20 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+                className="absolute inset-0 z-20 flex items-center justify-center bg-black/55 p-4"
               >
                 <div className="luminca-glass-card luminca-reveal w-full max-w-sm space-y-4 rounded-2xl border bg-popover p-5 text-popover-foreground shadow-2xl">
                   <div className="flex items-start gap-3">

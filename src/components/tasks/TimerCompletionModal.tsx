@@ -53,7 +53,7 @@ export function TimerCompletionModal({
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           onDismiss();
@@ -197,7 +197,7 @@ export function FloatingTaskTimerPill({
     <div
       role="status"
       aria-label={`Active task timer for ${task.title}`}
-      className="luminca-glass-card luminca-reveal fixed right-4 bottom-20 z-40 flex max-w-xs items-center gap-2.5 rounded-2xl border bg-popover/95 px-3.5 py-2 text-xs shadow-xl backdrop-blur-xl lg:bottom-5"
+      className="luminca-glass-card luminca-reveal fixed right-4 bottom-20 z-40 flex max-w-xs items-center gap-2.5 rounded-2xl border px-3.5 py-2 text-xs shadow-xl lg:bottom-5"
     >
       <span
         aria-hidden="true"

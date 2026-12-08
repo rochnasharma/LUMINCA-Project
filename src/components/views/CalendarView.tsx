@@ -747,14 +747,14 @@ export function CalendarView({
                         aria-selected={isSelected}
                         onClick={() => handleSelectDate(cell.iso)}
                         className={cn(
-                          'group relative flex min-h-[68px] cursor-pointer flex-col rounded-xl border p-1.5 text-left transition-all duration-150 sm:min-h-[96px] sm:p-2',
+                          'luminca-glass-cell group relative flex min-h-[68px] cursor-pointer flex-col rounded-xl border p-1.5 text-left sm:min-h-[96px] sm:p-2',
                           isSelected
-                            ? 'border-[var(--ring)] bg-[var(--tone-info-bg)]/55 ring-2 ring-[var(--ring)]/35'
+                            ? 'border-[var(--ring)] bg-[var(--tone-info-bg)]/60 ring-2 ring-[var(--ring)]/40 shadow-sm'
                             : isToday
-                              ? 'border-[var(--primary)] bg-[var(--tone-info-bg)]/30'
+                              ? 'border-[var(--primary)] bg-[var(--tone-info-bg)]/35 shadow-2xs'
                               : cell.inCurrentMonth
-                                ? 'border-border bg-card/65 hover:border-[var(--ring)]/55 hover:bg-card'
-                                : 'border-border/45 bg-muted/25 opacity-60 hover:opacity-90',
+                                ? 'hover:-translate-y-0.5'
+                                : 'opacity-60 hover:opacity-90',
                         )}
                       >
                         <div className="flex items-center justify-between gap-1">
@@ -1176,7 +1176,7 @@ export function CalendarView({
       {/* ADD / EDIT EVENT MODAL */}
       {formOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) setFormOpen(false);
           }}
@@ -1384,7 +1384,7 @@ export function CalendarView({
       {/* EVENT DETAILS POPUP MODAL */}
       {activeDetailItem && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) setDetailItemId(null);
           }}

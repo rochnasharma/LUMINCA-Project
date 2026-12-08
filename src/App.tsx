@@ -2,6 +2,7 @@ import {
   type CSSProperties,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -260,6 +261,7 @@ export function App() {
     shiftX: 0,
   });
   const activeView = navState.view;
+  const viewScrollPositionsRef = useRef<Partial<Record<AppView, number>>>({});
   const [subjects, setSubjects] = useState<Subject[]>(() =>
     loadSubjects(activeScopeUserId),
   );
@@ -949,12 +951,23 @@ export function App() {
       if (prev.view === nextView) {
         return prev;
       }
+      if (typeof window !== 'undefined') {
+        viewScrollPositionsRef.current[prev.view] = window.scrollY;
+      }
       const prevIdx = VIEW_ORDER.indexOf(prev.view);
       const nextIdx = VIEW_ORDER.indexOf(nextView);
-      const shiftX = nextIdx > prevIdx ? 8 : -8;
+      const shiftX = nextIdx > prevIdx ? 10 : -10;
       return { view: nextView, shiftX };
     });
   }, []);
+
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined' || typeof window.scrollTo !== 'function') {
+      return;
+    }
+    const savedY = viewScrollPositionsRef.current[activeView] ?? 0;
+    window.scrollTo({ top: savedY, behavior: 'auto' });
+  }, [activeView]);
 
   const topicCount = useMemo(
     () => subjects.reduce((sum, subject) => sum + subject.topics.length, 0),
@@ -2748,7 +2761,7 @@ export function App() {
         <div
           role="status"
           aria-live="polite"
-          className="luminca-glass-card luminca-reveal fixed bottom-20 left-4 z-50 flex max-w-sm items-center gap-3 rounded-2xl border bg-popover/95 px-4 py-3 text-xs text-popover-foreground shadow-2xl backdrop-blur-xl lg:bottom-6 lg:left-64"
+          className="luminca-glass-card luminca-reveal fixed bottom-20 left-4 z-50 flex max-w-sm items-center gap-3 rounded-2xl border px-4 py-3 text-xs text-popover-foreground shadow-2xl lg:bottom-6 lg:left-64"
         >
           <CheckCircle2 className="size-4 shrink-0 text-[var(--tone-success-text)]" />
           <div className="min-w-0 flex-1">
@@ -2781,7 +2794,7 @@ export function App() {
       {entryStage === 'app' && activeView !== 'timer' && studyTimer.status === 'completed' && (
         <div
           role="status"
-          className="luminca-glass-card luminca-reveal fixed right-4 bottom-20 z-50 flex max-w-sm flex-col gap-2 rounded-2xl border border-[var(--tone-success-border)] bg-popover/95 p-3.5 text-xs shadow-2xl backdrop-blur-xl lg:bottom-6"
+          className="luminca-glass-card luminca-reveal fixed right-4 bottom-20 z-50 flex max-w-sm flex-col gap-2 rounded-2xl border border-[var(--tone-success-border)] p-3.5 text-xs shadow-2xl lg:bottom-6"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="font-semibold text-foreground">

@@ -7,6 +7,7 @@ import {
   EyeOff,
   Lock,
 } from 'lucide-react';
+import { GlassSpheresBackdrop } from '@/components/intro/GlassSpheresBackdrop';
 import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
 import { TopographicFlow } from '@/components/topographic-flow';
 import { Button } from '@/components/ui/button';
@@ -92,6 +93,7 @@ export function ResetPasswordView({
         />
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/70 to-background" />
       </div>
+      <GlassSpheresBackdrop themeId={themeId} variant="auth" />
 
       <header className="relative z-10 mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2.5 px-4 py-4 sm:px-6 sm:py-5">
         <div className="flex items-center gap-2">
