@@ -402,6 +402,14 @@ test('8-10. UI integration & component contracts for Task Timer, Completion Noti
     path.resolve(process.cwd(), 'src/components/views/TasksView.tsx'),
     'utf8',
   );
+  const taskModalSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/tasks/TaskFormModal.tsx'),
+    'utf8',
+  );
+  const separatePickerSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/tasks/SeparateDateTimePicker.tsx'),
+    'utf8',
+  );
   const timerControlsSrc = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/tasks/TaskTimerControls.tsx'),
     'utf8',
@@ -423,16 +431,17 @@ test('8-10. UI integration & component contracts for Task Timer, Completion Noti
     'utf8',
   );
 
-  // TasksView form has all required inputs & presets
-  assert.ok(tasksViewSrc.includes('Task title'));
-  assert.ok(tasksViewSrc.includes('Task description'));
-  assert.ok(tasksViewSrc.includes('Task date'));
-  assert.ok(tasksViewSrc.includes('Task start time'));
-  assert.ok(tasksViewSrc.includes('Expected duration (min)'));
-  assert.ok(tasksViewSrc.includes('Task priority'));
-  assert.ok(tasksViewSrc.includes('Enable Task Timer'));
-  assert.ok(tasksViewSrc.includes('TASK_TIMER_PRESETS'));
-  assert.ok(tasksViewSrc.includes('Custom'));
+  // TasksView + TaskFormModal + SeparateDateTimePicker form inputs, presets & timer cards
+  assert.ok(taskModalSrc.includes('Task title'));
+  assert.ok(taskModalSrc.includes('Task description'));
+  assert.ok(separatePickerSrc.includes('Due Date'));
+  assert.ok(separatePickerSrc.includes('Due Time'));
+  assert.ok(taskModalSrc.includes('Expected duration (minutes)'));
+  assert.ok(taskModalSrc.includes('Priority'));
+  assert.ok(taskModalSrc.includes('Enable Task Timer'));
+  assert.ok(taskModalSrc.includes('TASK_TIMER_PRESETS'));
+  assert.ok(taskModalSrc.includes('Custom minutes:'));
+  assert.ok(tasksViewSrc.includes('<TaskFormModal'));
   assert.ok(tasksViewSrc.includes('<TaskTimerControls'));
 
   // TaskTimerControls includes animated SVG ring + Start/Pause/Resume/Reset

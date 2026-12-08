@@ -1,5 +1,7 @@
-import { type FormEvent, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
+  AlertTriangle,
   ArrowRight,
   CalendarDays,
   CheckCircle2,
@@ -15,6 +17,7 @@ import {
   LiquidGlassOrb,
   type LiquidGlassOrbState,
 } from '@/components/liquid-glass-orb';
+import { SeparateDateTimePicker } from '@/components/tasks/SeparateDateTimePicker';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -33,7 +36,13 @@ import {
 } from '@/lib/calendar';
 import { computeExamCountdown } from '@/lib/exams';
 import { computeLevelProgress, computeStudyStreaks, getIsoWeekKey } from '@/lib/rewards';
-import { getDeadlineInfo, getTodayIsoDate } from '@/lib/tasks';
+import {
+  formatDisplayTime12h,
+  getDeadlineInfo,
+  getTodayIsoDate,
+  isValidIsoDate,
+  sortTasks,
+} from '@/lib/tasks';
 import { resolveThemeDefinition } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import type {
@@ -69,10 +78,18 @@ interface DashboardViewProps {
     title: string;
     subjectId: string;
     dueDate: string;
+    startTime?: string | null;
     estimatedMinutes: number;
     importance: ImportanceLevel;
   }) => void;
 }
+
+const DASHBOARD_PRIORITY_COLORS: Record<ImportanceLevel, string> = {
+  High: 'border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] text-[var(--tone-danger-text)]',
+  Medium:
+    'border-[var(--tone-warning-border)] bg-[var(--tone-warning-bg)] text-[var(--tone-warning-text)]',
+  Low: 'border-[var(--tone-success-border)] bg-[var(--tone-success-bg)] text-[var(--tone-success-text)]',
+};
 
 function getGreetingPrefix(): string {
   const hour = new Date().getHours();
@@ -106,12 +123,47 @@ export function DashboardView({
   const [quickSubjectId, setQuickSubjectId] = useState(
     () => subjects[0]?.id ?? '',
   );
-  const [quickDueDate, setQuickDueDate] = useState(todayIso);
+  const [quickDueDate, setQuickDueDate] = useState('');
+  const [quickStartTime, setQuickStartTime] = useState('');
   const [quickMinutes, setQuickMinutes] = useState('45');
   const [quickImportance, setQuickImportance] =
     useState<ImportanceLevel>('Medium');
+  const [quickTitleError, setQuickTitleError] = useState<string | null>(null);
+  const [quickDateError, setQuickDateError] = useState<string | null>(null);
   const [quickError, setQuickError] = useState<string | null>(null);
+  const [quickDiscardConfirm, setQuickDiscardConfirm] = useState(false);
   const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
+
+  const openQuickModal = useCallback(() => {
+    setQuickTitle('');
+    setQuickDueDate('');
+    setQuickStartTime('');
+    setQuickMinutes('45');
+    setQuickImportance('Medium');
+    setQuickTitleError(null);
+    setQuickDateError(null);
+    setQuickError(null);
+    setQuickDiscardConfirm(false);
+    setQuickAddOpen(true);
+  }, []);
+
+  const hasQuickUnsavedChanges = useMemo(
+    () =>
+      quickTitle.trim().length > 0 ||
+      quickDueDate.trim().length > 0 ||
+      quickStartTime.trim().length > 0 ||
+      quickMinutes.trim() !== '45' ||
+      quickImportance !== 'Medium',
+    [quickTitle, quickDueDate, quickStartTime, quickMinutes, quickImportance],
+  );
+
+  const requestQuickClose = useCallback(() => {
+    if (hasQuickUnsavedChanges) {
+      setQuickDiscardConfirm(true);
+      return;
+    }
+    setQuickAddOpen(false);
+  }, [hasQuickUnsavedChanges]);
 
   useEffect(() => {
     if (subjects.length > 0 && !subjects.some((s) => s.id === quickSubjectId)) {
@@ -120,13 +172,44 @@ export function DashboardView({
   }, [subjects, quickSubjectId]);
 
   useEffect(() => {
-    if (!quickAddOpen) return;
-    function onEsc(e: KeyboardEvent) {
-      if (e.key === 'Escape') setQuickAddOpen(false);
+    function onKeyDown(e: KeyboardEvent) {
+      if (quickAddOpen) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          if (quickDiscardConfirm) {
+            setQuickDiscardConfirm(false);
+          } else {
+            requestQuickClose();
+          }
+        }
+        return;
+      }
+
+      if (!onQuickAddTask || e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault();
+        openQuickModal();
+      }
     }
-    window.addEventListener('keydown', onEsc);
-    return () => window.removeEventListener('keydown', onEsc);
-  }, [quickAddOpen]);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    quickAddOpen,
+    quickDiscardConfirm,
+    requestQuickClose,
+    onQuickAddTask,
+    openQuickModal,
+  ]);
 
   useEffect(() => {
     if (!feedbackBanner) return;
@@ -144,36 +227,30 @@ export function DashboardView({
   );
 
   const pendingTasks = useMemo(
-    () => tasks.filter((task) => !task.completed),
+    () => sortTasks(tasks.filter((task) => !task.completed), 'due-date-asc'),
     [tasks],
   );
   const completedCount = tasks.length - pendingTasks.length;
 
-  // Prioritize today's tasks, overdue items, or planned items cleanly
+  // Prioritize today's tasks, overdue items, or planned items sorted by Soonest Due Date
   const todaysActionableTasks = useMemo(() => {
-    const dueTodayOrOverdue = tasks.filter(
-      (t) => !t.completed && t.dueDate <= todayIso,
+    const dueTodayOrOverdue = sortTasks(
+      tasks.filter((t) => !t.completed && t.dueDate <= todayIso),
+      'due-date-asc',
     );
-    const recentlyCompletedToday = tasks.filter(
-      (t) =>
-        t.completed &&
-        (t.dueDate === todayIso ||
-          (t.completedAt && t.completedAt.startsWith(todayIso))),
+    const plannedOther = sortTasks(
+      plan.items
+        .map((p) => taskMap.get(p.taskId))
+        .filter(
+          (t): t is AcademicTask =>
+            Boolean(t) &&
+            !t!.completed &&
+            !dueTodayOrOverdue.some((d) => d.id === t!.id),
+        ),
+      'due-date-asc',
     );
-    const plannedOther = plan.items
-      .map((p) => taskMap.get(p.taskId))
-      .filter(
-        (t): t is AcademicTask =>
-          Boolean(t) &&
-          !t!.completed &&
-          !dueTodayOrOverdue.some((d) => d.id === t!.id),
-      );
 
-    const combined = [
-      ...dueTodayOrOverdue,
-      ...plannedOther,
-      ...recentlyCompletedToday,
-    ];
+    const combined = [...dueTodayOrOverdue, ...plannedOther];
     if (combined.length > 0) return combined.slice(0, 6);
     return pendingTasks.slice(0, 5);
   }, [tasks, todayIso, plan.items, taskMap, pendingTasks]);
@@ -290,26 +367,53 @@ export function DashboardView({
   function handleQuickAddSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const title = quickTitle.trim();
+    let hasError = false;
+    setQuickTitleError(null);
+    setQuickDateError(null);
+    setQuickError(null);
+
     if (!title) {
+      setQuickTitleError('Please enter a task title.');
       setQuickError('Please enter a task title.');
-      return;
+      hasError = true;
     }
+
+    const trimmedDate = quickDueDate.trim();
+    if (!trimmedDate || !isValidIsoDate(trimmedDate)) {
+      const msg = !trimmedDate
+        ? 'Please select a due date for this task.'
+        : 'Enter a valid due date.';
+      setQuickDateError(msg);
+      if (!hasError) setQuickError(msg);
+      hasError = true;
+    }
+
     const mins = Number(quickMinutes);
-    if (!Number.isFinite(mins) || mins < 5) {
-      setQuickError('Estimated minutes must be at least 5.');
-      return;
+    if (!Number.isFinite(mins) || mins < 1) {
+      const msg = 'Estimated minutes must be a positive whole number.';
+      if (!hasError) setQuickError(msg);
+      hasError = true;
     }
-    if (!onQuickAddTask) return;
+
+    if (hasError || !onQuickAddTask) return;
 
     onQuickAddTask({
       title,
       subjectId: quickSubjectId,
-      dueDate: quickDueDate || todayIso,
+      dueDate: trimmedDate,
+      startTime: quickStartTime.trim() || null,
       estimatedMinutes: Math.round(mins),
       importance: quickImportance,
     });
     setQuickTitle('');
+    setQuickDueDate('');
+    setQuickStartTime('');
+    setQuickMinutes('45');
+    setQuickImportance('Medium');
+    setQuickTitleError(null);
+    setQuickDateError(null);
     setQuickError(null);
+    setQuickDiscardConfirm(false);
     setQuickAddOpen(false);
     setFeedbackBanner(`Added "${title}" to your tasks.`);
   }
@@ -340,15 +444,14 @@ export function DashboardView({
                 <Button
                   type="button"
                   data-sound-effect="modal-open"
-                  onClick={() => {
-                    setQuickDueDate(todayIso);
-                    setQuickError(null);
-                    setQuickAddOpen(true);
-                  }}
+                  onClick={openQuickModal}
                   className="h-9 rounded-xl bg-[var(--cta-bg)] px-4 text-xs font-semibold text-[var(--cta-fg)] shadow-2xs hover:bg-[var(--cta-hover-bg)]"
                 >
                   <Plus className="size-4" />
-                  Quick Add Task
+                  <span>Quick Add Task</span>
+                  <kbd className="ml-1 hidden rounded border border-current/25 px-1 font-mono text-[10px] opacity-80 sm:inline">
+                    N
+                  </kbd>
                 </Button>
               )}
 
@@ -532,7 +635,7 @@ export function DashboardView({
                     <Button
                       type="button"
                       size="sm"
-                      onClick={() => setQuickAddOpen(true)}
+                      onClick={openQuickModal}
                       className="mt-3 h-8 rounded-lg bg-[var(--cta-bg)] px-3 text-xs font-medium text-[var(--cta-fg)] hover:bg-[var(--cta-hover-bg)]"
                     >
                       <Plus className="size-3.5" />
@@ -542,7 +645,12 @@ export function DashboardView({
                 </div>
               ) : (
                 todaysActionableTasks.map((task) => {
-                  const deadline = getDeadlineInfo(task.dueDate, todayIso);
+                  const deadline = getDeadlineInfo(
+                    task.dueDate,
+                    todayIso,
+                    Boolean(task.completed),
+                  );
+                  const displayTime = formatDisplayTime12h(task.startTime);
                   return (
                     <div
                       key={task.id}
@@ -569,18 +677,30 @@ export function DashboardView({
                             <Circle className="size-4.5" />
                           )}
                         </button>
-                        <div className="min-w-0">
-                          <p
-                            className={cn(
-                              'truncate text-sm font-medium text-foreground',
-                              task.completed && 'line-through',
-                            )}
-                          >
-                            {task.title}
-                          </p>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p
+                              className={cn(
+                                'truncate text-sm font-medium text-foreground',
+                                task.completed && 'line-through',
+                              )}
+                            >
+                              {task.title}
+                            </p>
+                            <Badge
+                              variant="outline"
+                              className={cn(
+                                'px-1.5 py-0 text-[10px] font-semibold',
+                                DASHBOARD_PRIORITY_COLORS[task.importance],
+                              )}
+                            >
+                              {task.importance}
+                            </Badge>
+                          </div>
                           <p className="truncate text-[11px] text-muted-foreground">
                             {subjectMap.get(task.subjectId) ?? 'General'} ·{' '}
                             {deadline.label}
+                            {displayTime ? ` · ${displayTime}` : ''}
                           </p>
                         </div>
                       </div>
@@ -714,21 +834,21 @@ export function DashboardView({
         </section>
       </div>
 
-      {/* Quick Add Task Modal */}
+      {/* Responsive Quick Add Task Modal */}
       {quickAddOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-sm sm:p-4"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setQuickAddOpen(false);
+            if (e.target === e.currentTarget) requestQuickClose();
           }}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="quick-add-task-title"
-            className="luminca-glass-card luminca-reveal w-full max-w-md rounded-2xl border p-5 sm:p-6"
+            className="luminca-glass-card luminca-reveal relative flex max-h-[90vh] w-full max-w-[92vw] flex-col overflow-hidden rounded-3xl border shadow-2xl sm:max-w-lg"
           >
-            <div className="flex items-center justify-between border-b border-border pb-3.5">
+            <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3.5 sm:px-6">
               <div>
                 <h2
                   id="quick-add-task-title"
@@ -744,129 +864,150 @@ export function DashboardView({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                onClick={() => setQuickAddOpen(false)}
+                onClick={requestQuickClose}
                 aria-label="Close quick add"
               >
                 <X className="size-4" />
               </Button>
             </div>
 
-            <form onSubmit={handleQuickAddSubmit} className="mt-4 space-y-3.5">
-              {quickError && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] px-3 py-2 text-xs text-[var(--tone-danger-text)]"
-                >
-                  {quickError}
-                </div>
-              )}
-
-              <div className="space-y-1">
-                <label
-                  htmlFor="quick-task-title"
-                  className="text-xs font-medium text-foreground"
-                >
-                  Task name
-                </label>
-                <input
-                  id="quick-task-title"
-                  type="text"
-                  autoFocus
-                  value={quickTitle}
-                  onChange={(e) => setQuickTitle(e.target.value)}
-                  placeholder="e.g., Read Chapter 4 notes"
-                  className="luminca-input h-10 w-full rounded-xl px-3 text-sm"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {subjects.length > 0 && (
-                  <div className="space-y-1">
-                    <label
-                      htmlFor="quick-task-subject"
-                      className="text-xs font-medium text-foreground"
-                    >
-                      Subject
-                    </label>
-                    <select
-                      id="quick-task-subject"
-                      value={quickSubjectId}
-                      onChange={(e) => setQuickSubjectId(e.target.value)}
-                      className="luminca-input h-10 w-full rounded-xl px-3 text-sm"
-                    >
-                      {subjects.map((sub) => (
-                        <option key={sub.id} value={sub.id}>
-                          {sub.name}
-                        </option>
-                      ))}
-                    </select>
+            <form
+              onSubmit={handleQuickAddSubmit}
+              noValidate
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6">
+                {quickError && (
+                  <div
+                    role="alert"
+                    className="flex items-center gap-2 rounded-xl border border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] px-3 py-2 text-xs font-medium text-[var(--tone-danger-text)]"
+                  >
+                    <AlertCircle className="size-4 shrink-0" />
+                    <span>{quickError}</span>
                   </div>
                 )}
 
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <label
-                    htmlFor="quick-task-due"
+                    htmlFor="quick-task-title"
                     className="text-xs font-medium text-foreground"
                   >
-                    Due date
+                    Task title <span className="text-[var(--tone-danger-text)]">*</span>
                   </label>
                   <input
-                    id="quick-task-due"
-                    type="date"
-                    value={quickDueDate}
-                    onChange={(e) => setQuickDueDate(e.target.value)}
-                    className="luminca-input h-10 w-full rounded-xl px-3 font-mono text-xs tabular-nums"
-                    required
+                    id="quick-task-title"
+                    type="text"
+                    autoFocus
+                    value={quickTitle}
+                    onChange={(e) => {
+                      setQuickTitle(e.target.value);
+                      if (quickTitleError) setQuickTitleError(null);
+                      if (quickError) setQuickError(null);
+                    }}
+                    placeholder="e.g., Read Chapter 4 notes"
+                    aria-invalid={Boolean(quickTitleError)}
+                    className={cn(
+                      'luminca-input h-10 w-full rounded-xl px-3 text-sm',
+                      quickTitleError &&
+                        'border-[var(--tone-danger-border)] ring-2 ring-[var(--destructive)]/25',
+                    )}
                   />
+                  {quickTitleError && (
+                    <p
+                      role="alert"
+                      className="flex items-center gap-1 text-[11px] font-medium text-[var(--tone-danger-text)]"
+                    >
+                      <AlertCircle className="size-3 shrink-0" />
+                      <span>{quickTitleError}</span>
+                    </p>
+                  )}
                 </div>
 
-                <div className="space-y-1">
-                  <label
-                    htmlFor="quick-task-mins"
-                    className="text-xs font-medium text-foreground"
-                  >
-                    Minutes
-                  </label>
-                  <input
-                    id="quick-task-mins"
-                    type="number"
-                    min={5}
-                    max={480}
-                    value={quickMinutes}
-                    onChange={(e) => setQuickMinutes(e.target.value)}
-                    className="luminca-input h-10 w-full rounded-xl px-3 font-mono text-xs tabular-nums"
-                  />
-                </div>
+                <SeparateDateTimePicker
+                  idPrefix="quick-add"
+                  dueDate={quickDueDate}
+                  startTime={quickStartTime}
+                  todayIso={todayIso}
+                  dateError={quickDateError ?? undefined}
+                  onChangeDate={(nextDate) => {
+                    setQuickDueDate(nextDate);
+                    if (quickDateError) setQuickDateError(null);
+                    if (quickError) setQuickError(null);
+                  }}
+                  onChangeTime={(nextTime) => setQuickStartTime(nextTime)}
+                />
 
-                <div className="space-y-1">
-                  <label
-                    htmlFor="quick-task-priority"
-                    className="text-xs font-medium text-foreground"
-                  >
-                    Priority
-                  </label>
-                  <select
-                    id="quick-task-priority"
-                    value={quickImportance}
-                    onChange={(e) =>
-                      setQuickImportance(e.target.value as ImportanceLevel)
-                    }
-                    className="luminca-input h-10 w-full rounded-xl px-3 text-sm"
-                  >
-                    <option value="High">High</option>
-                    <option value="Medium">Medium</option>
-                    <option value="Low">Low</option>
-                  </select>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {subjects.length > 0 && (
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="quick-task-subject"
+                        className="text-xs font-medium text-foreground"
+                      >
+                        Subject
+                      </label>
+                      <select
+                        id="quick-task-subject"
+                        value={quickSubjectId}
+                        onChange={(e) => setQuickSubjectId(e.target.value)}
+                        className="luminca-input h-10 w-full rounded-xl px-3 text-sm"
+                      >
+                        {subjects.map((sub) => (
+                          <option key={sub.id} value={sub.id}>
+                            {sub.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="quick-task-mins"
+                      className="text-xs font-medium text-foreground"
+                    >
+                      Minutes
+                    </label>
+                    <input
+                      id="quick-task-mins"
+                      type="number"
+                      min={1}
+                      max={480}
+                      value={quickMinutes}
+                      onChange={(e) => setQuickMinutes(e.target.value)}
+                      className="luminca-input h-10 w-full rounded-xl px-3 font-mono text-xs tabular-nums"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="quick-task-priority"
+                      className="text-xs font-medium text-foreground"
+                    >
+                      Priority
+                    </label>
+                    <select
+                      id="quick-task-priority"
+                      value={quickImportance}
+                      onChange={(e) =>
+                        setQuickImportance(e.target.value as ImportanceLevel)
+                      }
+                      className="luminca-input h-10 w-full rounded-xl px-3 text-sm"
+                    >
+                      <option value="High">High</option>
+                      <option value="Medium">Medium</option>
+                      <option value="Low">Low</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 border-t border-border pt-3.5">
+              <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-card/95 px-4 py-3.5 backdrop-blur-md sm:px-6">
                 <Button
                   type="button"
                   variant="outline"
                   data-sound-effect="modal-close"
-                  onClick={() => setQuickAddOpen(false)}
+                  onClick={requestQuickClose}
                   className="h-9 rounded-xl px-4 text-xs font-medium"
                 >
                   Cancel
@@ -880,6 +1021,60 @@ export function DashboardView({
                 </Button>
               </div>
             </form>
+
+            {quickDiscardConfirm && (
+              <div
+                role="alertdialog"
+                aria-modal="true"
+                aria-labelledby="quick-discard-title"
+                aria-describedby="quick-discard-desc"
+                className="absolute inset-0 z-20 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+              >
+                <div className="luminca-glass-card luminca-reveal w-full max-w-sm space-y-4 rounded-2xl border bg-popover p-5 text-popover-foreground shadow-2xl">
+                  <div className="flex items-start gap-3">
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-[var(--tone-warning-border)] bg-[var(--tone-warning-bg)] text-[var(--tone-warning-text)]">
+                      <AlertTriangle className="size-4" />
+                    </span>
+                    <div className="space-y-1">
+                      <h3
+                        id="quick-discard-title"
+                        className="text-sm font-semibold text-foreground"
+                      >
+                        Discard unsaved changes?
+                      </h3>
+                      <p
+                        id="quick-discard-desc"
+                        className="text-xs leading-relaxed text-muted-foreground"
+                      >
+                        You have unsaved changes. Are you sure you want to close this form?
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setQuickDiscardConfirm(false)}
+                      className="h-9 rounded-xl border-border bg-card px-3.5 text-xs font-medium text-foreground hover:bg-accent"
+                    >
+                      Continue Editing
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        setQuickDiscardConfirm(false);
+                        setQuickAddOpen(false);
+                      }}
+                      className="h-9 rounded-xl border border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] px-3.5 text-xs font-semibold text-[var(--tone-danger-text)] hover:opacity-90"
+                    >
+                      Discard Changes
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

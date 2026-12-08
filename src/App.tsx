@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AlertCircle, Loader2, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2, RotateCcw, X } from 'lucide-react';
 import { LogoIntroOverlay } from '@/components/intro/LogoIntroOverlay';
 import { AppShell } from '@/components/layout/AppShell';
 import type { LiquidGlassOrbState } from '@/components/liquid-glass-orb';
@@ -310,6 +310,11 @@ export function App() {
   const [timerNowMs, setTimerNowMs] = useState(() => Date.now());
   const [completedTimerQueue, setCompletedTimerQueue] = useState<string[]>([]);
   const [ringingTaskId, setRingingTaskId] = useState<string | null>(null);
+  const [syncingTasks, setSyncingTasks] = useState(false);
+  const [completedUndoToast, setCompletedUndoToast] = useState<{
+    taskId: string;
+    taskTitle: string;
+  } | null>(null);
   const handledCompletionKeysRef = useRef<Set<string>>(new Set());
   const soundPrefsRef = useRef(soundPrefs);
   soundPrefsRef.current = soundPrefs;
@@ -1406,14 +1411,17 @@ export function App() {
       recordPersistenceResult(savedTasks);
     }
     if (authSession) {
+      setSyncingTasks(true);
       void syncTasksToDb(
         authSession.user.id,
         nextTasks,
         subjects,
         removedIds,
-      ).then((syncRes) => {
-        if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
-      });
+      )
+        .then((syncRes) => {
+          if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
+        })
+        .finally(() => setSyncingTasks(false));
     }
     if (nextTasks.length > tasks.length) {
       triggerUiSound('task-add', { bypassCooldown: true });
@@ -1422,6 +1430,12 @@ export function App() {
     }
     runRewardsEvaluation(subjects, nextTasks, sessions);
   }
+
+  useEffect(() => {
+    if (!completedUndoToast) return;
+    const t = window.setTimeout(() => setCompletedUndoToast(null), 7000);
+    return () => window.clearTimeout(t);
+  }, [completedUndoToast]);
 
   function handleToggleTaskCompleted(taskId: string) {
     const completedAt = new Date().toISOString();
@@ -1443,13 +1457,24 @@ export function App() {
       triggerUiSound(updatedTask.completed ? 'task-complete' : 'select', {
         bypassCooldown: true,
       });
+      if (updatedTask.completed) {
+        setCompletedUndoToast({
+          taskId: updatedTask.id,
+          taskTitle: updatedTask.title,
+        });
+      } else {
+        setCompletedUndoToast((prev) =>
+          prev?.taskId === updatedTask.id ? null : prev,
+        );
+      }
     }
     if (authSession) {
-      void syncTasksToDb(authSession.user.id, res.tasks, subjects).then(
-        (syncRes) => {
+      setSyncingTasks(true);
+      void syncTasksToDb(authSession.user.id, res.tasks, subjects)
+        .then((syncRes) => {
           if (!syncRes.ok && syncRes.error) setDbSyncError(syncRes.error);
-        },
-      );
+        })
+        .finally(() => setSyncingTasks(false));
     }
 
     runRewardsEvaluation(
@@ -1847,6 +1872,7 @@ export function App() {
     title: string;
     subjectId: string;
     dueDate: string;
+    startTime?: string | null;
     estimatedMinutes: number;
     importance: ImportanceLevel;
   }) {
@@ -1880,6 +1906,7 @@ export function App() {
       type: 'Study Task',
       category: 'General',
       dueDate: input.dueDate,
+      startTime: input.startTime ?? null,
       estimatedMinutes: input.estimatedMinutes,
       importance: input.importance,
       completed: false,
@@ -2306,6 +2333,7 @@ export function App() {
                 onResetTimer={handleResetTimer}
                 onRestartTimer={handleRestartTimer}
                 onStopAlarm={handleStopTimerAlarm}
+                syncingTasks={syncingTasks}
               />
             )}
             {activeView === 'plan' && (
@@ -2428,6 +2456,40 @@ export function App() {
         isIosSafari={isIosSafariBrowser()}
         onInstallApp={handleInstallApp}
       />
+
+      {entryStage === 'app' && completedUndoToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="luminca-glass-card luminca-reveal fixed bottom-20 left-4 z-50 flex max-w-sm items-center gap-3 rounded-2xl border bg-popover/95 px-4 py-3 text-xs text-popover-foreground shadow-2xl backdrop-blur-xl lg:bottom-6 lg:left-64"
+        >
+          <CheckCircle2 className="size-4 shrink-0 text-[var(--tone-success-text)]" />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold text-foreground">
+              Task completed successfully.
+            </p>
+            <p className="truncate text-[11px] text-muted-foreground">
+              {completedUndoToast.taskTitle}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => handleToggleTaskCompleted(completedUndoToast.taskId)}
+            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-[var(--tone-info-border)] bg-[var(--tone-info-bg)] px-2.5 text-xs font-semibold text-[var(--tone-info-text)] transition-colors hover:opacity-90"
+          >
+            <RotateCcw className="size-3" />
+            <span>Undo</span>
+          </button>
+          <button
+            type="button"
+            aria-label="Dismiss completed notification"
+            onClick={() => setCompletedUndoToast(null)}
+            className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      )}
 
       {entryStage === 'app' && activeView !== 'tasks' && (
         <FloatingTaskTimerPill

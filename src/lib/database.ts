@@ -954,26 +954,70 @@ export async function syncTasksToDb(
 
   if (tasks.length === 0) return { ok: true };
 
-  const rows = tasks.map((task) => ({
+  const extendedRows = tasks.map((task) => ({
     id: ensureUuid(task.id),
     user_id: userId,
     subject_id: task.subjectId,
     subject_name: subjectNames.get(task.subjectId) ?? '',
     title: task.title,
+    description: task.description ?? null,
     category: task.category || task.type,
     task_type: task.type,
     priority: task.importance,
     deadline: task.dueDate,
+    start_time: task.startTime ?? null,
     estimated_minutes: Math.max(1, Math.round(task.estimatedMinutes)),
     completed: Boolean(task.completed),
     completed_at: task.completed ? (task.completedAt ?? new Date().toISOString()) : null,
     postponed_count: task.postponedCount ?? 0,
+    timer_enabled: Boolean(task.timerEnabled),
+    timer_duration_seconds: task.timerDurationSeconds ?? null,
+    timer_remaining_seconds: task.timerRemainingSeconds ?? null,
+    timer_status: task.timerStatus ?? 'idle',
+    timer_started_at: task.timerStartedAt ?? null,
+    timer_completed_at: task.timerCompletedAt ?? null,
+    timer_alarm_sound: task.timerAlarmSound ?? null,
     ...(task.createdAt ? { created_at: task.createdAt } : {}),
   }));
 
   const { error } = await supabase
     .from('tasks')
-    .upsert(rows, { onConflict: 'id' });
+    .upsert(extendedRows, { onConflict: 'id' });
+
+  if (
+    error &&
+    (error.code === '42703' ||
+      error.code === 'PGRST204' ||
+      error.message?.toLowerCase().includes('column'))
+  ) {
+    const coreRows = tasks.map((task) => ({
+      id: ensureUuid(task.id),
+      user_id: userId,
+      subject_id: task.subjectId,
+      subject_name: subjectNames.get(task.subjectId) ?? '',
+      title: task.title,
+      category: task.category || task.type,
+      task_type: task.type,
+      priority: task.importance,
+      deadline: task.dueDate,
+      estimated_minutes: Math.max(1, Math.round(task.estimatedMinutes)),
+      completed: Boolean(task.completed),
+      completed_at: task.completed ? (task.completedAt ?? new Date().toISOString()) : null,
+      postponed_count: task.postponedCount ?? 0,
+      ...(task.createdAt ? { created_at: task.createdAt } : {}),
+    }));
+    const { error: fallbackError } = await supabase
+      .from('tasks')
+      .upsert(coreRows, { onConflict: 'id' });
+    if (fallbackError && !isMissingRelationError(fallbackError)) {
+      return {
+        ok: false,
+        error: formatDbError(fallbackError, 'Could not save tasks.'),
+      };
+    }
+    return { ok: true };
+  }
+
   if (error && !isMissingRelationError(error)) {
     return { ok: false, error: formatDbError(error, 'Could not save tasks.') };
   }

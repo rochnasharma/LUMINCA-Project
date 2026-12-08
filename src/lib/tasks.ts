@@ -41,6 +41,31 @@ export type TaskActionResult =
   | { ok: true; tasks: AcademicTask[] }
   | { ok: false; error: string };
 
+export interface TaskFieldErrors {
+  title?: string;
+  subjectId?: string;
+  dueDate?: string;
+  startTime?: string;
+  estimatedMinutes?: string;
+  timerDurationMinutes?: string;
+}
+
+export type TaskSortOption =
+  | 'due-date-asc'
+  | 'priority-desc'
+  | 'newest-first'
+  | 'oldest-first';
+
+export const TASK_SORT_OPTIONS: readonly {
+  id: TaskSortOption;
+  label: string;
+}[] = [
+  { id: 'due-date-asc', label: 'Soonest Due Date First' },
+  { id: 'priority-desc', label: 'Highest Priority First' },
+  { id: 'newest-first', label: 'Recently Added' },
+  { id: 'oldest-first', label: 'Oldest First' },
+];
+
 export interface DeadlineInfo {
   label: string;
   isPastDue: boolean;
@@ -99,9 +124,14 @@ export function getCalendarDayDiff(
 export function getDeadlineInfo(
   dueDate: string,
   todayIso = getTodayIsoDate(),
+  completed = false,
 ): DeadlineInfo {
   if (!isValidIsoDate(dueDate)) {
     return { label: 'Invalid date', isPastDue: false, tone: 'upcoming' };
+  }
+
+  if (completed) {
+    return { label: 'Completed', isPastDue: false, tone: 'upcoming' };
   }
 
   const diff = getCalendarDayDiff(dueDate, todayIso);
@@ -125,28 +155,108 @@ export function getDeadlineInfo(
   return { label: `Due in ${diff} days`, isPastDue: false, tone: 'upcoming' };
 }
 
-function validateTaskInput(
+const MONTH_NAMES_FULL = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
+
+/**
+ * Formats an ISO YYYY-MM-DD date string deterministically without browser UTC shift.
+ * Example: "2026-12-12" -> "12 December 2026"
+ */
+export function formatDisplayDate(isoDate?: string | null): string {
+  if (!isoDate || !isValidIsoDate(isoDate)) return '';
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const monthName = MONTH_NAMES_FULL[m - 1] ?? '';
+  return `${d} ${monthName} ${y}`;
+}
+
+/**
+ * Parses 24h "HH:MM" into 12-hour fields without Date object timezone conversion.
+ */
+export function parse24hTimeTo12h(
+  hhmm?: string | null,
+): { hour12: number; minute: number; meridiem: 'AM' | 'PM' } | null {
+  if (!hhmm || !/^\d{2}:\d{2}$/.test(hhmm.trim())) return null;
+  const [hStr, mStr] = hhmm.trim().split(':');
+  const h24 = Number(hStr);
+  const minute = Number(mStr);
+  if (
+    !Number.isInteger(h24) ||
+    !Number.isInteger(minute) ||
+    h24 < 0 ||
+    h24 > 23 ||
+    minute < 0 ||
+    minute > 59
+  ) {
+    return null;
+  }
+  const meridiem: 'AM' | 'PM' = h24 >= 12 ? 'PM' : 'AM';
+  const hour12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return { hour12, minute, meridiem };
+}
+
+/**
+ * Converts 12-hour AM/PM fields back into strict 24h "HH:MM" string.
+ */
+export function format12hTimeTo24h(
+  hour12: number,
+  minute: number,
+  meridiem: 'AM' | 'PM',
+): string {
+  const safeHour12 = Math.max(1, Math.min(12, Math.floor(hour12)));
+  const safeMin = Math.max(0, Math.min(59, Math.floor(minute)));
+  let h24 = safeHour12 % 12;
+  if (meridiem === 'PM') {
+    h24 += 12;
+  }
+  return `${String(h24).padStart(2, '0')}:${String(safeMin).padStart(2, '0')}`;
+}
+
+/**
+ * Formats 24h "HH:MM" consistently with AM/PM across all timezones (e.g. "17:00" -> "05:00 PM").
+ */
+export function formatDisplayTime12h(hhmm?: string | null): string {
+  const parsed = parse24hTimeTo12h(hhmm);
+  if (!parsed) return '';
+  return `${String(parsed.hour12).padStart(2, '0')}:${String(parsed.minute).padStart(2, '0')} ${parsed.meridiem}`;
+}
+
+export function validateTaskInputDetailed(
   input: TaskInput,
   subjects: Subject[],
 ):
   | { ok: true; data: Omit<AcademicTask, 'id'> }
-  | { ok: false; error: string } {
+  | { ok: false; error: string; fieldErrors: TaskFieldErrors } {
+  const fieldErrors: TaskFieldErrors = {};
+
   const title = normalizeLabel(input.title);
   if (!title) {
-    return { ok: false, error: 'Task title is required.' };
+    fieldErrors.title = 'Task title is required.';
   }
 
-  if (!input.subjectId || !subjects.some((subject) => subject.id === input.subjectId)) {
-    return { ok: false, error: 'Select a valid subject.' };
-  }
-
-  if (!TASK_TYPES.includes(input.type as TaskType)) {
-    return { ok: false, error: 'Select a valid task type.' };
+  if (
+    !input.subjectId ||
+    !subjects.some((subject) => subject.id === input.subjectId)
+  ) {
+    fieldErrors.subjectId = 'Select a valid subject.';
   }
 
   const dueDate = input.dueDate.trim();
-  if (!dueDate || !isValidIsoDate(dueDate)) {
-    return { ok: false, error: 'Enter a valid due date.' };
+  if (!dueDate) {
+    fieldErrors.dueDate = 'Please select a due date for this task.';
+  } else if (!isValidIsoDate(dueDate)) {
+    fieldErrors.dueDate = 'Enter a valid due date.';
   }
 
   const rawMinutes =
@@ -154,33 +264,20 @@ function validateTaskInput(
       ? input.estimatedMinutes.trim()
       : String(input.estimatedMinutes);
   const parsedMinutes = rawMinutes === '' ? NaN : Number(rawMinutes);
-  if (!Number.isFinite(parsedMinutes) || !Number.isInteger(parsedMinutes) || parsedMinutes <= 0) {
-    return {
-      ok: false,
-      error: 'Estimated duration must be a positive whole number of minutes.',
-    };
+  if (
+    !Number.isFinite(parsedMinutes) ||
+    !Number.isInteger(parsedMinutes) ||
+    parsedMinutes <= 0
+  ) {
+    fieldErrors.estimatedMinutes =
+      'Expected duration must be a positive whole number of minutes.';
   }
-
-  if (!IMPORTANCE_LEVELS.includes(input.importance as ImportanceLevel)) {
-    return { ok: false, error: 'Select a valid importance level.' };
-  }
-
-  const category =
-    typeof input.category === 'string' && normalizeLabel(input.category)
-      ? normalizeLabel(input.category)
-      : undefined;
-
-  const description =
-    typeof input.description === 'string' && input.description.trim()
-      ? input.description.trim()
-      : undefined;
 
   const rawStartTime =
     typeof input.startTime === 'string' ? input.startTime.trim() : '';
-  if (rawStartTime && !/^\d{2}:\d{2}$/.test(rawStartTime)) {
-    return { ok: false, error: 'Enter a valid start time (HH:MM).' };
+  if (rawStartTime && !parse24hTimeTo12h(rawStartTime)) {
+    fieldErrors.startTime = 'Enter a valid due time (HH:MM).';
   }
-  const startTime = rawStartTime || null;
 
   const timerEnabled = Boolean(input.timerEnabled);
   let timerDurationSeconds: number | undefined;
@@ -198,16 +295,55 @@ function validateTaskInput(
       parsedTimerMin < 1 ||
       parsedTimerMin > 600
     ) {
-      return {
-        ok: false,
-        error: 'Timer duration must be between 1 and 600 minutes.',
-      };
+      fieldErrors.timerDurationMinutes =
+        'Timer duration must be between 1 and 600 minutes.';
+    } else {
+      timerDurationSeconds = parsedTimerMin * 60;
+      timerAlarmSound = ALARM_SOUNDS.some((a) => a.id === input.timerAlarmSound)
+        ? input.timerAlarmSound
+        : DEFAULT_ALARM_SOUND;
     }
-    timerDurationSeconds = parsedTimerMin * 60;
-    timerAlarmSound = ALARM_SOUNDS.some((a) => a.id === input.timerAlarmSound)
-      ? input.timerAlarmSound
-      : DEFAULT_ALARM_SOUND;
   }
+
+  const firstError =
+    fieldErrors.title ??
+    fieldErrors.dueDate ??
+    fieldErrors.subjectId ??
+    fieldErrors.estimatedMinutes ??
+    fieldErrors.startTime ??
+    fieldErrors.timerDurationMinutes;
+
+  if (firstError) {
+    return { ok: false, error: firstError, fieldErrors };
+  }
+
+  if (!TASK_TYPES.includes(input.type as TaskType)) {
+    return {
+      ok: false,
+      error: 'Select a valid task type.',
+      fieldErrors: {},
+    };
+  }
+
+  if (!IMPORTANCE_LEVELS.includes(input.importance as ImportanceLevel)) {
+    return {
+      ok: false,
+      error: 'Select a valid priority level.',
+      fieldErrors: {},
+    };
+  }
+
+  const category =
+    typeof input.category === 'string' && normalizeLabel(input.category)
+      ? normalizeLabel(input.category)
+      : undefined;
+
+  const description =
+    typeof input.description === 'string' && input.description.trim()
+      ? input.description.trim()
+      : undefined;
+
+  const startTime = rawStartTime || null;
 
   return {
     ok: true,
@@ -234,6 +370,19 @@ function validateTaskInput(
         : {}),
     },
   };
+}
+
+function validateTaskInput(
+  input: TaskInput,
+  subjects: Subject[],
+):
+  | { ok: true; data: Omit<AcademicTask, 'id'> }
+  | { ok: false; error: string } {
+  const res = validateTaskInputDetailed(input, subjects);
+  if (!res.ok) {
+    return { ok: false, error: res.error };
+  }
+  return { ok: true, data: res.data };
 }
 
 function isDuplicateTask(
@@ -374,16 +523,59 @@ const IMPORTANCE_ORDER: Record<ImportanceLevel, number> = {
   Low: 1,
 };
 
-export function sortTasksByDeadline(tasks: AcademicTask[]): AcademicTask[] {
+function compareDueDateAndTime(a: AcademicTask, b: AcademicTask): number {
+  const dateCmp = a.dueDate.localeCompare(b.dueDate);
+  if (dateCmp !== 0) return dateCmp;
+
+  const timeA = a.startTime?.trim() || '23:59';
+  const timeB = b.startTime?.trim() || '23:59';
+  return timeA.localeCompare(timeB);
+}
+
+export function sortTasks(
+  tasks: AcademicTask[],
+  sortBy: TaskSortOption = 'due-date-asc',
+): AcademicTask[] {
   return [...tasks].sort((a, b) => {
-    const dateCmp = a.dueDate.localeCompare(b.dueDate);
-    if (dateCmp !== 0) return dateCmp;
+    if (sortBy === 'priority-desc') {
+      const impCmp = IMPORTANCE_ORDER[b.importance] - IMPORTANCE_ORDER[a.importance];
+      if (impCmp !== 0) return impCmp;
+      const dueCmp = compareDueDateAndTime(a, b);
+      if (dueCmp !== 0) return dueCmp;
+      return a.title.localeCompare(b.title);
+    }
+
+    if (sortBy === 'newest-first') {
+      const createdA = a.createdAt ?? '';
+      const createdB = b.createdAt ?? '';
+      if (createdA !== createdB) {
+        return createdB.localeCompare(createdA);
+      }
+      return compareDueDateAndTime(a, b);
+    }
+
+    if (sortBy === 'oldest-first') {
+      const createdA = a.createdAt ?? '';
+      const createdB = b.createdAt ?? '';
+      if (createdA !== createdB) {
+        return createdA.localeCompare(createdB);
+      }
+      return compareDueDateAndTime(a, b);
+    }
+
+    // Default: 'due-date-asc' (Soonest Due Date First)
+    const dueCmp = compareDueDateAndTime(a, b);
+    if (dueCmp !== 0) return dueCmp;
 
     const impCmp = IMPORTANCE_ORDER[b.importance] - IMPORTANCE_ORDER[a.importance];
     if (impCmp !== 0) return impCmp;
 
     return a.title.localeCompare(b.title);
   });
+}
+
+export function sortTasksByDeadline(tasks: AcademicTask[]): AcademicTask[] {
+  return sortTasks(tasks, 'due-date-asc');
 }
 
 export type TaskImportanceFilter = 'All' | ImportanceLevel;
