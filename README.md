@@ -3,7 +3,7 @@
 > **One-Line MVP Scope**: Students add subjects, topics, topic confidence, academic tasks, and available study time to receive a deterministic, prioritised daily study plan stored directly in the browser.
 
 ## Quick Links
-- **Live MVP Link**: *Not yet deployed to a public URL* — deployment config is ready ([vercel.json](file:///Users/rochnasharma/LUMINCA/vercel.json), [netlify.toml](file:///Users/rochnasharma/LUMINCA/netlify.toml)); Vercel/Netlify CLIs and external deployment authentication are unavailable in this local environment.
+- **Live MVP Link**: https://luminca-project.vercel.app/ — deployment config is ready ([vercel.json](file:///Users/rochnasharma/LUMINCA/vercel.json), [netlify.toml](file:///Users/rochnasharma/LUMINCA/netlify.toml)); Vercel/Netlify CLIs and external deployment authentication are unavailable in this local environment.
 - **GitHub Repository**: https://github.com/rochnasharma/LUMINCA-Project
 - **Product Brief**: [PRODUCT_BRIEF.md](file:///Users/rochnasharma/LUMINCA/PRODUCT_BRIEF.md)
 - **Implementation Plan**: [IMPLEMENTATION_PLAN.md](file:///Users/rochnasharma/LUMINCA/IMPLEMENTATION_PLAN.md)
