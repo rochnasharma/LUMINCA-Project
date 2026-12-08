@@ -46,7 +46,11 @@ self.addEventListener('fetch', (event) => {
   if (
     request.headers.has('authorization') ||
     url.pathname.startsWith('/auth/') ||
-    url.pathname.startsWith('/rest/')
+    url.pathname.startsWith('/rest/') ||
+    url.pathname.startsWith('/storage/') ||
+    url.pathname.startsWith('/realtime/') ||
+    url.pathname.startsWith('/functions/') ||
+    url.pathname.startsWith('/api/')
   ) {
     return;
   }

@@ -117,7 +117,18 @@ function isMissingRelationError(err: { code?: string; message?: string } | null)
 }
 
 function formatDbError(err: { message?: string } | null, fallback: string): string {
-  return err?.message?.trim() || fallback;
+  const msg = err?.message?.trim() ?? '';
+  if (!msg) return fallback;
+  const lower = msg.toLowerCase();
+  if (lower.includes('invalid path specified in request url')) {
+    console.error('[LUMINCA DB] Invalid Supabase endpoint path:', msg);
+    return 'Cloud database URL path is misconfigured. Verify VITE_SUPABASE_URL does not include /rest/v1/ or extra path segments.';
+  }
+  if (lower.includes('failed to fetch') || lower.includes('networkerror')) {
+    console.error('[LUMINCA DB] Network error reaching Supabase database:', msg);
+    return 'Could not connect to the cloud database right now. Your changes are still saved locally.';
+  }
+  return msg;
 }
 
 function getSubjectNameMap(subjects: Subject[]): Map<string, string> {
@@ -961,6 +972,45 @@ export async function upsertUserSettingsInDb(
   return { ok: true };
 }
 
+const SAFE_IMAGE_EXTENSIONS: Record<string, string> = {
+  'image/svg+xml': 'svg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+};
+
+export function normalizeBrandStoragePath(rawPath: string): string {
+  return rawPath
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/\.\.+/g, '')
+    .replace(/\/{2,}/g, '/')
+    .replace(/^\/+/, '');
+}
+
+export function buildSafeBrandStoragePath(
+  userId: string,
+  variant: 'light' | 'dark',
+  file: { name?: string; type?: string },
+): string | null {
+  const cleanUserId = userId.trim().replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!cleanUserId) return null;
+
+  const mimeExt = file.type
+    ? SAFE_IMAGE_EXTENSIONS[file.type.trim().toLowerCase()]
+    : undefined;
+  const extMatch = /\.([a-zA-Z0-9]+)$/.exec((file.name || '').trim());
+  const rawExt = extMatch ? extMatch[1].toLowerCase() : '';
+  const safeExt =
+    mimeExt ??
+    (['svg', 'png', 'webp', 'jpg', 'jpeg'].includes(rawExt) ? rawExt : 'png');
+
+  return normalizeBrandStoragePath(
+    `${cleanUserId}/logo-${variant}-${Date.now()}.${safeExt}`,
+  );
+}
+
 export async function uploadBrandLogoToStorage(
   userId: string,
   variant: 'light' | 'dark',
@@ -977,9 +1027,10 @@ export async function uploadBrandLogoToStorage(
     return { ok: false, error: 'Supabase client is not configured.' };
   }
 
-  const extMatch = /\.([a-zA-Z0-9]+)$/.exec(file.name || '');
-  const ext = extMatch ? extMatch[1].toLowerCase() : 'png';
-  const storagePath = `${userId}/logo-${variant}-${Date.now()}.${ext}`;
+  const storagePath = buildSafeBrandStoragePath(userId, variant, file);
+  if (!storagePath) {
+    return { ok: false, error: 'Invalid user identifier for logo storage path.' };
+  }
 
   const { error: uploadErr } = await supabase.storage
     .from(BRAND_ASSETS_BUCKET)
@@ -1012,10 +1063,11 @@ export async function deleteBrandLogoFromStorage(
   configOverride?: Partial<SupabasePublicConfig>,
 ): Promise<DbActionResult> {
   const supabase = getSupabaseClient(configOverride);
-  if (!supabase || !storagePath) return { ok: false };
+  const cleanPath = normalizeBrandStoragePath(storagePath);
+  if (!supabase || !cleanPath) return { ok: false };
   const { error } = await supabase.storage
     .from(BRAND_ASSETS_BUCKET)
-    .remove([storagePath]);
+    .remove([cleanPath]);
   if (error) {
     return { ok: false, error: formatDbError(error, 'Could not remove logo file.') };
   }
@@ -1036,9 +1088,12 @@ export async function resolveSignedBrandAssetUrls(
   await Promise.all(
     [nextLight, nextDark].map(async (asset) => {
       if (!asset?.storagePath) return;
+      const cleanPath = normalizeBrandStoragePath(asset.storagePath);
+      if (!cleanPath) return;
+      asset.storagePath = cleanPath;
       const { data } = await supabase.storage
         .from(BRAND_ASSETS_BUCKET)
-        .createSignedUrl(asset.storagePath, 60 * 60 * 24 * 30);
+        .createSignedUrl(cleanPath, 60 * 60 * 24 * 30);
       if (data?.signedUrl) {
         asset.src = data.signedUrl;
       }

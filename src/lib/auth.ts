@@ -230,6 +230,17 @@ function extractSupabaseError(err: unknown, fallback: string): string {
 
     if (raw) {
       const lower = raw.toLowerCase();
+      if (lower.includes('invalid path specified in request url')) {
+        console.error(
+          '[LUMINCA Auth] Request hit an invalid Supabase endpoint path:',
+          raw,
+        );
+        return 'Authentication service endpoint is misconfigured. Verify VITE_SUPABASE_URL points cleanly to your https://<project>.supabase.co domain without /rest/v1/.';
+      }
+      if (lower.includes('failed to fetch') || lower.includes('networkerror')) {
+        console.error('[LUMINCA Auth] Network failure reaching Supabase Auth.');
+        return 'Unable to reach the cloud authentication service right now. Check your connection or continue offline in Guest Mode.';
+      }
       if (lower.includes('invalid login credentials')) {
         return 'Incorrect email or password. Please check your credentials and try again.';
       }

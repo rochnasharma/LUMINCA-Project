@@ -8,6 +8,128 @@ export interface SupabasePublicConfig {
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export interface SupabaseUrlNormalizationResult {
+  url: string;
+  wasCorrected: boolean;
+  warning?: string;
+  invalidReason?: string;
+}
+
+const SUPABASE_API_SUBPATH_REGEX =
+  /\/(?:rest|auth|storage|realtime|functions|graphql)\/v\d+(?:\/.*)?$/i;
+
+const loggedConfigDiagnostics = new Set<string>();
+
+function logSupabaseConfigOnce(
+  level: 'warn' | 'error',
+  key: string,
+  message: string,
+): void {
+  if (loggedConfigDiagnostics.has(key)) return;
+  loggedConfigDiagnostics.add(key);
+  if (level === 'error') {
+    console.error(message);
+  } else {
+    console.warn(message);
+  }
+}
+
+/**
+ * Strips quotes, query strings, hashes, trailing slashes, and accidental
+ * Supabase API service paths (such as `/rest/v1/` or `/auth/v1`) from
+ * `VITE_SUPABASE_URL` so `@supabase/supabase-js` always builds valid endpoints.
+ */
+export function normalizeSupabaseProjectUrl(
+  rawInput: string | undefined | null,
+): SupabaseUrlNormalizationResult {
+  const cleaned = (rawInput ?? '')
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
+    .trim();
+
+  if (!cleaned) {
+    return {
+      url: '',
+      wasCorrected: false,
+      invalidReason: 'Missing Supabase URL.',
+    };
+  }
+
+  const lower = cleaned.toLowerCase();
+  if (
+    lower === 'undefined' ||
+    lower === 'null' ||
+    cleaned.includes('your-project-id.supabase.co')
+  ) {
+    return {
+      url: '',
+      wasCorrected: false,
+      invalidReason:
+        lower === 'undefined' || lower === 'null'
+          ? `Supabase URL resolved to invalid literal "${cleaned}".`
+          : 'Supabase URL still uses the placeholder example domain.',
+    };
+  }
+
+  if (!/^https?:\/\//i.test(cleaned)) {
+    return {
+      url: '',
+      wasCorrected: false,
+      invalidReason:
+        'Supabase URL must start with "https://" (or "http://" for local development).',
+    };
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(cleaned);
+  } catch {
+    return {
+      url: '',
+      wasCorrected: false,
+      invalidReason: 'Supabase URL could not be parsed as a valid URL.',
+    };
+  }
+
+  if (!parsed.hostname) {
+    return {
+      url: '',
+      wasCorrected: false,
+      invalidReason: 'Supabase URL is missing a hostname.',
+    };
+  }
+
+  const isHostedSupabase =
+    parsed.hostname.endsWith('.supabase.co') ||
+    parsed.hostname.endsWith('.supabase.in') ||
+    parsed.hostname.endsWith('.supabase.red');
+
+  let normalizedPath = parsed.pathname.replace(/\/+$/, '');
+  const hadApiSubpath = SUPABASE_API_SUBPATH_REGEX.test(normalizedPath);
+  if (hadApiSubpath) {
+    normalizedPath = normalizedPath.replace(SUPABASE_API_SUBPATH_REGEX, '');
+  }
+  if (isHostedSupabase && normalizedPath && normalizedPath !== '/') {
+    normalizedPath = '';
+  }
+
+  const normalizedUrl = `${parsed.origin}${normalizedPath}`.replace(/\/+$/, '');
+  const hadQueryOrHash = Boolean(parsed.search || parsed.hash);
+  const wasCorrected =
+    normalizedUrl !== cleaned.replace(/\/+$/, '') || hadApiSubpath || hadQueryOrHash;
+
+  return {
+    url: normalizedUrl,
+    wasCorrected,
+    warning:
+      hadApiSubpath || (isHostedSupabase && parsed.pathname !== '/')
+        ? `Normalized VITE_SUPABASE_URL (${parsed.origin}) by removing extra path "${parsed.pathname}". Set VITE_SUPABASE_URL to "${parsed.origin}" in .env.local and Vercel.`
+        : hadQueryOrHash
+          ? `Stripped query/hash parameters from VITE_SUPABASE_URL (${parsed.origin}).`
+          : undefined,
+  };
+}
+
 export function getSupabaseConfig(
   override?: Partial<SupabasePublicConfig>,
 ): SupabasePublicConfig {
@@ -31,10 +153,29 @@ export function getSupabaseConfig(
     metaEnv.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
     metaEnv.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
     ''
-  ).trim();
+  )
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '');
+
+  const normalized = normalizeSupabaseProjectUrl(rawUrl);
+
+  if (normalized.warning && !override?.url) {
+    logSupabaseConfigOnce(
+      'warn',
+      `norm:${normalized.url}`,
+      `[LUMINCA Supabase] ${normalized.warning}`,
+    );
+  }
+  if (rawUrl && normalized.invalidReason && !override?.url) {
+    logSupabaseConfigOnce(
+      'error',
+      `invalid:${normalized.invalidReason}`,
+      `[LUMINCA Supabase] Invalid VITE_SUPABASE_URL configuration: ${normalized.invalidReason}`,
+    );
+  }
 
   return {
-    url: rawUrl.replace(/\/+$/, ''),
+    url: normalized.url,
     anonKey: rawAnon,
   };
 }
@@ -45,9 +186,10 @@ export function isSupabaseConfigured(
   const { url, anonKey } = getSupabaseConfig(override);
   if (!url || !anonKey) return false;
   if (
-    url.includes('your-project-id.supabase.co') ||
     anonKey.includes('your-public-anon-key') ||
-    anonKey.includes('your-publishable-or-anon-key')
+    anonKey.includes('your-publishable-or-anon-key') ||
+    anonKey.toLowerCase() === 'undefined' ||
+    anonKey.toLowerCase() === 'null'
   ) {
     return false;
   }
@@ -112,7 +254,57 @@ export function getSupabaseClient(
       detectSessionInUrl: typeof window !== 'undefined',
     },
     global: {
-      fetch: (...args) => globalThis.fetch(...args),
+      fetch: async (input, init) => {
+        const rawReqUrl =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url;
+
+        try {
+          const parsedReq = new URL(rawReqUrl);
+          if (
+            /\/(?:rest|auth|storage)\/v\d+\/(?:rest|auth|storage)\/v\d+/i.test(
+              parsedReq.pathname,
+            )
+          ) {
+            console.error(
+              `[LUMINCA Supabase] Malformed duplicated API path detected: ${parsedReq.origin}${parsedReq.pathname}`,
+            );
+          }
+        } catch {
+          console.error(
+            `[LUMINCA Supabase] Blocked invalid non-URL request target: "${String(rawReqUrl).slice(0, 120)}"`,
+          );
+          return new Response(
+            JSON.stringify({
+              message: 'Invalid Supabase API URL configuration.',
+            }),
+            {
+              status: 400,
+              headers: { 'Content-Type': 'application/json' },
+            },
+          );
+        }
+
+        const response = await globalThis.fetch(input, init);
+        if (response.status >= 400) {
+          try {
+            const safeUrl = new URL(rawReqUrl);
+            const clone = response.clone();
+            const text = await clone.text();
+            if (text.toLowerCase().includes('invalid path specified in request url')) {
+              console.error(
+                `[LUMINCA Supabase] Server returned "Invalid path specified in request URL" for ${safeUrl.origin}${safeUrl.pathname}. Verify VITE_SUPABASE_URL has no trailing path such as /rest/v1/.`,
+              );
+            }
+          } catch {
+            // Do not disrupt response handling if body inspection fails
+          }
+        }
+        return response;
+      },
     },
   });
   cachedClientKey = cacheKey;
