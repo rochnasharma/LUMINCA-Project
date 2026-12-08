@@ -108,21 +108,37 @@ test('Sidebar footer prevents Settings gear clipping and replaces dot row with c
   assert.ok(switcher.includes('Dark Workspace'));
   assert.ok(switcher.includes('Soft Cream'));
   assert.ok(switcher.includes('Powder Blue'));
-  assert.ok(switcher.includes('Lavender'));
+  assert.ok(switcher.includes('Classical White'));
   assert.ok(switcher.includes('Baby Pink'));
 
-  // Distinct per-theme visual & animation personalities are defined in src/index.css
+  // Distinct per-theme visual & animation personalities and animated worlds are defined
   for (const keyframe of [
     'lumincaViewDark',
     'lumincaViewCream',
     'lumincaViewBlue',
     'lumincaViewLavender',
     'lumincaViewPink',
+    'lumincaSunraySweep',
+    'lumincaCloudDrift',
+    'lumincaBlushOrb',
+    'lumincaPalaceRays',
+    'lumincaDustMote',
+    'lumincaTwinkle',
+    'lumincaBackdropEnter',
   ]) {
     assert.ok(css.includes(keyframe), `Missing theme animation keyframe ${keyframe}`);
   }
   assert.ok(css.includes('--theme-ease:'));
   assert.ok(css.includes('--workspace-bg-image:'));
   assert.ok(css.includes("html[data-theme-switching='true']"));
+
+  const backdrop = readRel('src/components/intro/GlassSpheresBackdrop.tsx');
+  assert.ok(backdrop.includes('SKY_CLOUDS'));
+  assert.ok(backdrop.includes('luminca-sunray'));
+  assert.ok(backdrop.includes('luminca-cloud-drift'));
+  assert.ok(backdrop.includes('luminca-blush-orb'));
+  assert.ok(backdrop.includes('luminca-palace-ray'));
+  assert.ok(backdrop.includes('luminca-dust-mote'));
+  assert.ok(backdrop.includes('leavingTheme'));
 });
 

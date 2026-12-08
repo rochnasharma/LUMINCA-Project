@@ -53,7 +53,7 @@ test('Dark and Light theme CSS blocks define --foreground, --text-primary, --tex
     'utf8',
   );
 
-  for (const theme of ['dark', 'yellow', 'pink', 'blue', 'lavender']) {
+  for (const theme of ['dark', 'yellow', 'pink', 'blue', 'white']) {
     assert.ok(
       css.includes(`data-luminca-theme='${theme}'`),
       `Missing theme block for ${theme}`,

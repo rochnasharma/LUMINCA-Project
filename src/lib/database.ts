@@ -513,7 +513,7 @@ export function mapUserSettingsRowToModel(
 ): UserSettingsRecord {
   const rawTheme = typeof row.theme === 'string' ? row.theme : DEFAULT_THEME_ID;
   const theme: ThemeId =
-    isValidThemeId(rawTheme) || rawTheme === 'white'
+    isValidThemeId(rawTheme) || rawTheme === 'lavender'
       ? normalizeThemeId(rawTheme)
       : DEFAULT_THEME_ID;
   const returningVisitMode: ReturningVisitMode =

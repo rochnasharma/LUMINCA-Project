@@ -49,7 +49,7 @@ function withMockStorage(
 test('Five aesthetic themes exist with exact approved palettes and dark preservation', () => {
   assert.deepEqual(
     THEMES.map((t) => t.id),
-    ['yellow', 'pink', 'blue', 'lavender', 'dark'],
+    ['yellow', 'pink', 'blue', 'white', 'dark'],
   );
 
   const yellow = resolveThemeDefinition('yellow');
@@ -76,33 +76,33 @@ test('Five aesthetic themes exist with exact approved palettes and dark preserva
   assert.equal(blue.preview.primaryAccent, '#4C77A6');
   assert.equal(blue.preview.text, '#1E324B');
 
-  const lavender = resolveThemeDefinition('lavender');
-  assert.equal(lavender.isDark, false);
-  assert.equal(lavender.bubbleMode, 'light');
-  assert.equal(lavender.preview.background, '#F6F3FA');
-  assert.equal(lavender.preview.secondary, '#EDE7F6');
-  assert.equal(lavender.preview.card, '#FAF7FE');
-  assert.equal(lavender.preview.primaryAccent, '#7C629E');
-  assert.equal(lavender.preview.text, '#2F253E');
-  assert.equal(lavender.dot.fill, '#C4B3DF');
+  const white = resolveThemeDefinition('white');
+  assert.equal(white.isDark, false);
+  assert.equal(white.bubbleMode, 'light');
+  assert.equal(white.preview.background, '#FAF8F4');
+  assert.equal(white.preview.secondary, '#F2EFE8');
+  assert.equal(white.preview.card, '#FFFEFA');
+  assert.equal(white.preview.primaryAccent, '#B89B5E');
+  assert.equal(white.preview.text, '#22252A');
+  assert.equal(white.dot.fill, '#FAF8F4');
 
-  // Legacy 'white' preference migrates cleanly to 'lavender'
-  assert.equal(resolveThemeDefinition('white').id, 'lavender');
+  // Legacy 'lavender' preference migrates cleanly to 'white'
+  assert.equal(resolveThemeDefinition('lavender').id, 'white');
 
   const dark = resolveThemeDefinition('dark');
   assert.equal(dark.isDark, true);
   assert.equal(dark.bubbleMode, 'dark');
-  assert.equal(dark.preview.background, '#0F1116');
-  assert.equal(dark.preview.card, '#181B23');
-  assert.equal(dark.preview.primaryAccent, '#D6B884');
-  assert.equal(dark.topographic.backgroundColor, '#0f1116');
+  assert.equal(dark.preview.background, '#050A18');
+  assert.equal(dark.preview.card, '#0C162E');
+  assert.equal(dark.preview.primaryAccent, '#38BDF8');
+  assert.equal(dark.topographic.backgroundColor, '#050a18');
 });
 
 test('Theme validation, localStorage persistence, and preservation of user data', () => {
   assert.equal(isValidThemeId('yellow'), true);
   assert.equal(isValidThemeId('pink'), true);
   assert.equal(isValidThemeId('blue'), true);
-  assert.equal(isValidThemeId('lavender'), true);
+  assert.equal(isValidThemeId('white'), true);
   assert.equal(isValidThemeId('dark'), true);
   assert.equal(isValidThemeId('neon'), false);
   assert.equal(isValidThemeId(null), false);
@@ -127,16 +127,16 @@ test('Theme validation, localStorage persistence, and preservation of user data'
       },
     ]);
 
-    for (const themeId of ['yellow', 'pink', 'blue', 'lavender', 'dark'] as ThemeId[]) {
+    for (const themeId of ['yellow', 'pink', 'blue', 'white', 'dark'] as ThemeId[]) {
       assert.equal(saveThemePreference(themeId), true);
       assert.equal(loadThemePreference(), themeId);
     }
 
-    // Handles JSON-quoted values & legacy 'white' defensively
-    storage.set(STORAGE_KEYS.theme, '"lavender"');
-    assert.equal(loadThemePreference(), 'lavender');
+    // Handles JSON-quoted values & legacy 'lavender' defensively
     storage.set(STORAGE_KEYS.theme, '"white"');
-    assert.equal(loadThemePreference(), 'lavender');
+    assert.equal(loadThemePreference(), 'white');
+    storage.set(STORAGE_KEYS.theme, '"lavender"');
+    assert.equal(loadThemePreference(), 'white');
 
     // Study data remains untouched across repeated theme switching
     assert.equal(loadSubjects().length, 1);
@@ -160,7 +160,7 @@ test('applyThemeToDocument updates root attributes, colorScheme, and dark class 
     },
   } as unknown as Document;
 
-  for (const themeId of ['yellow', 'pink', 'blue', 'lavender', 'dark'] as ThemeId[]) {
+  for (const themeId of ['yellow', 'pink', 'blue', 'white', 'dark'] as ThemeId[]) {
     applyThemeToDocument(themeId, mockDoc);
     assert.equal(mockDoc.documentElement.dataset.lumincaTheme, themeId);
     const expectDark = themeId === 'dark';

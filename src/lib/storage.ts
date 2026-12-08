@@ -717,7 +717,7 @@ export function loadThemePreference(): ThemeId {
     const raw = window.localStorage.getItem(STORAGE_KEYS.theme);
     if (!raw) return DEFAULT_THEME_ID;
     const cleaned = raw.trim().replace(/^"|"$/g, '');
-    return isValidThemeId(cleaned) || cleaned === 'white'
+    return isValidThemeId(cleaned) || cleaned === 'lavender'
       ? normalizeThemeId(cleaned)
       : DEFAULT_THEME_ID;
   } catch {
