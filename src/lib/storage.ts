@@ -26,6 +26,10 @@ import type {
   StudyGoalStatus,
   StudySessionKind,
   StudySessionRecord,
+  StudyTimerMode,
+  StudyTimerPhase,
+  StudyTimerRuntimeState,
+  StudyTimerStatus,
   Subject,
   TaskTimerStatus,
   TaskType,
@@ -34,10 +38,15 @@ import type {
   UnscheduledTask,
 } from '../types/study.ts';
 import { DEFAULT_THEME_ID, isValidThemeId } from './theme.ts';
+import {
+  createInitialStudyTimerState,
+  normalizePomodoroSettings,
+} from './timer.ts';
 
 export const STORAGE_KEYS = {
   subjects: 'luminca.v1.subjects',
   tasks: 'luminca.v1.tasks',
+  studyTimer: 'luminca.v1.studyTimer',
   plan: 'luminca.v1.plan',
   sessions: 'luminca.v1.sessions',
   assignments: 'luminca.v1.assignments',
@@ -1053,5 +1062,130 @@ export function saveCalendarEvents(
   return safeWriteJson(
     getScopedStorageKey(STORAGE_KEYS.calendarEvents, scopeUserId),
     events,
+  );
+}
+
+const VALID_TIMER_MODES: readonly StudyTimerMode[] = [
+  'countdown',
+  'pomodoro',
+  'break',
+];
+const VALID_TIMER_PHASES: readonly StudyTimerPhase[] = [
+  'study',
+  'short-break',
+  'long-break',
+];
+const VALID_TIMER_STATUSES: readonly StudyTimerStatus[] = [
+  'idle',
+  'running',
+  'paused',
+  'completed',
+];
+
+export function loadStudyTimerState(
+  scopeUserId?: string | null,
+  defaultAlarmSound?: AlarmSoundId,
+): StudyTimerRuntimeState {
+  const fallback = createInitialStudyTimerState(defaultAlarmSound);
+  const data = safeReadJson<unknown>(
+    getScopedStorageKey(STORAGE_KEYS.studyTimer, scopeUserId),
+    fallback,
+  );
+  if (!isPlainRecord(data)) {
+    return fallback;
+  }
+
+  const mode = VALID_TIMER_MODES.includes(data.mode as StudyTimerMode)
+    ? (data.mode as StudyTimerMode)
+    : fallback.mode;
+  const phase = VALID_TIMER_PHASES.includes(data.phase as StudyTimerPhase)
+    ? (data.phase as StudyTimerPhase)
+    : fallback.phase;
+  const status = VALID_TIMER_STATUSES.includes(data.status as StudyTimerStatus)
+    ? (data.status as StudyTimerStatus)
+    : fallback.status;
+
+  const durationSeconds =
+    typeof data.durationSeconds === 'number' &&
+    Number.isFinite(data.durationSeconds) &&
+    data.durationSeconds > 0
+      ? Math.round(data.durationSeconds)
+      : fallback.durationSeconds;
+
+  const remainingSeconds =
+    typeof data.remainingSeconds === 'number' &&
+    Number.isFinite(data.remainingSeconds) &&
+    data.remainingSeconds >= 0
+      ? Math.min(durationSeconds, Math.round(data.remainingSeconds))
+      : durationSeconds;
+
+  const alarmSound = VALID_ALARM_SOUNDS.includes(
+    data.alarmSound as AlarmSoundId,
+  )
+    ? (data.alarmSound as AlarmSoundId)
+    : fallback.alarmSound;
+
+  const pomodoroSettings = isPlainRecord(data.pomodoroSettings)
+    ? normalizePomodoroSettings(data.pomodoroSettings)
+    : fallback.pomodoroSettings;
+
+  return {
+    mode,
+    phase,
+    status,
+    durationSeconds,
+    remainingSeconds,
+    startedAt:
+      typeof data.startedAt === 'number' && Number.isFinite(data.startedAt)
+        ? data.startedAt
+        : null,
+    completedAt:
+      typeof data.completedAt === 'string' ? data.completedAt : null,
+    completedDurationSeconds:
+      typeof data.completedDurationSeconds === 'number' &&
+      Number.isFinite(data.completedDurationSeconds) &&
+      data.completedDurationSeconds >= 0
+        ? Math.round(data.completedDurationSeconds)
+        : 0,
+    linkedTaskId:
+      typeof data.linkedTaskId === 'string' && data.linkedTaskId.trim()
+        ? data.linkedTaskId
+        : null,
+    alarmSound,
+    pomodoroCompletedSessions:
+      typeof data.pomodoroCompletedSessions === 'number' &&
+      Number.isFinite(data.pomodoroCompletedSessions) &&
+      data.pomodoroCompletedSessions >= 0
+        ? Math.floor(data.pomodoroCompletedSessions)
+        : 0,
+    pomodoroSettings,
+    customHours:
+      typeof data.customHours === 'number' &&
+      Number.isFinite(data.customHours) &&
+      data.customHours >= 0
+        ? Math.min(12, Math.floor(data.customHours))
+        : 0,
+    customMinutes:
+      typeof data.customMinutes === 'number' &&
+      Number.isFinite(data.customMinutes) &&
+      data.customMinutes >= 0
+        ? Math.min(59, Math.floor(data.customMinutes))
+        : 25,
+    customBreakMinutes:
+      typeof data.customBreakMinutes === 'number' &&
+      Number.isFinite(data.customBreakMinutes) &&
+      data.customBreakMinutes >= 1
+        ? Math.min(90, Math.floor(data.customBreakMinutes))
+        : 5,
+  };
+}
+
+export function saveStudyTimerState(
+  state: StudyTimerRuntimeState,
+  scopeUserId?: string | null,
+): boolean {
+  return safeWriteJson(
+    getScopedStorageKey(STORAGE_KEYS.studyTimer, scopeUserId),
+    state,
   );
 }

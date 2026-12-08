@@ -11,6 +11,7 @@ import {
   GraduationCap,
   ListOrdered,
   Plus,
+  Timer,
   X,
 } from 'lucide-react';
 import {
@@ -454,6 +455,16 @@ export function DashboardView({
                   </kbd>
                 </Button>
               )}
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onNavigate('timer')}
+                className="h-9 rounded-xl border-border bg-card px-3.5 text-xs font-medium text-foreground hover:bg-accent"
+              >
+                <Timer className="size-3.5 text-primary" />
+                Open Study Timer
+              </Button>
 
               <Button
                 type="button"

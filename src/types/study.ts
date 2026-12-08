@@ -22,6 +22,7 @@ export type AppView =
   | 'dashboard'
   | 'subjects'
   | 'tasks'
+  | 'timer'
   | 'plan'
   | 'calendar'
   | 'exams'
@@ -341,6 +342,7 @@ export interface AuthWorkspaceSnapshot {
   goals: StudyGoal[];
   theme?: ThemeId;
   soundPrefs?: SoundPreference;
+  studyTimer?: StudyTimerRuntimeState;
   updatedAt: string;
 }
 
@@ -392,4 +394,35 @@ export interface SoundPreference {
   alarmEnabled?: boolean;
   alarmSound?: AlarmSoundId;
   alarmVolume?: number;
+}
+
+export type StudyTimerMode = 'countdown' | 'pomodoro' | 'break';
+
+export type StudyTimerPhase = 'study' | 'short-break' | 'long-break';
+
+export type StudyTimerStatus = 'idle' | 'running' | 'paused' | 'completed';
+
+export interface PomodoroSettings {
+  studyMinutes: number;
+  shortBreakMinutes: number;
+  longBreakMinutes: number;
+  sessionsBeforeLongBreak: number;
+}
+
+export interface StudyTimerRuntimeState {
+  mode: StudyTimerMode;
+  phase: StudyTimerPhase;
+  status: StudyTimerStatus;
+  durationSeconds: number;
+  remainingSeconds: number;
+  startedAt: number | null;
+  completedAt: string | null;
+  completedDurationSeconds: number;
+  linkedTaskId: string | null;
+  alarmSound: AlarmSoundId;
+  pomodoroCompletedSessions: number;
+  pomodoroSettings: PomodoroSettings;
+  customHours: number;
+  customMinutes: number;
+  customBreakMinutes: number;
 }

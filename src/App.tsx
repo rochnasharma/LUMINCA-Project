@@ -30,6 +30,7 @@ import { RewardsView } from '@/components/views/RewardsView';
 import { SignInView } from '@/components/views/SignInView';
 import { SubjectsView } from '@/components/views/SubjectsView';
 import { TasksView } from '@/components/views/TasksView';
+import { TimerView } from '@/components/views/TimerView';
 import {
   triggerUiSound,
   useGlobalButtonClickSound,
@@ -105,6 +106,7 @@ import {
   loadSoundPreference,
   loadStudyGoals,
   loadStudySessions,
+  loadStudyTimerState,
   loadSubjects,
   loadTasks,
   loadThemePreference,
@@ -125,6 +127,7 @@ import {
   saveSoundPreference,
   saveStudyGoals,
   saveStudySessions,
+  saveStudyTimerState,
   saveSubjects,
   saveTasks,
   saveThemePreference,
@@ -132,6 +135,20 @@ import {
 import { computeExamNotifications } from '@/lib/exams';
 import { applyThemeToDocument } from '@/lib/theme';
 import { recordTopicRevision, toggleTopicCompleted } from '@/lib/subjects';
+import {
+  computeStudyHistoryStats,
+  dispatchTimerBrowserNotification,
+  pauseStudyTimer,
+  reconcileStudyTimerCompletion,
+  resetStudyTimer,
+  selectStudyDurationMinutes,
+  startBreakSession,
+  startNextStudyFromCompletion,
+  startOrResumeStudyTimer,
+  stopStudyTimer,
+  switchStudyTimerMode,
+  updatePomodoroConfig,
+} from '@/lib/timer';
 import {
   getTodayIsoDate,
   pauseTaskTimer,
@@ -147,6 +164,7 @@ import type {
   AcademicSemesterRecord,
   AcademicSubjectRecord,
   AcademicTask,
+  AlarmSoundId,
   AppView,
   AssignmentRecord,
   AuthSession,
@@ -159,6 +177,7 @@ import type {
   GradingScaleRecord,
   ImportanceLevel,
   IntroPreference,
+  PomodoroSettings,
   ReturningVisitMode,
   RevisionTaskRecord,
   RewardsState,
@@ -167,6 +186,8 @@ import type {
   StudyGoalStatus,
   StudySessionKind,
   StudySessionRecord,
+  StudyTimerMode,
+  StudyTimerRuntimeState,
   Subject,
   ThemeId,
   UserProfile,
@@ -184,6 +205,7 @@ const VIEW_ORDER: readonly AppView[] = [
   'dashboard',
   'subjects',
   'tasks',
+  'timer',
   'plan',
   'calendar',
   'exams',
@@ -191,6 +213,8 @@ const VIEW_ORDER: readonly AppView[] = [
   'rewards',
   'analytics',
 ];
+
+const STUDY_TIMER_ALARM_ID = 'study-timer-main';
 
 function createRecordId(prefix: string): string {
   if (
@@ -310,12 +334,17 @@ export function App() {
   const [timerNowMs, setTimerNowMs] = useState(() => Date.now());
   const [completedTimerQueue, setCompletedTimerQueue] = useState<string[]>([]);
   const [ringingTaskId, setRingingTaskId] = useState<string | null>(null);
+  const [studyTimer, setStudyTimer] = useState<StudyTimerRuntimeState>(() =>
+    loadStudyTimerState(activeScopeUserId, loadSoundPreference().alarmSound),
+  );
+  const [studyAlarmBlocked, setStudyAlarmBlocked] = useState(false);
   const [syncingTasks, setSyncingTasks] = useState(false);
   const [completedUndoToast, setCompletedUndoToast] = useState<{
     taskId: string;
     taskTitle: string;
   } | null>(null);
   const handledCompletionKeysRef = useRef<Set<string>>(new Set());
+  const handledStudyCompletionRef = useRef<string | null>(null);
   const soundPrefsRef = useRef(soundPrefs);
   soundPrefsRef.current = soundPrefs;
   const orbTimersRef = useRef<number[]>([]);
@@ -504,6 +533,11 @@ export function App() {
     setGoals(nextGoals);
     saveStudyGoals(nextGoals, scopeUserId);
 
+    if (ws.studyTimer) {
+      setStudyTimer(ws.studyTimer);
+      saveStudyTimerState(ws.studyTimer, scopeUserId);
+    }
+
     if (ws.theme) {
       applyThemeToDocument(ws.theme);
       setTheme(ws.theme);
@@ -530,6 +564,10 @@ export function App() {
     const scopedAcadPrefs = loadAcademicPreferences(scopeUserId);
     const scopedRewards = loadRewardsState(scopeUserId);
     const scopedGoals = loadStudyGoals(scopeUserId);
+    const scopedStudyTimer = loadStudyTimerState(
+      scopeUserId,
+      loadSoundPreference().alarmSound,
+    );
     const scopedNotifications = loadNotificationEnabled(scopeUserId);
 
     skipNextCloudSyncRef.current = true;
@@ -548,6 +586,7 @@ export function App() {
     setAcademicPrefs(scopedAcadPrefs);
     setRewards(scopedRewards);
     setGoals(scopedGoals);
+    setStudyTimer(scopedStudyTimer);
     setNotificationEnabled(scopedNotifications);
   }
 
@@ -715,6 +754,10 @@ export function App() {
           : (baseWs?.rewards ?? loadRewardsState(session.user.id)),
         goals: baseWs?.goals ?? loadStudyGoals(session.user.id),
         theme: dbRes.settings?.theme ?? baseWs?.theme,
+        soundPrefs: baseWs?.soundPrefs,
+        studyTimer:
+          baseWs?.studyTimer ??
+          loadStudyTimerState(session.user.id, loadSoundPreference().alarmSound),
         updatedAt: baseWs?.updatedAt ?? new Date().toISOString(),
       };
       applyWorkspaceSnapshotToScope(mergedRemote, session.user.id);
@@ -851,6 +894,7 @@ export function App() {
       goals,
       theme,
       soundPrefs,
+      studyTimer,
       updatedAt: new Date().toISOString(),
     };
     const nextSignature = buildWorkspaceSignature(currentSnapshot);
@@ -895,6 +939,7 @@ export function App() {
     goals,
     theme,
     soundPrefs,
+    studyTimer,
   ]);
 
   useEffect(() => clearOrbTimers, [clearOrbTimers]);
@@ -1506,6 +1551,20 @@ export function App() {
     () => tasks.some((t) => Boolean(t.timerEnabled) && t.timerStatus === 'running'),
     [tasks],
   );
+  const hasRunningStudyTimer = studyTimer.status === 'running';
+
+  const tasksRef = useRef(tasks);
+  tasksRef.current = tasks;
+  const subjectsRef = useRef(subjects);
+  subjectsRef.current = subjects;
+  const studyTimerRef = useRef(studyTimer);
+  studyTimerRef.current = studyTimer;
+  const studyTimeSpentByTaskId = useMemo(
+    () => computeStudyHistoryStats(sessions, tasks).timeSpentByTaskId,
+    [sessions, tasks],
+  );
+  const logStudySessionRef = useRef(handleLogStudySession);
+  logStudySessionRef.current = handleLogStudySession;
 
   useEffect(() => {
     function tick() {
@@ -1548,15 +1607,210 @@ export function App() {
 
         return reconciled.tasks;
       });
+
+      const currentStudy = studyTimerRef.current;
+      const studyRes = reconcileStudyTimerCompletion(currentStudy, now);
+      if (studyRes.completion) {
+        const comp = studyRes.completion;
+        setStudyTimer(studyRes.nextState);
+        saveStudyTimerState(studyRes.nextState, activeScopeUserId);
+
+        if (handledStudyCompletionRef.current !== comp.completedAtIso) {
+          handledStudyCompletionRef.current = comp.completedAtIso;
+          const prefs = soundPrefsRef.current;
+          const alarmId = resolveAlarmSound(
+            studyRes.nextState.alarmSound ?? prefs.alarmSound,
+          );
+          void playTaskAlarm(alarmId, prefs, STUDY_TIMER_ALARM_ID).then(
+            (playRes) => {
+              setStudyAlarmBlocked(
+                playRes.status === 'blocked' ||
+                  playRes.status === 'unsupported',
+              );
+            },
+          );
+
+          const linkedTask = comp.linkedTaskId
+            ? tasksRef.current.find((t) => t.id === comp.linkedTaskId)
+            : null;
+          dispatchTimerBrowserNotification(
+            comp.phase === 'study'
+              ? 'Study session completed!'
+              : 'Break completed!',
+            linkedTask
+              ? `Completed ${comp.completedMinutes} min on "${linkedTask.title}".`
+              : `Completed ${comp.completedMinutes} minute session.`,
+          );
+
+          if (comp.shouldLogStudySession) {
+            const subjectId =
+              linkedTask?.subjectId || subjectsRef.current[0]?.id || 'general';
+            const sessionTitle = linkedTask
+              ? linkedTask.title
+              : studyRes.nextState.mode === 'pomodoro'
+                ? `Pomodoro Session (${comp.completedMinutes}m)`
+                : `Focus Study Session (${comp.completedMinutes}m)`;
+
+            logStudySessionRef.current({
+              subjectId,
+              taskId: comp.linkedTaskId,
+              title: sessionTitle,
+              minutes: comp.completedMinutes,
+              kind: 'study',
+              dateIso: comp.completedAtIso.slice(0, 10),
+              completed: true,
+              markTaskDone: false,
+            });
+          }
+        }
+      }
     }
 
     tick();
-    if (!hasRunningTaskTimer) {
+    if (!hasRunningTaskTimer && !hasRunningStudyTimer) {
       return;
     }
     const intervalId = window.setInterval(tick, 250);
     return () => window.clearInterval(intervalId);
-  }, [hasRunningTaskTimer, activeScopeUserId]);
+  }, [hasRunningTaskTimer, hasRunningStudyTimer, activeScopeUserId]);
+
+  function commitStudyTimer(next: StudyTimerRuntimeState) {
+    setStudyTimer(next);
+    recordPersistenceResult(saveStudyTimerState(next, activeScopeUserId));
+  }
+
+  function pauseAnyRunningTaskTimers(now = Date.now()) {
+    setTasks((prevTasks) => {
+      let changed = false;
+      let next = prevTasks;
+      for (const item of prevTasks) {
+        if (item.timerEnabled && item.timerStatus === 'running') {
+          next = pauseTaskTimer(next, item.id, now);
+          changed = true;
+        }
+      }
+      if (changed) {
+        saveTasks(next, activeScopeUserId);
+      }
+      return next;
+    });
+  }
+
+  function handleStudyStartOrResume() {
+    stopTaskAlarm();
+    setStudyAlarmBlocked(false);
+    const now = Date.now();
+    setTimerNowMs(now);
+    pauseAnyRunningTaskTimers(now);
+    commitStudyTimer(startOrResumeStudyTimer(studyTimer, now));
+  }
+
+  function handleStudyPause() {
+    const now = Date.now();
+    setTimerNowMs(now);
+    commitStudyTimer(pauseStudyTimer(studyTimer, now));
+  }
+
+  function handleStudyReset() {
+    stopTaskAlarm();
+    setStudyAlarmBlocked(false);
+    commitStudyTimer(resetStudyTimer(studyTimer));
+  }
+
+  function handleStudyStop() {
+    stopTaskAlarm();
+    setStudyAlarmBlocked(false);
+    commitStudyTimer(stopStudyTimer(studyTimer));
+  }
+
+  function handleStudySelectPreset(minutes: number) {
+    stopTaskAlarm();
+    setStudyAlarmBlocked(false);
+    commitStudyTimer(selectStudyDurationMinutes(studyTimer, minutes));
+  }
+
+  function handleStudyApplyCustom(nextState: StudyTimerRuntimeState) {
+    stopTaskAlarm();
+    setStudyAlarmBlocked(false);
+    commitStudyTimer(nextState);
+  }
+
+  function handleStudySwitchMode(mode: StudyTimerMode) {
+    stopTaskAlarm();
+    setStudyAlarmBlocked(false);
+    commitStudyTimer(switchStudyTimerMode(studyTimer, mode));
+  }
+
+  function handleStudyUpdatePomodoro(partial: Partial<PomodoroSettings>) {
+    commitStudyTimer(updatePomodoroConfig(studyTimer, partial));
+  }
+
+  function handleStudySelectTask(taskId: string | null) {
+    commitStudyTimer({
+      ...studyTimer,
+      linkedTaskId: taskId,
+    });
+  }
+
+  function handleStudySelectAlarmSound(alarmId: AlarmSoundId) {
+    commitStudyTimer({
+      ...studyTimer,
+      alarmSound: alarmId,
+    });
+  }
+
+  function handleStudyStartBreak(breakMinutes: number) {
+    stopTaskAlarm();
+    setStudyAlarmBlocked(false);
+    const now = Date.now();
+    setTimerNowMs(now);
+    pauseAnyRunningTaskTimers(now);
+    const preservePomo = studyTimer.mode === 'pomodoro';
+    commitStudyTimer(startBreakSession(studyTimer, breakMinutes, now, preservePomo));
+  }
+
+  function handleStudyStartAgain() {
+    stopTaskAlarm();
+    setStudyAlarmBlocked(false);
+    const now = Date.now();
+    setTimerNowMs(now);
+    pauseAnyRunningTaskTimers(now);
+    commitStudyTimer(startNextStudyFromCompletion(studyTimer, now));
+  }
+
+  function handleRetryBlockedStudyAlarm() {
+    const prefs = soundPrefsRef.current;
+    const alarmId = resolveAlarmSound(studyTimer.alarmSound ?? prefs.alarmSound);
+    void playTaskAlarm(alarmId, prefs, STUDY_TIMER_ALARM_ID).then((res) => {
+      setStudyAlarmBlocked(res.status === 'blocked' || res.status === 'unsupported');
+    });
+  }
+
+  function handleFocusTaskInStudyTimer(taskId: string) {
+    const task = tasks.find((t) => t.id === taskId);
+    if (!task) return;
+    stopTaskAlarm();
+    setStudyAlarmBlocked(false);
+    const now = Date.now();
+    setTimerNowMs(now);
+    pauseAnyRunningTaskTimers(now);
+    const mins = task.timerDurationSeconds
+      ? Math.max(1, Math.round(task.timerDurationSeconds / 60))
+      : Math.max(1, Math.min(720, Math.round(task.estimatedMinutes || 25)));
+    const prepared = selectStudyDurationMinutes(
+      {
+        ...studyTimer,
+        mode: 'countdown',
+        linkedTaskId: task.id,
+        alarmSound: resolveAlarmSound(
+          task.timerAlarmSound ?? soundPrefs.alarmSound,
+        ),
+      },
+      mins,
+    );
+    commitStudyTimer(startOrResumeStudyTimer(prepared, now));
+    handleNavigate('timer');
+  }
 
   function handleStartOrResumeTimer(taskId: string) {
     if (ringingTaskId === taskId) {
@@ -1565,6 +1819,9 @@ export function App() {
     setCompletedTimerQueue((prev) => prev.filter((id) => id !== taskId));
     const now = Date.now();
     setTimerNowMs(now);
+    if (studyTimer.status === 'running') {
+      commitStudyTimer(pauseStudyTimer(studyTimer, now));
+    }
     const nextTasks = startOrResumeTaskTimer(tasks, taskId, now);
     setTasks(nextTasks);
     recordPersistenceResult(saveTasks(nextTasks, activeScopeUserId));
@@ -2333,7 +2590,37 @@ export function App() {
                 onResetTimer={handleResetTimer}
                 onRestartTimer={handleRestartTimer}
                 onStopAlarm={handleStopTimerAlarm}
+                onFocusInStudyTimer={handleFocusTaskInStudyTimer}
+                timeSpentByTaskId={studyTimeSpentByTaskId}
                 syncingTasks={syncingTasks}
+              />
+            )}
+            {activeView === 'timer' && (
+              <TimerView
+                timerState={studyTimer}
+                nowMs={timerNowMs}
+                tasks={tasks}
+                subjects={subjects}
+                sessions={sessions}
+                soundPrefs={soundPrefs}
+                alarmRinging={ringingTaskId === STUDY_TIMER_ALARM_ID}
+                alarmBlocked={studyAlarmBlocked}
+                onUpdateSoundPrefs={handleUpdateSoundPrefs}
+                onStartOrResume={handleStudyStartOrResume}
+                onPause={handleStudyPause}
+                onReset={handleStudyReset}
+                onStop={handleStudyStop}
+                onSelectPresetMinutes={handleStudySelectPreset}
+                onApplyCustomDuration={handleStudyApplyCustom}
+                onSwitchMode={handleStudySwitchMode}
+                onUpdatePomodoro={handleStudyUpdatePomodoro}
+                onSelectTask={handleStudySelectTask}
+                onSelectAlarmSound={handleStudySelectAlarmSound}
+                onStartBreak={handleStudyStartBreak}
+                onStartAgain={handleStudyStartAgain}
+                onStopAlarm={handleStopTimerAlarm}
+                onRetryBlockedAlarm={handleRetryBlockedStudyAlarm}
+                onNavigate={handleNavigate}
               />
             )}
             {activeView === 'plan' && (
@@ -2491,8 +2778,86 @@ export function App() {
         </div>
       )}
 
-      {entryStage === 'app' && activeView !== 'tasks' && (
-        <FloatingTaskTimerPill
+      {entryStage === 'app' && activeView !== 'timer' && studyTimer.status === 'completed' && (
+        <div
+          role="status"
+          className="luminca-glass-card luminca-reveal fixed right-4 bottom-20 z-50 flex max-w-sm flex-col gap-2 rounded-2xl border border-[var(--tone-success-border)] bg-popover/95 p-3.5 text-xs shadow-2xl backdrop-blur-xl lg:bottom-6"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-foreground">
+              {studyTimer.phase === 'study'
+                ? 'Study session completed!'
+                : 'Break completed!'}
+            </span>
+            <button
+              type="button"
+              onClick={handleStudyReset}
+              aria-label="Dismiss timer notification"
+              className="rounded p-1 text-muted-foreground hover:text-foreground"
+            >
+              <X className="size-3.5" />
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {ringingTaskId === STUDY_TIMER_ALARM_ID && (
+              <button
+                type="button"
+                data-sound-effect="false"
+                onClick={handleStopTimerAlarm}
+                className="h-7 cursor-pointer rounded-lg border border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] px-2.5 text-[11px] font-semibold text-[var(--tone-danger-text)]"
+              >
+                Stop Alarm
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => handleNavigate('timer')}
+              className="h-7 cursor-pointer rounded-lg bg-[var(--cta-bg)] px-2.5 text-[11px] font-semibold text-[var(--cta-fg)]"
+            >
+              Open Timer
+            </button>
+          </div>
+        </div>
+      )}
+
+      {entryStage === 'app' &&
+        activeView !== 'timer' &&
+        (studyTimer.status === 'running' || studyTimer.status === 'paused') && (
+          <FloatingTaskTimerPill
+            task={{
+              id: STUDY_TIMER_ALARM_ID,
+              title: studyTimer.linkedTaskId
+                ? (tasks.find((t) => t.id === studyTimer.linkedTaskId)?.title ??
+                  'Study Timer')
+                : studyTimer.phase === 'study'
+                  ? 'Study Timer'
+                  : 'Break Timer',
+              subjectId: subjects[0]?.id ?? 'general',
+              type: 'Study Task',
+              dueDate: getTodayIsoDate(),
+              estimatedMinutes: Math.max(
+                1,
+                Math.round(studyTimer.durationSeconds / 60),
+              ),
+              importance: 'Medium',
+              timerEnabled: true,
+              timerDurationSeconds: studyTimer.durationSeconds,
+              timerRemainingSeconds: studyTimer.remainingSeconds,
+              timerStatus: studyTimer.status,
+              timerStartedAt: studyTimer.startedAt,
+            }}
+            nowMs={timerNowMs}
+            onPause={handleStudyPause}
+            onResume={handleStudyStartOrResume}
+            onOpenTasks={() => handleNavigate('timer')}
+          />
+        )}
+
+      {entryStage === 'app' &&
+        activeView !== 'tasks' &&
+        studyTimer.status !== 'running' &&
+        studyTimer.status !== 'paused' && (
+          <FloatingTaskTimerPill
           task={
             tasks.find(
               (t) => Boolean(t.timerEnabled) && t.timerStatus === 'running',

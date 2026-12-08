@@ -12,6 +12,7 @@ import {
   LogIn,
   LogOut,
   Settings,
+  Timer,
   Trophy,
   UserCheck,
 } from 'lucide-react';
@@ -51,6 +52,13 @@ const NAV_ITEMS: NavItem[] = [
     shortLabel: 'Tasks',
     group: 'Workspace',
     icon: ClipboardList,
+  },
+  {
+    id: 'timer',
+    label: 'Timer',
+    shortLabel: 'Timer',
+    group: 'Workspace',
+    icon: Timer,
   },
   {
     id: 'plan',

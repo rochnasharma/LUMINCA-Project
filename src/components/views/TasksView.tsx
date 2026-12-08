@@ -18,6 +18,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Timer,
   Trash2,
 } from 'lucide-react';
 import { TaskFormModal } from '@/components/tasks/TaskFormModal';
@@ -81,6 +82,8 @@ interface TasksViewProps {
   onResetTimer?: (taskId: string) => void;
   onRestartTimer?: (taskId: string) => void;
   onStopAlarm?: () => void;
+  onFocusInStudyTimer?: (taskId: string) => void;
+  timeSpentByTaskId?: ReadonlyMap<string, number>;
   syncingTasks?: boolean;
 }
 
@@ -168,6 +171,8 @@ export function TasksView({
   onResetTimer,
   onRestartTimer,
   onStopAlarm,
+  onFocusInStudyTimer,
+  timeSpentByTaskId,
   syncingTasks = false,
 }: TasksViewProps) {
   const todayIso = getTodayIsoDate();
@@ -498,6 +503,16 @@ export function TasksView({
                     <span>{task.estimatedMinutes} min</span>
                   </span>
 
+                  {(timeSpentByTaskId?.get(task.id) ?? 0) > 0 && (
+                    <Badge
+                      variant="outline"
+                      className="gap-1 border-[var(--tone-success-border)] bg-[var(--tone-success-bg)]/60 font-mono text-[11px] font-medium text-[var(--tone-success-text)] tabular-nums"
+                    >
+                      <Timer className="size-3" />
+                      <span>{timeSpentByTaskId!.get(task.id)}m focused</span>
+                    </Badge>
+                  )}
+
                   {task.category && (
                     <Badge
                       variant="outline"
@@ -540,6 +555,19 @@ export function TasksView({
                 </div>
               ) : (
                 <>
+                  {onFocusInStudyTimer && !task.completed && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      title="Open in Study Timer"
+                      onClick={() => onFocusInStudyTimer(task.id)}
+                      className="h-9 border-[var(--tone-info-border)] bg-[var(--tone-info-bg)]/65 px-2.5 text-[var(--tone-info-text)] hover:bg-[var(--tone-info-bg)]"
+                    >
+                      <Timer className="size-3.5" />
+                      <span>Focus Timer</span>
+                    </Button>
+                  )}
                   {onPostponeTask && !task.completed && (
                     <Button
                       type="button"
