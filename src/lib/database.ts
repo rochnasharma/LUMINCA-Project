@@ -36,7 +36,11 @@ import {
   getSupabaseClient,
   type SupabasePublicConfig,
 } from './supabase.ts';
-import { DEFAULT_THEME_ID, isValidThemeId } from './theme.ts';
+import {
+  DEFAULT_THEME_ID,
+  isValidThemeId,
+  normalizeThemeId,
+} from './theme.ts';
 
 export interface CompleteUserDatabaseResult {
   ok: boolean;
@@ -508,7 +512,10 @@ export function mapUserSettingsRowToModel(
   row: Record<string, unknown>,
 ): UserSettingsRecord {
   const rawTheme = typeof row.theme === 'string' ? row.theme : DEFAULT_THEME_ID;
-  const theme: ThemeId = isValidThemeId(rawTheme) ? rawTheme : DEFAULT_THEME_ID;
+  const theme: ThemeId =
+    isValidThemeId(rawTheme) || rawTheme === 'white'
+      ? normalizeThemeId(rawTheme)
+      : DEFAULT_THEME_ID;
   const returningVisitMode: ReturningVisitMode =
     row.returning_visit_mode === 'skip' ? 'skip' : 'short';
   const weeklyGoalMinutes =

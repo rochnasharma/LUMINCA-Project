@@ -284,7 +284,7 @@ export function AppShell({
       ref={pageRef}
       data-theme={themeDef.isDark ? 'dark' : 'light'}
       data-luminca-theme={themeDef.id}
-      className="relative min-h-dvh overflow-x-clip bg-background text-foreground"
+      className="luminca-theme-canvas relative min-h-dvh overflow-x-clip text-foreground"
     >
       {/* Subtle studio topographic ambience synced cleanly to theme */}
       <div

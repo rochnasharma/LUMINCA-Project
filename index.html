@@ -23,21 +23,22 @@
         try {
           var saved = localStorage.getItem('luminca.v1.theme');
           if (saved) saved = saved.replace(/^"|"$/g, '');
+          if (saved === 'white') saved = 'lavender';
           var theme =
             saved === 'yellow' ||
             saved === 'pink' ||
             saved === 'blue' ||
-            saved === 'white' ||
+            saved === 'lavender' ||
             saved === 'dark'
               ? saved
               : 'dark';
           var isDark = theme === 'dark';
           var bgMap = {
-            yellow: '#FFFDF2',
-            pink: '#FFF7FA',
-            blue: '#F4F9FF',
-            white: '#FFFFFF',
-            dark: '#050A18',
+            yellow: '#FCF9F2',
+            pink: '#FCF6F8',
+            blue: '#F2F7FD',
+            lavender: '#F6F3FA',
+            dark: '#0F1116',
           };
           var root = document.documentElement;
           root.dataset.lumincaTheme = theme;

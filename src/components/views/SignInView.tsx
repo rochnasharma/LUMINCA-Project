@@ -105,7 +105,7 @@ export function SignInView({
     <div
       data-theme={themeDef.isDark ? 'dark' : 'light'}
       data-luminca-theme={themeDef.id}
-      className="relative flex min-h-dvh flex-col bg-background text-foreground"
+      className="luminca-theme-canvas relative flex min-h-dvh flex-col text-foreground"
     >
       <div
         aria-hidden="true"

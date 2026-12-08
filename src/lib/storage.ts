@@ -37,7 +37,11 @@ import type {
   Topic,
   UnscheduledTask,
 } from '../types/study.ts';
-import { DEFAULT_THEME_ID, isValidThemeId } from './theme.ts';
+import {
+  DEFAULT_THEME_ID,
+  isValidThemeId,
+  normalizeThemeId,
+} from './theme.ts';
 import {
   createInitialStudyTimerState,
   normalizePomodoroSettings,
@@ -713,7 +717,9 @@ export function loadThemePreference(): ThemeId {
     const raw = window.localStorage.getItem(STORAGE_KEYS.theme);
     if (!raw) return DEFAULT_THEME_ID;
     const cleaned = raw.trim().replace(/^"|"$/g, '');
-    return isValidThemeId(cleaned) ? cleaned : DEFAULT_THEME_ID;
+    return isValidThemeId(cleaned) || cleaned === 'white'
+      ? normalizeThemeId(cleaned)
+      : DEFAULT_THEME_ID;
   } catch {
     return DEFAULT_THEME_ID;
   }

@@ -179,8 +179,8 @@ export function GlassSpheresBackdrop({
     };
   }, [interactive, reducedMotion]);
 
-  const accentHex = isDark ? '#38bdf8' : themeDef.preview.primaryAccent;
-  const secondaryHex = isDark ? '#60a5fa' : themeDef.preview.secondaryAccent;
+  const accentHex = themeDef.preview.primaryAccent;
+  const secondaryHex = themeDef.preview.secondaryAccent;
   const variantOpacity =
     variant === 'workspace'
       ? isDark
@@ -207,7 +207,7 @@ export function GlassSpheresBackdrop({
         className="luminca-aura-float absolute -top-[18%] left-[14%] h-[62vw] max-h-[580px] w-[62vw] max-w-[580px] rounded-full opacity-55 will-change-transform"
         style={{
           background: isDark
-            ? 'radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, rgba(17, 18, 21, 0) 70%)'
+            ? `radial-gradient(circle, ${accentHex}24 0%, rgba(15, 17, 22, 0) 70%)`
             : `radial-gradient(circle, ${secondaryHex}4d 0%, rgba(255, 255, 255, 0) 72%)`,
         }}
       />
@@ -216,7 +216,7 @@ export function GlassSpheresBackdrop({
         style={{
           animationDelay: '-6s',
           background: isDark
-            ? 'radial-gradient(circle, rgba(167, 139, 250, 0.11) 0%, rgba(17, 18, 21, 0) 72%)'
+            ? `radial-gradient(circle, ${secondaryHex}1c 0%, rgba(15, 17, 22, 0) 72%)`
             : `radial-gradient(circle, ${accentHex}30 0%, rgba(255, 255, 255, 0) 72%)`,
         }}
       />
@@ -268,7 +268,7 @@ export function GlassSpheresBackdrop({
                     ? '1px solid rgba(255, 255, 255, 0.14)'
                     : '1px solid rgba(255, 255, 255, 0.85)',
                   boxShadow: isDark
-                    ? `inset 0 1px 2px rgba(255, 255, 255, 0.22), inset 0 -10px 24px rgba(56, 189, 248, 0.08), 0 24px 60px rgba(0, 0, 0, 0.48)`
+                    ? `inset 0 1px 2px rgba(247, 241, 227, 0.22), inset 0 -10px 24px ${accentHex}1c, 0 24px 60px rgba(0, 0, 0, 0.48)`
                     : `inset 0 2px 4px rgba(255, 255, 255, 0.95), inset 0 -12px 28px ${tint}26, 0 20px 54px rgba(15, 23, 42, 0.07)`,
                 } as CSSProperties
               }

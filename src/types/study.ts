@@ -308,7 +308,7 @@ export interface RewardsState {
   completedDailyPlansCount?: number;
 }
 
-export type ThemeId = 'yellow' | 'pink' | 'blue' | 'white' | 'dark';
+export type ThemeId = 'yellow' | 'pink' | 'blue' | 'lavender' | 'dark';
 
 export interface AuthUser {
   id: string;

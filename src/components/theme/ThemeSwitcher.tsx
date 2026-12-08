@@ -27,7 +27,7 @@ const COMPACT_THEME_OPTIONS: readonly {
   { id: 'dark', compactLabel: 'Dark Workspace' },
   { id: 'yellow', compactLabel: 'Soft Cream' },
   { id: 'blue', compactLabel: 'Powder Blue' },
-  { id: 'white', compactLabel: 'Studio White' },
+  { id: 'lavender', compactLabel: 'Lavender' },
   { id: 'pink', compactLabel: 'Baby Pink' },
 ];
 

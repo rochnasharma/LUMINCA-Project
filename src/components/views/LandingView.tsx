@@ -85,7 +85,7 @@ export function LandingView({
     <div
       data-theme={isDark ? 'dark' : 'light'}
       data-luminca-theme={themeDef.id}
-      className="relative min-h-dvh overflow-x-clip bg-background text-foreground"
+      className="luminca-theme-canvas relative min-h-dvh overflow-x-clip text-foreground"
     >
       {/* Interactive layered glass spheres & ambient atmospheric wash */}
       <GlassSpheresBackdrop themeId={themeId} interactive />

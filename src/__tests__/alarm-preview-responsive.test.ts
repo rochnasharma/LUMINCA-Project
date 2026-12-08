@@ -108,7 +108,21 @@ test('Sidebar footer prevents Settings gear clipping and replaces dot row with c
   assert.ok(switcher.includes('Dark Workspace'));
   assert.ok(switcher.includes('Soft Cream'));
   assert.ok(switcher.includes('Powder Blue'));
-  assert.ok(switcher.includes('Studio White'));
+  assert.ok(switcher.includes('Lavender'));
   assert.ok(switcher.includes('Baby Pink'));
+
+  // Distinct per-theme visual & animation personalities are defined in src/index.css
+  for (const keyframe of [
+    'lumincaViewDark',
+    'lumincaViewCream',
+    'lumincaViewBlue',
+    'lumincaViewLavender',
+    'lumincaViewPink',
+  ]) {
+    assert.ok(css.includes(keyframe), `Missing theme animation keyframe ${keyframe}`);
+  }
+  assert.ok(css.includes('--theme-ease:'));
+  assert.ok(css.includes('--workspace-bg-image:'));
+  assert.ok(css.includes("html[data-theme-switching='true']"));
 });
 
