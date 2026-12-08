@@ -329,7 +329,7 @@ export function AppShell({
                 onClick={() => onNavigate('dashboard')}
                 className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left transition-colors hover:bg-accent/70 focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
               >
-                <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-[var(--glass-card-bg)] shadow-2xs">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[var(--prominent-border,var(--border))] bg-[var(--glass-card-bg)] shadow-2xs">
                   <Compass className="size-4 text-primary" />
                 </div>
                 <div className="min-w-0">
@@ -414,8 +414,8 @@ export function AppShell({
             </div>
 
             {/* Clean Footer Dock */}
-            <div className="mt-6 box-border w-full max-w-full min-w-0 space-y-2 overflow-visible border-t border-border pt-4">
-              <div className="luminca-sidebar-footer rounded-xl border border-border bg-[var(--glass-card-bg)]">
+            <div className="mt-6 box-border w-full max-w-full min-w-0 space-y-2 overflow-visible border-t border-[var(--gold-separator,var(--border))] pt-4">
+              <div className="luminca-sidebar-footer rounded-xl border border-[var(--prominent-border,var(--border))] bg-[var(--glass-card-bg)]">
                 <ThemeSwitcher
                   theme={themeId}
                   onSelectTheme={onSelectTheme}

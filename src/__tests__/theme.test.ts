@@ -55,36 +55,36 @@ test('Five aesthetic themes exist with exact approved palettes and dark preserva
   const yellow = resolveThemeDefinition('yellow');
   assert.equal(yellow.isDark, false);
   assert.equal(yellow.bubbleMode, 'light');
-  assert.equal(yellow.preview.background, '#FCF9F2');
-  assert.equal(yellow.preview.card, '#FFFCF5');
-  assert.equal(yellow.preview.primaryAccent, '#B68C4A');
-  assert.equal(yellow.preview.text, '#3B3126');
+  assert.equal(yellow.preview.background, '#FDF2CC');
+  assert.equal(yellow.preview.card, '#FFF7DC');
+  assert.equal(yellow.preview.primaryAccent, '#C4831D');
+  assert.equal(yellow.preview.text, '#3E2E14');
 
   const pink = resolveThemeDefinition('pink');
   assert.equal(pink.isDark, false);
   assert.equal(pink.bubbleMode, 'light');
-  assert.equal(pink.preview.background, '#FCF6F8');
-  assert.equal(pink.preview.card, '#FFFAFC');
-  assert.equal(pink.preview.primaryAccent, '#B8768C');
-  assert.equal(pink.preview.text, '#422B35');
+  assert.equal(pink.preview.background, '#F8DDE7');
+  assert.equal(pink.preview.card, '#FDF0F5');
+  assert.equal(pink.preview.primaryAccent, '#A85374');
+  assert.equal(pink.preview.text, '#3D1F2C');
 
   const blue = resolveThemeDefinition('blue');
   assert.equal(blue.isDark, false);
   assert.equal(blue.bubbleMode, 'light');
-  assert.equal(blue.preview.background, '#F2F7FD');
-  assert.equal(blue.preview.card, '#F7FBFF');
-  assert.equal(blue.preview.primaryAccent, '#4C77A6');
-  assert.equal(blue.preview.text, '#1E324B');
+  assert.equal(blue.preview.background, '#DCEBFC');
+  assert.equal(blue.preview.card, '#EDF5FE');
+  assert.equal(blue.preview.primaryAccent, '#2E5AA8');
+  assert.equal(blue.preview.text, '#162A45');
 
   const white = resolveThemeDefinition('white');
   assert.equal(white.isDark, false);
   assert.equal(white.bubbleMode, 'light');
-  assert.equal(white.preview.background, '#FAF8F4');
-  assert.equal(white.preview.secondary, '#F2EFE8');
-  assert.equal(white.preview.card, '#FFFEFA');
-  assert.equal(white.preview.primaryAccent, '#B89B5E');
-  assert.equal(white.preview.text, '#22252A');
-  assert.equal(white.dot.fill, '#FAF8F4');
+  assert.equal(white.preview.background, '#F4EFE6');
+  assert.equal(white.preview.secondary, '#EAE2D3');
+  assert.equal(white.preview.card, '#FAF7F0');
+  assert.equal(white.preview.primaryAccent, '#9E7D42');
+  assert.equal(white.preview.text, '#1F2227');
+  assert.equal(white.dot.fill, '#F4EFE6');
 
   // Legacy 'lavender' preference migrates cleanly to 'white'
   assert.equal(resolveThemeDefinition('lavender').id, 'white');
@@ -92,10 +92,10 @@ test('Five aesthetic themes exist with exact approved palettes and dark preserva
   const dark = resolveThemeDefinition('dark');
   assert.equal(dark.isDark, true);
   assert.equal(dark.bubbleMode, 'dark');
-  assert.equal(dark.preview.background, '#050A18');
-  assert.equal(dark.preview.card, '#0C162E');
-  assert.equal(dark.preview.primaryAccent, '#38BDF8');
-  assert.equal(dark.topographic.backgroundColor, '#050a18');
+  assert.equal(dark.preview.background, '#0B0C10');
+  assert.equal(dark.preview.card, '#161822');
+  assert.equal(dark.preview.primaryAccent, '#D4B475');
+  assert.equal(dark.topographic.backgroundColor, '#0b0c10');
 });
 
 test('Theme validation, localStorage persistence, and preservation of user data', () => {

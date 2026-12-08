@@ -129,6 +129,7 @@ test('Sidebar footer prevents Settings gear clipping and replaces dot row with c
     assert.ok(css.includes(keyframe), `Missing theme animation keyframe ${keyframe}`);
   }
   assert.ok(css.includes('--theme-ease:'));
+  assert.ok(css.includes('--prominent-border:'));
   assert.ok(css.includes('--workspace-bg-image:'));
   assert.ok(css.includes("html[data-theme-switching='true']"));
 
