@@ -366,6 +366,41 @@ export function App() {
   const orbTimersRef = useRef<number[]>([]);
   const lastSyncedSignatureRef = useRef<string | null>(null);
   const skipNextCloudSyncRef = useRef(true);
+  const manualAuthInProgressRef = useRef(false);
+  const [authCallbackNotice, setAuthCallbackNotice] = useState<string | null>(
+    null,
+  );
+  const handleExternalSignInRef = useRef<
+    ((session: AuthSession) => void) | null
+  >(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const searchParams = new URLSearchParams(window.location.search);
+    const rawHash = window.location.hash.startsWith('#')
+      ? window.location.hash.slice(1)
+      : window.location.hash;
+    const hashParams = new URLSearchParams(rawHash);
+    const errDesc =
+      hashParams.get('error_description') ||
+      searchParams.get('error_description') ||
+      hashParams.get('error_code') ||
+      searchParams.get('error_code');
+    if (errDesc) {
+      const normalizedDesc = errDesc.replace(/\+/g, ' ');
+      setAuthCallbackNotice(
+        normalizedDesc.toLowerCase().includes('expired')
+          ? 'Your confirmation or password recovery link has expired. Sign in below or request a new reset link.'
+          : normalizedDesc,
+      );
+      setEntryStage('signin');
+      try {
+        window.history.replaceState(null, '', window.location.pathname || '/');
+      } catch {
+        // Ignore history restriction
+      }
+    }
+  }, []);
 
   useEffect(() => {
     applyThemeToDocument(theme);
@@ -818,7 +853,38 @@ export function App() {
         return;
       }
 
-      if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && supaSession?.user) {
+      if (event === 'TOKEN_REFRESHED' && supaSession?.user) {
+        const meta = supaSession.user.user_metadata as
+          | Record<string, unknown>
+          | undefined;
+        const fullName =
+          typeof meta?.full_name === 'string' && meta.full_name.trim()
+            ? meta.full_name.trim()
+            : supaSession.user.email?.split('@')[0] || 'Student';
+        const refreshedSession: AuthSession = {
+          user: {
+            id: supaSession.user.id,
+            email: supaSession.user.email ?? '',
+            fullName,
+          },
+          accessToken: supaSession.access_token,
+          refreshToken: supaSession.refresh_token,
+          expiresAt:
+            typeof supaSession.expires_at === 'number'
+              ? supaSession.expires_at * 1000
+              : undefined,
+          rememberMe: loadAuthSession()?.rememberMe ?? true,
+        };
+        saveAuthSession(refreshedSession);
+        setAuthSession(refreshedSession);
+        return;
+      }
+
+      if (event === 'SIGNED_IN' && supaSession?.user) {
+        if (manualAuthInProgressRef.current) {
+          return;
+        }
+
         const meta = supaSession.user.user_metadata as
           | Record<string, unknown>
           | undefined;
@@ -842,13 +908,17 @@ export function App() {
           rememberMe: loadAuthSession()?.rememberMe ?? true,
         };
         saveAuthSession(nextSession);
-        setAuthSession(nextSession);
-        setGuestModeActive(false);
-        setEntryStage((prev) =>
-          prev === 'landing' || prev === 'signin' || prev === 'register'
-            ? 'app'
-            : prev,
-        );
+        if (handleExternalSignInRef.current) {
+          handleExternalSignInRef.current(nextSession);
+        } else {
+          setAuthSession(nextSession);
+          setGuestModeActive(false);
+          setEntryStage((prev) =>
+            prev === 'landing' || prev === 'signin' || prev === 'register'
+              ? 'app'
+              : prev,
+          );
+        }
       }
 
       if (event === 'SIGNED_OUT') {
@@ -1316,6 +1386,7 @@ export function App() {
 
     setGuestModeActive(false);
     setDbSyncError(null);
+    setAuthCallbackNotice(null);
     setAuthSession(params.session);
     lastSyncedSignatureRef.current = null;
 
@@ -1359,6 +1430,10 @@ export function App() {
     setNavState({ view: 'dashboard', shiftX: 0 });
     setEntryStage('app');
   }
+
+  handleExternalSignInRef.current = (externalSession: AuthSession) => {
+    handleAuthSuccess({ session: externalSession, accountWorkspace: null });
+  };
 
   async function handleMergeGuestDataToAccount() {
     if (!authSession || !pendingAccountMerge) return;
@@ -2470,6 +2545,10 @@ export function App() {
           onGoForgotPassword={() => setEntryStage('forgot-password')}
           onSkipGuest={handleContinueAsGuest}
           onAuthSuccess={handleAuthSuccess}
+          onSubmittingChange={(active) => {
+            manualAuthInProgressRef.current = active;
+          }}
+          externalNotice={authCallbackNotice}
         />
       )}
 
@@ -2482,6 +2561,9 @@ export function App() {
           onGoSignIn={() => setEntryStage('signin')}
           onContinueGuest={handleContinueAsGuest}
           onAuthSuccess={handleAuthSuccess}
+          onSubmittingChange={(active) => {
+            manualAuthInProgressRef.current = active;
+          }}
         />
       )}
 
@@ -2515,6 +2597,10 @@ export function App() {
           onGoForgotPassword={() => setEntryStage('forgot-password')}
           onSkipGuest={handleContinueAsGuest}
           onAuthSuccess={handleAuthSuccess}
+          onSubmittingChange={(active) => {
+            manualAuthInProgressRef.current = active;
+          }}
+          externalNotice={authCallbackNotice}
         />
       )}
 

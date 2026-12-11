@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -41,6 +41,7 @@ interface RegisterViewProps {
     accountWorkspace: AuthWorkspaceSnapshot | null;
     message: string;
   }) => void;
+  onSubmittingChange?: (submitting: boolean) => void;
   themeId: ThemeId;
   onSelectTheme: (theme: ThemeId) => void;
   brandConfig?: BrandLogoConfig;
@@ -51,10 +52,15 @@ export function RegisterView({
   onGoSignIn,
   onContinueGuest,
   onAuthSuccess,
+  onSubmittingChange,
   themeId,
   onSelectTheme,
   brandConfig,
 }: RegisterViewProps) {
+  const fullNameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const confirmPasswordRef = useRef<HTMLInputElement>(null);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -63,6 +69,7 @@ export function RegisterView({
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [formErrorCode, setFormErrorCode] = useState<string | null>(null);
   const [unconfiguredNotice, setUnconfiguredNotice] = useState<string | null>(
     null,
   );
@@ -73,26 +80,43 @@ export function RegisterView({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const effectiveName = fullNameRef.current?.value ?? fullName;
+    const effectiveEmail = emailRef.current?.value ?? email;
+    const effectivePassword = passwordRef.current?.value ?? password;
+    const effectiveConfirm = confirmPasswordRef.current?.value ?? confirmPassword;
+    if (effectiveName !== fullName) setFullName(effectiveName);
+    if (effectiveEmail !== email) setEmail(effectiveEmail);
+    if (effectivePassword !== password) setPassword(effectivePassword);
+    if (effectiveConfirm !== confirmPassword) setConfirmPassword(effectiveConfirm);
+
     setFormError(null);
+    setFormErrorCode(null);
     setUnconfiguredNotice(null);
     setSuccessMessage(null);
     setLoading(true);
+    onSubmittingChange?.(true);
 
-    const result = await registerWithSupabase({
-      fullName,
-      email,
-      password,
-      confirmPassword,
-      acceptedTerms,
-      rememberMe: true,
-    });
-    setLoading(false);
+    let result;
+    try {
+      result = await registerWithSupabase({
+        fullName: effectiveName,
+        email: effectiveEmail,
+        password: effectivePassword,
+        confirmPassword: effectiveConfirm,
+        acceptedTerms,
+        rememberMe: true,
+      });
+    } finally {
+      onSubmittingChange?.(false);
+      setLoading(false);
+    }
 
     if (!result.ok) {
       if (result.unconfigured) {
         setUnconfiguredNotice(result.error);
       } else {
         setFormError(result.error);
+        setFormErrorCode(result.errorCode ?? null);
       }
       return;
     }
@@ -198,6 +222,7 @@ export function RegisterView({
                   <div className="relative">
                     <User className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                     <input
+                      ref={fullNameRef}
                       id="reg-fullname"
                       type="text"
                       autoComplete="name"
@@ -223,6 +248,7 @@ export function RegisterView({
                   <div className="relative">
                     <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                     <input
+                      ref={emailRef}
                       id="reg-email"
                       type="email"
                       autoComplete="email"
@@ -248,6 +274,7 @@ export function RegisterView({
                   <div className="relative">
                     <Lock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                     <input
+                      ref={passwordRef}
                       id="reg-password"
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="new-password"
@@ -285,6 +312,7 @@ export function RegisterView({
                   <div className="relative">
                     <Lock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                     <input
+                      ref={confirmPasswordRef}
                       id="reg-confirm"
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="new-password"
@@ -316,13 +344,26 @@ export function RegisterView({
                 </label>
 
                 {formError && (
-                  <p
+                  <div
                     role="alert"
-                    className="luminca-reveal flex items-center gap-1.5 rounded-lg border border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] px-3 py-2 text-xs text-[var(--tone-danger-text)]"
+                    className="luminca-reveal space-y-2 rounded-lg border border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] px-3 py-2.5 text-xs text-[var(--tone-danger-text)]"
                   >
-                    <AlertCircle className="size-3.5 shrink-0" />
-                    <span>{formError}</span>
-                  </p>
+                    <p className="flex items-start gap-1.5">
+                      <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+                      <span>{formError}</span>
+                    </p>
+                    {formErrorCode === 'user_already_exists' && (
+                      <div className="pl-5">
+                        <button
+                          type="button"
+                          onClick={onGoSignIn}
+                          className="cursor-pointer font-semibold underline underline-offset-2 hover:opacity-100"
+                        >
+                          Go to Sign In
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 {unconfiguredNotice && (

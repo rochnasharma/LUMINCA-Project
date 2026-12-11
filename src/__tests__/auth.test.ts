@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import {
   AUTH_STORAGE_KEY,
@@ -10,6 +12,7 @@ import {
   refreshAuthSession,
   registerWithSupabase,
   requestPasswordRecovery,
+  resendConfirmationEmailWithSupabase,
   saveAuthSession,
   signInWithSupabase,
   signOutFromSupabase,
@@ -615,4 +618,113 @@ test('refreshAuthSession, fetchAccountWorkspace, syncWorkspaceToSupabase, and fr
       globalThis.fetch = prevFetch;
     }
   });
+});
+
+test('Auth handles existing-user obfuscated signup, unconfirmed email error codes, resend confirmation, and autofill DOM refs', async () => {
+  const mockConfig = { url: 'https://demo.supabase.co', anonKey: 'public-anon-key' };
+
+  await withMockWebEnv(async () => {
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const u =
+        typeof input === 'string'
+          ? input
+          : input instanceof URL
+            ? input.toString()
+            : input.url;
+
+      if (u.includes('/auth/v1/signup')) {
+        // Supabase GoTrue enumeration-protected response for existing confirmed user
+        return new Response(
+          JSON.stringify({
+            id: 'existing-u',
+            email: 'existing@luminca.app',
+            identities: [],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      if (u.includes('/auth/v1/token')) {
+        return new Response(
+          JSON.stringify({
+            code: 400,
+            error_code: 'email_not_confirmed',
+            msg: 'Email not confirmed',
+          }),
+          { status: 400, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+
+      if (u.includes('/auth/v1/resend')) {
+        const parsed = typeof init?.body === 'string' ? JSON.parse(init.body) : {};
+        assert.equal(parsed.email, 'unconfirmed@luminca.app');
+        assert.equal(parsed.type, 'signup');
+        return new Response(JSON.stringify({ message_id: 'msg-1' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      return new Response('{}', { status: 404 });
+    }) as typeof fetch;
+
+    try {
+      const dupReg = await registerWithSupabase(
+        {
+          fullName: 'Student Name',
+          email: 'existing@luminca.app',
+          password: 'Password123',
+          confirmPassword: 'Password123',
+          acceptedTerms: true,
+        },
+        mockConfig,
+      );
+      assert.equal(dupReg.ok, false);
+      if (!dupReg.ok) {
+        assert.equal(dupReg.errorCode, 'user_already_exists');
+        assert.ok(dupReg.error.toLowerCase().includes('already registered'));
+      }
+
+      const unconfirmedSignIn = await signInWithSupabase(
+        {
+          email: 'unconfirmed@luminca.app',
+          password: 'Password123',
+          rememberMe: true,
+        },
+        mockConfig,
+      );
+      assert.equal(unconfirmedSignIn.ok, false);
+      if (!unconfirmedSignIn.ok) {
+        assert.equal(unconfirmedSignIn.errorCode, 'email_not_confirmed');
+      }
+
+      const resendRes = await resendConfirmationEmailWithSupabase(
+        { email: 'unconfirmed@luminca.app' },
+        mockConfig,
+      );
+      assert.equal(resendRes.ok, true);
+    } finally {
+      globalThis.fetch = prevFetch;
+    }
+  });
+
+  const signInSrc = fs.readFileSync(
+    path.resolve('src/components/views/SignInView.tsx'),
+    'utf8',
+  );
+  const registerSrc = fs.readFileSync(
+    path.resolve('src/components/views/RegisterView.tsx'),
+    'utf8',
+  );
+  const appSrc = fs.readFileSync(path.resolve('src/App.tsx'), 'utf8');
+
+  assert.ok(signInSrc.includes('emailInputRef.current?.value'));
+  assert.ok(signInSrc.includes('passwordInputRef.current?.value'));
+  assert.ok(signInSrc.includes('Resend confirmation email'));
+  assert.ok(signInSrc.includes("formErrorCode === 'invalid_credentials'"));
+  assert.ok(registerSrc.includes('emailRef.current?.value'));
+  assert.ok(registerSrc.includes('passwordRef.current?.value'));
+  assert.ok(appSrc.includes('manualAuthInProgressRef.current'));
+  assert.ok(appSrc.includes('authCallbackNotice'));
 });

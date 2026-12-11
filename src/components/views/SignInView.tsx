@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -23,7 +23,11 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { isSupabaseConfigured, signInWithSupabase } from '@/lib/auth';
+import {
+  isSupabaseConfigured,
+  resendConfirmationEmailWithSupabase,
+  signInWithSupabase,
+} from '@/lib/auth';
 import { resolveThemeDefinition } from '@/lib/theme';
 import type {
   AuthSession,
@@ -42,6 +46,8 @@ interface SignInViewProps {
     accountWorkspace: AuthWorkspaceSnapshot | null;
     message: string;
   }) => void;
+  onSubmittingChange?: (submitting: boolean) => void;
+  externalNotice?: string | null;
   themeId: ThemeId;
   onSelectTheme: (theme: ThemeId) => void;
   brandConfig?: BrandLogoConfig;
@@ -53,43 +59,69 @@ export function SignInView({
   onGoForgotPassword,
   onSkipGuest,
   onAuthSuccess,
+  onSubmittingChange,
+  externalNotice = null,
   themeId,
   onSelectTheme,
   brandConfig,
 }: SignInViewProps) {
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [resendingConfirmation, setResendingConfirmation] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [formErrorCode, setFormErrorCode] = useState<string | null>(null);
   const [unconfiguredNotice, setUnconfiguredNotice] = useState<string | null>(
     null,
   );
   const [successNotice, setSuccessNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (externalNotice) {
+      setFormError(externalNotice);
+      setFormErrorCode(null);
+    }
+  }, [externalNotice]);
 
   const themeDef = resolveThemeDefinition(themeId);
   const supabaseReady = isSupabaseConfigured();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const effectiveEmail = emailInputRef.current?.value ?? email;
+    const effectivePassword = passwordInputRef.current?.value ?? password;
+    if (effectiveEmail !== email) setEmail(effectiveEmail);
+    if (effectivePassword !== password) setPassword(effectivePassword);
+
     setFormError(null);
+    setFormErrorCode(null);
     setUnconfiguredNotice(null);
     setSuccessNotice(null);
     setLoading(true);
+    onSubmittingChange?.(true);
 
-    const result = await signInWithSupabase({
-      email,
-      password,
-      rememberMe,
-    });
-    setLoading(false);
+    let result;
+    try {
+      result = await signInWithSupabase({
+        email: effectiveEmail,
+        password: effectivePassword,
+        rememberMe,
+      });
+    } finally {
+      onSubmittingChange?.(false);
+      setLoading(false);
+    }
 
     if (!result.ok) {
       if (result.unconfigured) {
         setUnconfiguredNotice(result.error);
       } else {
         setFormError(result.error);
+        setFormErrorCode(result.errorCode ?? null);
       }
       return;
     }
@@ -102,6 +134,22 @@ export function SignInView({
         message: result.message,
       });
     }
+  }
+
+  async function handleResendConfirmation() {
+    const targetEmail = (emailInputRef.current?.value ?? email).trim();
+    setResendingConfirmation(true);
+    setSuccessNotice(null);
+    const res = await resendConfirmationEmailWithSupabase({ email: targetEmail });
+    setResendingConfirmation(false);
+    if (!res.ok) {
+      setFormError(res.error);
+      setFormErrorCode(res.errorCode ?? null);
+      return;
+    }
+    setFormError(null);
+    setFormErrorCode(null);
+    setSuccessNotice(res.message);
   }
 
   return (
@@ -195,6 +243,7 @@ export function SignInView({
                   <div className="relative">
                     <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                     <input
+                      ref={emailInputRef}
                       id="signin-email"
                       type="email"
                       autoComplete="email"
@@ -202,7 +251,10 @@ export function SignInView({
                       disabled={loading}
                       onChange={(event) => {
                         setEmail(event.target.value);
-                        if (formError) setFormError(null);
+                        if (formError) {
+                          setFormError(null);
+                          setFormErrorCode(null);
+                        }
                       }}
                       placeholder="student@university.edu"
                       aria-invalid={Boolean(formError)}
@@ -230,6 +282,7 @@ export function SignInView({
                   <div className="relative">
                     <Lock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                     <input
+                      ref={passwordInputRef}
                       id="signin-password"
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="current-password"
@@ -237,7 +290,10 @@ export function SignInView({
                       disabled={loading}
                       onChange={(event) => {
                         setPassword(event.target.value);
-                        if (formError) setFormError(null);
+                        if (formError) {
+                          setFormError(null);
+                          setFormErrorCode(null);
+                        }
                       }}
                       placeholder="Enter your password"
                       aria-invalid={Boolean(formError)}
@@ -269,13 +325,47 @@ export function SignInView({
                 </label>
 
                 {formError && (
-                  <p
+                  <div
                     role="alert"
-                    className="luminca-reveal flex items-center gap-1.5 rounded-lg border border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] px-3 py-2 text-xs text-[var(--tone-danger-text)]"
+                    className="luminca-reveal space-y-2 rounded-lg border border-[var(--tone-danger-border)] bg-[var(--tone-danger-bg)] px-3 py-2.5 text-xs text-[var(--tone-danger-text)]"
                   >
-                    <AlertCircle className="size-3.5 shrink-0" />
-                    <span>{formError}</span>
-                  </p>
+                    <p className="flex items-start gap-1.5">
+                      <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+                      <span>{formError}</span>
+                    </p>
+                    {formErrorCode === 'email_not_confirmed' && (
+                      <div className="flex flex-wrap items-center gap-2 pl-5">
+                        <button
+                          type="button"
+                          disabled={resendingConfirmation}
+                          onClick={() => void handleResendConfirmation()}
+                          className="cursor-pointer font-semibold underline underline-offset-2 hover:opacity-85 disabled:opacity-50"
+                        >
+                          {resendingConfirmation
+                            ? 'Resending confirmation...'
+                            : 'Resend confirmation email'}
+                        </button>
+                      </div>
+                    )}
+                    {formErrorCode === 'invalid_credentials' && (
+                      <div className="flex flex-wrap items-center gap-3 pl-5 text-[11px] opacity-90">
+                        <button
+                          type="button"
+                          onClick={onGoForgotPassword}
+                          className="cursor-pointer font-semibold underline underline-offset-2 hover:opacity-100"
+                        >
+                          Reset password
+                        </button>
+                        <button
+                          type="button"
+                          onClick={onGoRegister}
+                          className="cursor-pointer font-semibold underline underline-offset-2 hover:opacity-100"
+                        >
+                          Create a new account
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 {unconfiguredNotice && (

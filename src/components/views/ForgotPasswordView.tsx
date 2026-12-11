@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
@@ -37,6 +37,7 @@ export function ForgotPasswordView({
   onSelectTheme,
   brandConfig,
 }: ForgotPasswordViewProps) {
+  const emailRef = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -50,6 +51,8 @@ export function ForgotPasswordView({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const effectiveEmail = emailRef.current?.value ?? email;
+    if (effectiveEmail !== email) setEmail(effectiveEmail);
     setErrorMessage(null);
     setUnconfiguredNotice(null);
     setSuccessMessage(null);
@@ -58,7 +61,10 @@ export function ForgotPasswordView({
     const redirectTo =
       typeof window !== 'undefined' ? window.location.origin : undefined;
 
-    const result = await requestPasswordRecovery({ email, redirectTo });
+    const result = await requestPasswordRecovery({
+      email: effectiveEmail,
+      redirectTo,
+    });
     setLoading(false);
 
     if (!result.ok) {
@@ -170,6 +176,7 @@ export function ForgotPasswordView({
                   <div className="relative">
                     <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                     <input
+                      ref={emailRef}
                       id="recovery-email"
                       type="email"
                       autoComplete="email"

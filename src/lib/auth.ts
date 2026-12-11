@@ -215,12 +215,22 @@ export type AuthActionResult =
   | {
       ok: false;
       unconfigured?: boolean;
+      errorCode?: string;
       error: string;
     };
 
-function extractSupabaseError(err: unknown, fallback: string): string {
+function extractSupabaseErrorDetails(
+  err: unknown,
+  fallback: string,
+): { message: string; errorCode?: string } {
   if (err && typeof err === 'object') {
     const rec = err as Record<string, unknown>;
+    const rawCode =
+      typeof rec.code === 'string'
+        ? rec.code
+        : typeof rec.error_code === 'string'
+          ? rec.error_code
+          : '';
     const raw =
       (typeof rec.msg === 'string' && rec.msg) ||
       (typeof rec.error_description === 'string' && rec.error_description) ||
@@ -230,33 +240,71 @@ function extractSupabaseError(err: unknown, fallback: string): string {
 
     if (raw) {
       const lower = raw.toLowerCase();
+      const lowerCode = rawCode.toLowerCase();
       if (lower.includes('invalid path specified in request url')) {
         console.error(
           '[LUMINCA Auth] Request hit an invalid Supabase endpoint path:',
           raw,
         );
-        return 'Authentication service endpoint is misconfigured. Verify VITE_SUPABASE_URL points cleanly to your https://<project>.supabase.co domain without /rest/v1/.';
+        return {
+          errorCode: 'invalid_url_path',
+          message:
+            'Authentication service endpoint is misconfigured. Verify VITE_SUPABASE_URL points cleanly to your https://<project>.supabase.co domain without /rest/v1/.',
+        };
       }
       if (lower.includes('failed to fetch') || lower.includes('networkerror')) {
         console.error('[LUMINCA Auth] Network failure reaching Supabase Auth.');
-        return 'Unable to reach the cloud authentication service right now. Check your connection or continue offline in Guest Mode.';
+        return {
+          errorCode: 'network_error',
+          message:
+            'Unable to reach the cloud authentication service right now. Check your connection or continue offline in Guest Mode.',
+        };
       }
-      if (lower.includes('invalid login credentials')) {
-        return 'Incorrect email or password. Please check your credentials and try again.';
+      if (
+        lower.includes('email not confirmed') ||
+        lowerCode === 'email_not_confirmed'
+      ) {
+        return {
+          errorCode: 'email_not_confirmed',
+          message:
+            'Please confirm your email address using the link in your inbox before signing in.',
+        };
       }
-      if (lower.includes('email not confirmed')) {
-        return 'Please confirm your email address using the link in your inbox before signing in.';
+      if (
+        lower.includes('invalid login credentials') ||
+        lowerCode === 'invalid_credentials'
+      ) {
+        return {
+          errorCode: 'invalid_credentials',
+          message:
+            'Incorrect email or password. Please check your credentials and try again.',
+        };
       }
       if (lower.includes('user already registered')) {
-        return 'An account with this email already exists. Try signing in instead.';
+        return {
+          errorCode: 'user_already_exists',
+          message:
+            'An account with this email already exists. Try signing in instead.',
+        };
       }
       if (lower.includes('email rate limit') || lower.includes('rate limit')) {
-        return 'Too many email requests. Please wait a few minutes before trying again.';
+        return {
+          errorCode: 'rate_limit',
+          message:
+            'Too many email requests. Please wait a few minutes before trying again.',
+        };
       }
-      return raw;
+      return {
+        errorCode: rawCode || undefined,
+        message: raw,
+      };
     }
   }
-  return fallback;
+  return { message: fallback };
+}
+
+function extractSupabaseError(err: unknown, fallback: string): string {
+  return extractSupabaseErrorDetails(err, fallback).message;
 }
 
 export async function signInWithSupabase(
@@ -283,12 +331,14 @@ export async function signInWithSupabase(
     });
 
     if (error || !data?.session?.access_token) {
+      const details = extractSupabaseErrorDetails(
+        error,
+        'Invalid email or password. Please verify your credentials.',
+      );
       return {
         ok: false,
-        error: extractSupabaseError(
-          error,
-          'Invalid email or password. Please verify your credentials.',
-        ),
+        errorCode: details.errorCode,
+        error: details.message,
       };
     }
 
@@ -376,12 +426,32 @@ export async function registerWithSupabase(
     });
 
     if (error) {
+      const details = extractSupabaseErrorDetails(
+        error,
+        'Could not create account. Please try again.',
+      );
       return {
         ok: false,
-        error: extractSupabaseError(
-          error,
-          'Could not create account. Please try again.',
-        ),
+        errorCode: details.errorCode,
+        error: details.message,
+      };
+    }
+
+    // Supabase GoTrue returns an empty identities array when signUp is called
+    // on an existing confirmed email while email enumeration protection is enabled.
+    const rawUserIdentities = (
+      data?.user as { identities?: unknown[] } | null | undefined
+    )?.identities;
+    if (
+      !data?.session &&
+      Array.isArray(rawUserIdentities) &&
+      rawUserIdentities.length === 0
+    ) {
+      return {
+        ok: false,
+        errorCode: 'user_already_exists',
+        error:
+          'An account with this email is already registered. Try signing in instead, or use Forgot password? to reset your password.',
       };
     }
 
@@ -424,6 +494,57 @@ export async function registerWithSupabase(
     return {
       ok: false,
       error: 'Network error while creating your account. Please try again.',
+    };
+  }
+}
+
+export async function resendConfirmationEmailWithSupabase(
+  params: { email: string; redirectTo?: string },
+  configOverride?: Partial<SupabasePublicConfig>,
+): Promise<AuthActionResult> {
+  const emailErr = validateEmail(params.email);
+  if (emailErr) return { ok: false, error: emailErr };
+
+  const supabase = getSupabaseClient(configOverride);
+  if (!supabase) {
+    return {
+      ok: false,
+      unconfigured: true,
+      error:
+        'Supabase authentication is not configured yet (missing VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY).',
+    };
+  }
+
+  try {
+    const emailRedirectTo =
+      params.redirectTo ??
+      (typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : undefined);
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: params.email.trim(),
+      options: emailRedirectTo ? { emailRedirectTo } : undefined,
+    });
+    if (error) {
+      const details = extractSupabaseErrorDetails(
+        error,
+        'Could not resend confirmation email right now.',
+      );
+      return {
+        ok: false,
+        errorCode: details.errorCode,
+        error: details.message,
+      };
+    }
+    return {
+      ok: true,
+      message: `Confirmation email resent to ${params.email.trim()}. Check your inbox and spam folder.`,
+    };
+  } catch {
+    return {
+      ok: false,
+      error: 'Network error while resending confirmation email.',
     };
   }
 }
@@ -647,12 +768,20 @@ async function fetchWorkspaceFromTable(
   const supabase = getSupabaseClient(configOverride);
   if (!supabase) return null;
   try {
-    await supabase.auth
-      .setSession({
-        access_token: session.accessToken,
-        refresh_token: session.refreshToken ?? '',
-      })
-      .catch(() => null);
+    const { data: currentAuth } = await supabase.auth
+      .getSession()
+      .catch(() => ({ data: { session: null } }));
+    if (
+      currentAuth?.session?.access_token !== session.accessToken &&
+      session.refreshToken
+    ) {
+      await supabase.auth
+        .setSession({
+          access_token: session.accessToken,
+          refresh_token: session.refreshToken,
+        })
+        .catch(() => null);
+    }
     const { data, error } = await supabase
       .from('luminca_user_workspaces')
       .select('workspace')
@@ -697,12 +826,20 @@ export async function syncWorkspaceToSupabase(
   let syncedTable = false;
 
   try {
-    await supabase.auth
-      .setSession({
-        access_token: session.accessToken,
-        refresh_token: session.refreshToken ?? '',
-      })
-      .catch(() => null);
+    const { data: currentAuth } = await supabase.auth
+      .getSession()
+      .catch(() => ({ data: { session: null } }));
+    if (
+      currentAuth?.session?.access_token !== session.accessToken &&
+      session.refreshToken
+    ) {
+      await supabase.auth
+        .setSession({
+          access_token: session.accessToken,
+          refresh_token: session.refreshToken,
+        })
+        .catch(() => null);
+    }
 
     const { error: tableErr } = await supabase
       .from('luminca_user_workspaces')
